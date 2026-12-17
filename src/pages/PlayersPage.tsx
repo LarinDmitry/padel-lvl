@@ -100,6 +100,7 @@ export function PlayersPage() {
 
   return (
     <div className="page">
+      <h1 className="sr-only">Padel LVL — рівні гравців у падел</h1>
       {!authLoading && !session && (
         <div className="callout">
           <div>

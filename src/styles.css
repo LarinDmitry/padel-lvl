@@ -375,3 +375,5 @@ td.right { text-align: right; }
 .qa-role { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; padding: .6rem .8rem; }
 .qa-role--current { border-color: var(--navy); box-shadow: 0 0 0 2px rgb(29 95 138 / 20%); }
 .ok { color: #1f7a35; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
