@@ -65,7 +65,6 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   // Администратор может править всё. Те же правила проверяет база.
   const editing = !!player && !isAdmin;
   const telegramLocked = selfMode || editing;
-  const photoLocked = editing;
   const voiceLocked = !!pro?.voice_path;
   const lock = {
     rankedin: editing && !!pro?.rankedin_id,
@@ -159,9 +158,6 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
           )}
           <section className="form__photo">
             <div className="photo-slot">{photoPreview ? <img src={photoPreview} alt="" /> : <span>Немає фото</span>}</div>
-            {photoLocked ? (
-              <p className="hint">Фото після реєстрації змінити не можна.</p>
-            ) : (
             <div className="stack">
               <button type="button" className="btn btn--primary" onClick={() => setCameraOpen(true)}>
                 📷 Зробити фото
@@ -181,7 +177,6 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
               </label>
               <p className="hint">Фото обов'язкове: зробіть селфі або завантажте знімок, де добре видно обличчя.</p>
             </div>
-            )}
           </section>
 
           <div className="grid2">
