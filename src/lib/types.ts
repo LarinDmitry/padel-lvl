@@ -68,12 +68,18 @@ export interface PlayerStats {
   distribution: number[];
 }
 
+/** Сводная отметка администраторов по одному направлению (без имён). */
 export interface PlayerFlag {
-  id: number;
   player_id: string;
-  severity: 'yellow' | 'red';
   direction: 'under' | 'over';
-  created_at: string;
+  /** Сколько администраторов поставили отметку. */
+  admins: number;
+  first_at: string;
+  last_at: string;
+  /** 1–2 администратора — yellow, от 3 — red. */
+  severity: 'yellow' | 'red';
+  /** Текущий администратор тоже поставил эту отметку. */
+  mine: boolean;
 }
 
 export interface AdminVote {

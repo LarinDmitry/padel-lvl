@@ -75,7 +75,7 @@ export async function getPlayer(id: string): Promise<PlayerRow | null> {
   const [player, stats, flags, sources, pro] = await Promise.all([
     db().from('players').select('*').eq('id', id).maybeSingle(),
     db().from('player_stats').select('*').eq('player_id', id).maybeSingle(),
-    db().from('player_flags_public').select('*').eq('player_id', id).order('created_at', { ascending: false }),
+    db().from('player_flags_public').select('*').eq('player_id', id),
     db().from('player_sources').select('*').eq('player_id', id).maybeSingle(),
     db().from('player_pro').select('*').eq('player_id', id).maybeSingle(),
   ]);
@@ -175,13 +175,13 @@ export async function getVoters(playerId: string): Promise<Voter[]> {
 
 // ---------- Отметки администраторов ----------
 
-export async function addFlag(playerId: string, severity: 'yellow' | 'red', direction: 'under' | 'over') {
-  const { error } = await db().rpc('add_flag', { p_player: playerId, p_severity: severity, p_direction: direction, p_note: null });
+export async function addFlag(playerId: string, direction: 'under' | 'over') {
+  const { error } = await db().rpc('add_flag', { p_player: playerId, p_direction: direction });
   fail(error);
 }
 
-export async function removeFlag(flagId: number) {
-  const { error } = await db().rpc('remove_flag', { p_flag: flagId });
+export async function removeMyFlag(playerId: string) {
+  const { error } = await db().rpc('remove_my_flag', { p_player: playerId });
   fail(error);
 }
 

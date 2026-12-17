@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { addFlag, removeFlag } from '../lib/api';
+import { addFlag, removeMyFlag } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import type { PlayerFlag } from '../lib/types';
 
-// Публично отметка показывается без имени администратора и без комментария:
-// игроку видно только «что» и «когда», а не «кто».
+// Отметки администраторов складываются: публично видно направление, сколько администраторов
+// отметили и дату первой отметки, но не имена. Цвет считает база: 1–2 — жёлтая, от 3 — красная.
+
+export const RED_FROM_ADMINS = 3;
 
 export const DIRECTION_LABEL: Record<PlayerFlag['direction'], string> = {
   under: 'Занижує свій рівень',
@@ -15,29 +17,43 @@ export const SEVERITY_LABEL: Record<PlayerFlag['severity'], string> = {
   red: 'Систематично',
 };
 
-/** Щиток з окличним знаком у кольорі позначки. */
-export function ShieldIcon({ severity, size = 20 }: { severity: PlayerFlag['severity']; size?: number }) {
+function whoMarked(f: PlayerFlag): string {
+  return f.admins === 1
+    ? `Позначив адміністратор (1), ${fmtDate(f.first_at, false)}`
+    : `Позначили адміністратори (${f.admins}), від ${fmtDate(f.first_at, false)}`;
+}
+
+/** Щиток у кольорі позначки: «!» для однієї, число — якщо адміністраторів кілька. */
+export function ShieldIcon({ severity, count = 1, size = 20 }: { severity: PlayerFlag['severity']; count?: number; size?: number }) {
   return (
     <svg className={`shield shield--${severity}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <path d="M12 2 4 5v6.2c0 5 3.4 9.4 8 10.8 4.6-1.4 8-5.8 8-10.8V5l-8-3Z" />
-      <path className="shield__mark" d="M11 7h2v6.5h-2zM11 15.5h2v2h-2z" />
+      {count > 1 ? (
+        <text className="shield__mark" x="12" y="15.6" textAnchor="middle" fontSize={count > 9 ? 8 : 10.5} fontWeight="800">
+          {count > 99 ? '99' : count}
+        </text>
+      ) : (
+        <path className="shield__mark" d="M11 7h2v6.5h-2zM11 15.5h2v2h-2z" />
+      )}
     </svg>
   );
 }
 
-/** Найсерйозніша активна позначка: червона важливіша за жовту. */
+/** Найсерйозніша позначка: червона важливіша, далі — де більше адміністраторів. */
 export function worstFlag(flags: PlayerFlag[]): PlayerFlag | null {
-  return flags.find((f) => f.severity === 'red') ?? flags[0] ?? null;
+  return [...flags].sort((a, b) => (a.severity === b.severity ? b.admins - a.admins : a.severity === 'red' ? -1 : 1))[0] ?? null;
 }
 
 /** Комірка таблиці: щиток або нічого. */
 export function FlagCell({ flags }: { flags: PlayerFlag[] }) {
   const worst = worstFlag(flags);
   if (!worst) return null;
-  const title = flags.map((f) => `${DIRECTION_LABEL[f.direction]} · ${SEVERITY_LABEL[f.severity].toLowerCase()}`).join('\n');
+  const title = flags
+    .map((f) => `${DIRECTION_LABEL[f.direction]} · ${SEVERITY_LABEL[f.severity].toLowerCase()}\n${whoMarked(f)}`)
+    .join('\n\n');
   return (
     <span className="flag-cell" title={title}>
-      <ShieldIcon severity={worst.severity} />
+      <ShieldIcon severity={worst.severity} count={worst.admins} />
     </span>
   );
 }
@@ -49,19 +65,19 @@ interface Props {
   onChange: () => void;
 }
 
-/** Блок позначок на картці гравця + форма для адміністратора. */
+/** Блок позначок на картці гравця + дії адміністратора. */
 export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const [severity, setSeverity] = useState<PlayerFlag['severity']>('yellow');
   const [direction, setDirection] = useState<PlayerFlag['direction']>('under');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mine = flags.find((f) => f.mine) ?? null;
 
-  const submit = async () => {
+  const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
-      await addFlag(playerId, severity, direction);
+      await action();
       setOpen(false);
       onChange();
     } catch (e) {
@@ -72,55 +88,47 @@ export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
   };
 
   if (!flags.length && !isAdmin) return null;
+  const sorted = [...flags].sort((a, b) => b.admins - a.admins);
 
   return (
     <div className="flags">
-      {flags.map((f) => (
-        <div key={f.id} className={`flag-banner flag-banner--${f.severity}`}>
-          <ShieldIcon severity={f.severity} size={22} />
+      {sorted.map((f) => (
+        <div key={f.direction} className={`flag-banner flag-banner--${f.severity}`}>
+          <ShieldIcon severity={f.severity} count={f.admins} size={22} />
           <div>
             <b>
               {DIRECTION_LABEL[f.direction]} · {SEVERITY_LABEL[f.severity].toLowerCase()}
             </b>
-            <div className="small">Позначив адміністратор, {fmtDate(f.created_at, false)}</div>
+            <div className="small">{whoMarked(f)}</div>
           </div>
-          {isAdmin && (
-            <button
-              className="btn btn--sm btn--ghost"
-              onClick={() => removeFlag(f.id).then(onChange).catch((e) => setError((e as Error).message))}
-            >
-              Зняти
+          {isAdmin && f.mine && (
+            <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => run(() => removeMyFlag(playerId))}>
+              Зняти мою
             </button>
           )}
         </div>
       ))}
-      {isAdmin && !open && (
+      {isAdmin && !mine && !open && (
         <button className="btn btn--sm" onClick={() => setOpen(true)}>
           Додати позначку
         </button>
       )}
       {isAdmin && open && (
         <div className="card flag-form">
-          <div className="row gap wrap">
-            <label>
-              Що робить
-              <select value={direction} onChange={(e) => setDirection(e.target.value as PlayerFlag['direction'])}>
-                <option value="under">Занижує рівень (грає слабші турніри)</option>
-                <option value="over">Завищує рівень (заявляється вище)</option>
-              </select>
-            </label>
-            <label>
-              Як часто
-              <select value={severity} onChange={(e) => setSeverity(e.target.value as PlayerFlag['severity'])}>
-                <option value="yellow">Жовта: буває</option>
-                <option value="red">Червона: систематично</option>
-              </select>
-            </label>
-          </div>
-          <p className="hint">Гравець побачить позначку і дату, але не ваше ім'я.</p>
+          <label>
+            Що робить гравець
+            <select value={direction} onChange={(e) => setDirection(e.target.value as PlayerFlag['direction'])}>
+              <option value="under">Занижує рівень (грає слабші турніри)</option>
+              <option value="over">Завищує рівень (заявляється вище)</option>
+            </select>
+          </label>
+          <p className="hint">
+            Позначки адміністраторів складаються: 1–2 — жовта («буває»), від {RED_FROM_ADMINS} — червона («систематично»). Гравець
+            бачить кількість і дату, але не імена.
+          </p>
           {error && <p className="error small">{error}</p>}
           <div className="row gap">
-            <button className="btn btn--primary btn--sm" disabled={busy} onClick={submit}>
+            <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => run(() => addFlag(playerId, direction))}>
               Зберегти
             </button>
             <button className="btn btn--sm" onClick={() => setOpen(false)}>
