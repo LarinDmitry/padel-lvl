@@ -261,4 +261,4 @@ table.sources { width: 100%; border-collapse: collapse; background: var(--card);
 .plans td.center, .plans th:not(:first-child) { text-align: center; }
 .players tr.no-hover { cursor: default; }
 .tg-login { display: flex; flex-direction: column; gap: .3rem; }
-input[readonly] { background: #f4f6f2; color: var(--muted); }
+input[readonly], input:disabled, select:disabled { background: #f4f6f2; color: var(--muted); cursor: not-allowed; }
