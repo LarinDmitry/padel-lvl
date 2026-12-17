@@ -15,7 +15,7 @@ const FEATURES: Array<[string, boolean, boolean]> = [
 ];
 
 export function ProPage() {
-  const { session, profile, isPro, isAdmin, refresh } = useAuth();
+  const { session, profile, isPro, refresh } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +68,7 @@ export function ProPage() {
         ) : isPro ? (
           <p>
             ✅ У вас активний <b>Pro</b>
-            {isAdmin ? ' (адміністратор)' : profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : ''}.
+            {profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : ''}.
           </p>
         ) : (
           <>

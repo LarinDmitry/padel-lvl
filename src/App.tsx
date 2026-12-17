@@ -2,16 +2,16 @@ import { Avatar } from './components/Avatar';
 import { useAuth } from './lib/auth';
 import { href, useRoute } from './lib/router';
 import { AboutPage } from './pages/AboutPage';
-import { AdminPage } from './pages/AdminPage';
 import { LevelsPage } from './pages/LevelsPage';
 import { MePage } from './pages/MePage';
 import { PlayerPage } from './pages/PlayerPage';
 import { PlayersPage } from './pages/PlayersPage';
 import { ProPage } from './pages/ProPage';
+import { SuperAdminPage } from './pages/SuperAdminPage';
 
 export function App() {
   const route = useRoute();
-  const { session, profile, myPlayer, isPro, isAdmin, logout } = useAuth();
+  const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout } = useAuth();
 
   const nav = (names: string[], link: string, label: string) => (
     <a href={link} className={names.includes(route.name) ? 'active' : ''}>
@@ -30,7 +30,7 @@ export function App() {
           {nav(['players', 'player'], href.players(), 'Гравці')}
           {nav(['levels'], href.levels(), 'Рівні')}
           {nav(['pro'], href.pro(), 'Pro')}
-          {isAdmin && nav(['admin'], href.admin(), 'Адмін')}
+          {isSuperAdmin && nav(['superadmin'], href.superadmin(), 'Суперадмін')}
           {nav(['about'], href.about(), 'Про проєкт')}
         </nav>
         <div className="userbox">
@@ -40,7 +40,8 @@ export function App() {
                 <Avatar src={myPlayer?.photo_url} name={profile.display_name} size={30} />
                 <span>{profile.display_name}</span>
               </a>
-              <span className={`plan plan--${isPro ? 'pro' : 'free'}`}>{isAdmin ? 'ADMIN' : isPro ? 'PRO' : 'FREE'}</span>
+              {isAdmin && <span className="plan plan--admin">{isSuperAdmin ? 'SUPERADMIN' : 'ADMIN'}</span>}
+              <span className={`plan plan--${isPro ? 'pro' : 'free'}`}>{isPro ? 'PRO' : 'FREE'}</span>
               <button className="btn btn--sm btn--dark" onClick={logout}>
                 Вийти
               </button>
@@ -58,7 +59,7 @@ export function App() {
         {route.name === 'me' && <MePage />}
         {route.name === 'levels' && <LevelsPage />}
         {route.name === 'pro' && <ProPage />}
-        {route.name === 'admin' && <AdminPage />}
+        {route.name === 'superadmin' && <SuperAdminPage />}
         {route.name === 'about' && <AboutPage />}
       </main>
       <footer className="footer muted small">Padel LVL · відкрита база рівнів гравців у падел</footer>

@@ -207,13 +207,28 @@ export async function activateTestPro(): Promise<void> {
   fail(error);
 }
 
-export async function listProfiles(): Promise<Profile[]> {
-  const { data, error } = await db().from('profiles').select('*').order('created_at', { ascending: false });
-  fail(error);
-  return (data ?? []) as Profile[];
+export interface AdminEntry {
+  telegram: string;
+  display_name: string | null;
+  player_id: string | null;
+  is_superadmin: boolean;
+  /** Уже входил на сайт (иначе права включатся при первом входе). */
+  has_profile: boolean;
+  created_at: string;
 }
 
-export async function adminSetUser(userId: string, proDays: number | null, isAdmin: boolean | null) {
-  const { error } = await db().rpc('admin_set_user', { p_user: userId, p_pro_days: proDays, p_is_admin: isAdmin });
+export async function listAdmins(): Promise<AdminEntry[]> {
+  const { data, error } = await db().rpc('superadmin_list_admins');
+  fail(error);
+  return (data ?? []) as AdminEntry[];
+}
+
+export async function addAdmin(telegram: string): Promise<void> {
+  const { error } = await db().rpc('superadmin_add_admin', { p_telegram: telegram });
+  fail(error);
+}
+
+export async function removeAdmin(telegram: string): Promise<void> {
+  const { error } = await db().rpc('superadmin_remove_admin', { p_telegram: telegram });
   fail(error);
 }

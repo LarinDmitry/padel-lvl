@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
+import { Pager } from '../components/Pager';
 import { PlayerForm } from '../components/PlayerForm';
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
@@ -14,6 +15,8 @@ import { upfCategoryLabel } from '../lib/rankedin';
 import { href } from '../lib/router';
 import { isConfident } from '../lib/score';
 import type { PlayerRow } from '../lib/types';
+
+const PAGE_SIZE = 20;
 
 type SortKey = 'name' | 'system' | 'self' | 'votes' | 'rankedin' | 'upf' | 'racketid' | 'pado' | 'dropball';
 
@@ -37,7 +40,8 @@ export function PlayersPage() {
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('');
   const [flaggedOnly, setFlaggedOnly] = useState(false);
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'system', dir: -1 });
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'name', dir: 1 });
+  const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -63,11 +67,17 @@ export function PlayersPage() {
       if (va == null && vb == null) return a.full_name.localeCompare(b.full_name, 'uk');
       if (va == null) return 1;
       if (vb == null) return -1;
-      if (va < vb) return -sort.dir;
-      if (va > vb) return sort.dir;
-      return 0;
+      const cmp = typeof va === 'string' && typeof vb === 'string' ? va.localeCompare(vb, 'uk') : va < vb ? -1 : va > vb ? 1 : 0;
+      // При равенстве — по имени, чтобы порядок был стабильным.
+      return cmp * sort.dir || a.full_name.localeCompare(b.full_name, 'uk');
     });
   }, [players, query, levelFilter, flaggedOnly, sort]);
+
+  // Фильтр или сортировка поменялись — возвращаемся на первую страницу.
+  useEffect(() => setPage(1), [query, levelFilter, flaggedOnly, sort]);
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const pageRows = visible.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
   const th = (key: SortKey, label: string, title?: string) => {
     const locked = PRO_SORTS.includes(key) && !isPro;
@@ -156,7 +166,7 @@ export function PlayersPage() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((p) => (
+              {pageRows.map((p) => (
                 <tr key={p.id} onClick={() => (location.hash = href.player(p.id))}>
                   <td className="player-cell">
                     <Avatar src={p.photo_url} name={p.full_name} />
@@ -213,6 +223,19 @@ export function PlayersPage() {
             </tbody>
           </table>
           {visible.length === 0 && <p className="muted pad">Ніхто не підходить під фільтр.</p>}
+          <Pager
+            page={current}
+            total={pages}
+            onChange={(n) => {
+              setPage(n);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+          {visible.length > PAGE_SIZE && (
+            <p className="muted small pager__info">
+              {(current - 1) * PAGE_SIZE + 1}–{Math.min(current * PAGE_SIZE, visible.length)} з {visible.length}
+            </p>
+          )}
         </div>
       )}
       {!isPro && players && players.length > 0 && (

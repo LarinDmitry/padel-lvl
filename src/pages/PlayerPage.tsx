@@ -184,7 +184,7 @@ export function PlayerPage({ id }: { id: string }) {
           {player.system != null && !isConfident(stats) && (
             <p className="hint">Оцінок поки менше {SCORE_CONFIG.MIN_CONFIDENT_VOTES}: підсумок може бути неточним.</p>
           )}
-          <FlagsPanel playerId={player.id} flags={player.flags} isAdmin={isAdmin} onChange={load} />
+          <FlagsPanel playerId={player.id} flags={player.flags} isAdmin={isAdmin} isOwner={isOwner} onChange={load} />
         </div>
         {canEdit && (
           <button className="btn hero__edit" onClick={() => setEditing(true)}>

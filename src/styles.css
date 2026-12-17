@@ -267,3 +267,14 @@ input[readonly], input:disabled, select:disabled { background: #f4f6f2; color: v
 .admin-badge text { fill: #fff; }
 .pro-tag--inline { margin-left: 0; }
 .hero__info h1 .role-badges { margin-left: .6rem; }
+.plan--admin { background: #8b5cf6; color: #fff; }
+.add-admin { display: flex; gap: .5rem; align-items: center; padding: .8rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.add-admin input { flex: 1; min-width: 200px; }
+td.right { text-align: right; }
+.pager { display: flex; justify-content: center; align-items: center; gap: .3rem; margin: 1rem 0 .4rem; flex-wrap: wrap; }
+.pager button { min-width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--line); background: #fff; cursor: pointer; font: inherit; font-weight: 600; color: var(--text); }
+.pager button:hover:not(:disabled) { border-color: var(--navy); }
+.pager button.active { background: var(--navy); color: var(--accent); border-color: var(--navy); }
+.pager button:disabled { opacity: .4; cursor: default; }
+.pager__gap { padding: 0 .3rem; color: var(--muted); }
+.pager__info { text-align: center; }

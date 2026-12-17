@@ -62,11 +62,14 @@ interface Props {
   playerId: string;
   flags: PlayerFlag[];
   isAdmin: boolean;
+  /** Своя карточка: себе отметку не ставят. */
+  isOwner: boolean;
   onChange: () => void;
 }
 
 /** Блок позначок на картці гравця + дії адміністратора. */
-export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
+export function FlagsPanel({ playerId, flags, isAdmin, isOwner, onChange }: Props) {
+  const canFlag = isAdmin && !isOwner;
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState<PlayerFlag['direction']>('under');
   const [busy, setBusy] = useState(false);
@@ -87,7 +90,7 @@ export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
     }
   };
 
-  if (!flags.length && !isAdmin) return null;
+  if (!flags.length && !canFlag) return null;
   const sorted = [...flags].sort((a, b) => b.admins - a.admins);
 
   return (
@@ -108,12 +111,12 @@ export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
           )}
         </div>
       ))}
-      {isAdmin && !mine && !open && (
+      {canFlag && !mine && !open && (
         <button className="btn btn--sm" onClick={() => setOpen(true)}>
           Додати позначку
         </button>
       )}
-      {isAdmin && open && (
+      {canFlag && open && (
         <div className="card flag-form">
           <label>
             Що робить гравець

@@ -98,7 +98,9 @@ export interface Profile {
   display_name: string;
   pro_until: string | null;
   is_admin: boolean;
-  /** Тестовый аккаунт: администратор может войти в него кнопкой «Увійти як». */
+  /** Владелец проекта: назначает администраторов. */
+  is_superadmin: boolean;
+  /** Тестовый аккаунт. */
   is_test: boolean;
   created_at: string;
 }
@@ -133,5 +135,6 @@ export function emptyStats(playerId: string): PlayerStats {
 
 export function isProActive(p: Profile | null): boolean {
   if (!p) return false;
-  return p.is_admin || (p.pro_until != null && new Date(p.pro_until) > new Date());
+  // Pro — только действующая подписка; администраторство Pro не даёт.
+  return p.pro_until != null && new Date(p.pro_until) > new Date();
 }

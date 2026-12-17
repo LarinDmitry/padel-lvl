@@ -22,6 +22,7 @@ interface AuthState {
   myPlayer: Player | null;
   isPro: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   loginWithTelegram: (data: TelegramAuthData) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         myPlayer,
         isPro: isProActive(profile),
         isAdmin: !!profile?.is_admin,
+        isSuperAdmin: !!profile?.is_superadmin,
         loginWithTelegram,
         logout,
         refresh,
