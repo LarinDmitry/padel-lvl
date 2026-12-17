@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createPlayer, saveLinks, syncPlayer, updatePlayer, uploadPhoto, uploadVoice } from '../lib/api';
+import { createPlayer, getMySelfSkills, saveLinks, setMySkills, syncPlayer, updatePlayer, uploadPhoto, uploadVoice } from '../lib/api';
+import { emptySkills, type Skills } from '../lib/skills';
+import { SkillsEditor } from './SkillsEditor';
 import { useAuth } from '../lib/auth';
 import { normalizeDropballUrl } from '../lib/dropball';
 import { parseNum } from '../lib/format';
@@ -47,6 +49,14 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const [cropSource, setCropSource] = useState<Blob | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [voiceBlob, setVoiceBlob] = useState<Blob | null>(null);
+  const [skills, setSkills] = useState<Skills>(emptySkills());
+  const [skillsTouched, setSkillsTouched] = useState(false);
+  useEffect(() => {
+    if (player && isOwner)
+      getMySelfSkills(player.id).then((s) => {
+        if (s) setSkills({ attack: s.attack, defense: s.defense, technique: s.technique, tactics: s.tactics, speed: s.speed, mental: s.mental });
+      });
+  }, [player, isOwner]);
   const [consent, setConsent] = useState(!!player);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +128,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
       }
 
       if (voiceBlob && saved.owner_id === session?.user.id) await uploadVoice(saved.id, voiceBlob);
+      if (skillsTouched && saved.owner_id === session?.user.id) await setMySkills(skills);
       if (selfMode) await refresh();
       onSaved(saved);
     } catch (err) {
@@ -221,6 +232,20 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
               </label>
             )}
           </div>
+
+          {selfMode && (
+            <fieldset>
+              <legend>Мої навички</legend>
+              <p className="hint">Оцініть себе від 1 до 10. Інші гравці теж можуть оцінити ваші навички, порівняння видно в Pro.</p>
+              <SkillsEditor
+                value={skills}
+                onChange={(v) => {
+                  setSkills(v);
+                  setSkillsTouched(true);
+                }}
+              />
+            </fieldset>
+          )}
 
           {selfMode && (
             <fieldset>

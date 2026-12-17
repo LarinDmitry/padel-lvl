@@ -2,6 +2,7 @@
 // поэтому клиент просто вызывает нужное и показывает понятную ошибку.
 import { getSupabase } from './supabase';
 import { selfMismatch, systemScore } from './score';
+import { emptySkills, SKILLS, skillArgs, type Skills } from './skills';
 import {
   emptyStats,
   type Player,
@@ -262,4 +263,149 @@ export async function grantPro(telegram: string, days: number, note: string): Pr
 export async function revokePro(subscriptionId: number): Promise<void> {
   const { error } = await db().rpc('superadmin_revoke_pro', { p_subscription: subscriptionId });
   fail(error);
+}
+
+// ---------- История уровня ----------
+
+export interface VoteEvent {
+  voter_key: number;
+  level: number | null;
+  is_admin: boolean;
+  at: string;
+}
+
+/** Журнал голосов игрока (Pro); голосующие обезличены номерами. */
+export async function getLevelHistory(playerId: string): Promise<VoteEvent[]> {
+  const { data, error } = await db().rpc('player_level_history', { p_player: playerId });
+  fail(error);
+  return (data ?? []) as VoteEvent[];
+}
+
+// ---------- Навыки ----------
+
+export interface SkillsSummary {
+  self: Skills;
+  others: Skills;
+  votes: number;
+}
+
+export async function getSkills(playerId: string): Promise<SkillsSummary> {
+  const { data, error } = await db().rpc('player_skills', { p_player: playerId });
+  fail(error);
+  const r = ((data ?? [])[0] ?? {}) as Record<string, number | null>;
+  const pick = (prefix: string): Skills => {
+    const out = emptySkills();
+    for (const { key } of SKILLS) out[key] = r[`${prefix}_${key}`] == null ? null : Number(r[`${prefix}_${key}`]);
+    return out;
+  };
+  return { self: pick('self'), others: pick('avg'), votes: Number(r.votes ?? 0) };
+}
+
+/** Свои навыки (самооценка), читает только владелец. */
+export async function getMySelfSkills(playerId: string): Promise<Skills | null> {
+  const { data } = await db().from('player_self_skills').select('*').eq('player_id', playerId).maybeSingle();
+  return (data as Skills) ?? null;
+}
+
+export async function setMySkills(skills: Skills): Promise<void> {
+  const { error } = await db().rpc('set_my_skills', skillArgs(skills));
+  fail(error);
+}
+
+export async function getMySkillVote(playerId: string, userId: string): Promise<Skills | null> {
+  const { data } = await db().from('skill_votes').select('*').eq('player_id', playerId).eq('voter_id', userId).maybeSingle();
+  return (data as Skills) ?? null;
+}
+
+export async function castSkills(playerId: string, skills: Skills): Promise<void> {
+  const { error } = await db().rpc('cast_skills', { p_player: playerId, ...skillArgs(skills) });
+  fail(error);
+}
+
+/** Поиск игрока для сравнения: по Telegram-нику или части имени. */
+export async function findPlayer(query: string): Promise<Player[]> {
+  const q = query.trim().replace(/^@/, '').toLowerCase();
+  if (q.length < 2) return [];
+  const { data, error } = await db()
+    .from('players')
+    .select('*')
+    .or(`telegram.ilike.%${q.replace(/[%,()]/g, '')}%,full_name.ilike.%${q.replace(/[%,()]/g, '')}%`)
+    .limit(8);
+  fail(error);
+  return (data ?? []) as Player[];
+}
+
+// ---------- Отзывы ----------
+
+export interface PlayerComment {
+  id: number;
+  author_name: string;
+  author_telegram: string;
+  author_player_id: string | null;
+  body: string;
+  created_at: string;
+  updated_at: string;
+  hidden: boolean;
+  mine: boolean;
+}
+
+export async function listComments(playerId: string): Promise<PlayerComment[]> {
+  const { data, error } = await db().rpc('player_comments_list', { p_player: playerId });
+  fail(error);
+  return (data ?? []) as PlayerComment[];
+}
+
+/** Свой отзыв (читает автор, даже без Pro). */
+export async function getMyComment(playerId: string, userId: string): Promise<string | null> {
+  const { data } = await db().from('player_comments').select('body').eq('player_id', playerId).eq('author_id', userId).maybeSingle();
+  return (data?.body as string) ?? null;
+}
+
+/** Пустой текст удаляет отзыв. */
+export async function saveComment(playerId: string, body: string): Promise<void> {
+  const { error } = await db().rpc('save_comment', { p_player: playerId, p_body: body });
+  fail(error);
+}
+
+export async function hideComment(commentId: number, hidden: boolean): Promise<void> {
+  const { error } = await db().rpc('hide_comment', { p_comment: commentId, p_hidden: hidden });
+  fail(error);
+}
+
+// ---------- Модерация: список нецензурных слов ----------
+
+export interface BadWord {
+  pattern: string;
+  created_at: string;
+}
+
+let badWordsCache: Promise<string[]> | null = null;
+
+/** Список шаблонов (кэшируется на время сессии страницы). */
+export function getBadWordPatterns(force = false): Promise<string[]> {
+  if (!badWordsCache || force) {
+    badWordsCache = (async () => {
+      const { data } = await db().from('bad_words').select('pattern');
+      return ((data ?? []) as { pattern: string }[]).map((r) => r.pattern);
+    })();
+  }
+  return badWordsCache;
+}
+
+export async function listBadWords(): Promise<BadWord[]> {
+  const { data, error } = await db().from('bad_words').select('pattern, created_at').order('pattern');
+  fail(error);
+  return (data ?? []) as BadWord[];
+}
+
+export async function addBadWord(pattern: string): Promise<void> {
+  const { error } = await db().rpc('add_bad_word', { p_pattern: pattern });
+  fail(error);
+  void getBadWordPatterns(true);
+}
+
+export async function removeBadWord(pattern: string): Promise<void> {
+  const { error } = await db().rpc('remove_bad_word', { p_pattern: pattern });
+  fail(error);
+  void getBadWordPatterns(true);
 }

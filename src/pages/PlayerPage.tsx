@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagsPanel } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
+import { PlayerAnalytics } from '../components/PlayerAnalytics';
 import { PlayerForm } from '../components/PlayerForm';
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
@@ -324,6 +325,16 @@ export function PlayerPage({ id }: { id: string }) {
           </dl>
         </section>
       </div>
+
+      <PlayerAnalytics
+        player={player}
+        voters={voters}
+        uid={uid}
+        hasOwnProfile={!!myPlayer}
+        isOwner={isOwner}
+        isPro={isPro}
+        isAdmin={isAdmin}
+      />
 
       {editing && (
         <PlayerForm

@@ -1,0 +1,378 @@
+import { useEffect, useState } from 'react';
+import {
+  castSkills,
+  findPlayer,
+  getLevelHistory,
+  getMyComment,
+  getMySkillVote,
+  getSkills,
+  hideComment,
+  listComments,
+  saveComment,
+  type PlayerComment,
+  type SkillsSummary,
+  type VoteEvent,
+} from '../lib/api';
+import { fmtDate } from '../lib/format';
+import { href } from '../lib/router';
+import { emptySkills, hasAnySkill, type Skills } from '../lib/skills';
+import type { Player, PlayerRow, Voter } from '../lib/types';
+import { BlurText } from './BlurText';
+import { HistoryChart } from './charts/HistoryChart';
+import { RadarChart, type RadarSeries } from './charts/RadarChart';
+import { StripPlot } from './charts/StripPlot';
+import { SkillsEditor } from './SkillsEditor';
+
+interface Props {
+  player: PlayerRow;
+  voters: Voter[] | null;
+  uid: string | undefined;
+  hasOwnProfile: boolean;
+  isOwner: boolean;
+  isPro: boolean;
+  isAdmin: boolean;
+}
+
+/** Аналитика на карточке: история уровня, оценки против самооценки, навыки, отзывы. Графики — Pro. */
+export function PlayerAnalytics(props: Props) {
+  const { player, voters, uid, hasOwnProfile, isOwner, isPro, isAdmin } = props;
+  const canRate = !!uid && hasOwnProfile && !isOwner;
+
+  return (
+    <div className="analytics">
+      {isPro ? (
+        <>
+          <section className="card">
+            <h2>Історія рівня</h2>
+            <HistoryBlock playerId={player.id} />
+          </section>
+          <section className="card">
+            <h2>Самооцінка проти оцінок</h2>
+            {voters ? (
+              <StripPlot votes={voters.map((v) => v.level)} self={player.self_level} system={player.system} />
+            ) : (
+              <p className="muted">Завантаження…</p>
+            )}
+          </section>
+        </>
+      ) : (
+        <section className="card analytics__teaser">
+          <h2>
+            Аналітика <span className="pro-tag">PRO</span>
+          </h2>
+          <p className="hint">
+            У <a href={href.pro()}>Pro</a>: як змінювався рівень гравця, наскільки його самооцінка збігається з оцінками інших,
+            радар навичок із порівнянням з іншими гравцями та відгуки.
+          </p>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>
+          Навички {!isPro && <span className="pro-tag">PRO</span>}
+        </h2>
+        {isPro && <SkillsBlock player={player} />}
+        {canRate && <RateSkills playerId={player.id} uid={uid!} />}
+        {isOwner && (
+          <p className="hint">Свої навички вкажіть у редагуванні профілю. Як вас оцінюють інші — видно в Pro.</p>
+        )}
+        {!uid && !isPro && <p className="hint">Увійдіть, щоб оцінити навички гравця.</p>}
+      </section>
+
+      <section className="card">
+        <h2>
+          Відгуки {!isPro && !isAdmin && <span className="pro-tag">PRO</span>}
+        </h2>
+        <Comments playerId={player.id} uid={uid} canWrite={canRate} canRead={isPro || isAdmin} isAdmin={isAdmin} />
+      </section>
+    </div>
+  );
+}
+
+function HistoryBlock({ playerId }: { playerId: string }) {
+  const [events, setEvents] = useState<VoteEvent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    getLevelHistory(playerId)
+      .then(setEvents)
+      .catch((e) => setError((e as Error).message));
+  }, [playerId]);
+  if (error) return <p className="error small">{error}</p>;
+  if (!events) return <p className="muted">Завантаження…</p>;
+  return <HistoryChart events={events} />;
+}
+
+/** Радар: средние оценки других, самооценка и (по желанию) другой игрок для сравнения. */
+function SkillsBlock({ player }: { player: PlayerRow }) {
+  const [summary, setSummary] = useState<SkillsSummary | null>(null);
+  const [compare, setCompare] = useState<{ player: Player; skills: SkillsSummary } | null>(null);
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<Player[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getSkills(player.id)
+      .then(setSummary)
+      .catch((e) => setError((e as Error).message));
+  }, [player.id]);
+
+  const search = async () => {
+    setError(null);
+    try {
+      setFound((await findPlayer(query)).filter((p) => p.id !== player.id));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const pick = async (p: Player) => {
+    try {
+      setCompare({ player: p, skills: await getSkills(p.id) });
+      setFound(null);
+      setQuery('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  if (error) return <p className="error small">{error}</p>;
+  if (!summary) return <p className="muted">Завантаження…</p>;
+
+  const series: RadarSeries[] = [
+    { name: `Оцінки інших (${summary.votes})`, slot: 1, values: summary.others },
+    { name: 'Самооцінка', slot: 2, values: summary.self },
+  ];
+  if (compare) {
+    const other = hasAnySkill(compare.skills.others) ? compare.skills.others : compare.skills.self;
+    series.push({ name: compare.player.full_name, slot: 3, values: other });
+  }
+  const nothing = !hasAnySkill(summary.others) && !hasAnySkill(summary.self);
+
+  return (
+    <>
+      {nothing ? <p className="hint">Навички ще ніхто не оцінював.</p> : <RadarChart series={series} />}
+      <div className="compare-search">
+        <input
+          value={query}
+          placeholder="Порівняти з гравцем: @нік або ім'я"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void search();
+            }
+          }}
+        />
+        <button className="btn" onClick={search}>
+          Знайти
+        </button>
+        {compare && (
+          <button className="btn btn--ghost" onClick={() => setCompare(null)}>
+            Прибрати
+          </button>
+        )}
+      </div>
+      {found && found.length === 0 && <p className="hint">Нікого не знайшли.</p>}
+      {found && found.length > 0 && (
+        <ul className="compare-list">
+          {found.map((p) => (
+            <li key={p.id}>
+              <button onClick={() => pick(p)}>
+                {p.full_name} <span className="muted small">@{p.telegram}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {compare && !hasAnySkill(compare.skills.others) && !hasAnySkill(compare.skills.self) && (
+        <p className="hint">У {compare.player.full_name} навички ще не оцінені.</p>
+      )}
+    </>
+  );
+}
+
+/** Оценка навыков другого игрока (доступна всем зарегистрированным). */
+function RateSkills({ playerId, uid }: { playerId: string; uid: string }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState<Skills>(emptySkills());
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getMySkillVote(playerId, uid).then((s) => {
+      if (s) {
+        setValue({ attack: s.attack, defense: s.defense, technique: s.technique, tactics: s.tactics, speed: s.speed, mental: s.mental });
+        setSaved(true);
+      }
+    });
+  }, [playerId, uid]);
+
+  const save = async (v: Skills) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await castSkills(playerId, v);
+      setSaved(hasAnySkill(v));
+      setOpen(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <div className="row gap">
+        <button className="btn btn--sm" onClick={() => setOpen(true)}>
+          {saved ? 'Змінити мою оцінку навичок' : 'Оцінити навички'}
+        </button>
+        {saved && <span className="muted small">✓ ваша оцінка збережена</span>}
+      </div>
+    );
+  }
+  return (
+    <div className="stack">
+      <SkillsEditor value={value} onChange={setValue} />
+      {error && <p className="error small">{error}</p>}
+      <div className="row gap">
+        <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => save(value)}>
+          Зберегти
+        </button>
+        {saved && (
+          <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => save(emptySkills()).then(() => setValue(emptySkills()))}>
+            Відкликати
+          </button>
+        )}
+        <button className="btn btn--sm" onClick={() => setOpen(false)}>
+          Скасувати
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Comments({ playerId, uid, canWrite, canRead, isAdmin }: { playerId: string; uid?: string; canWrite: boolean; canRead: boolean; isAdmin: boolean }) {
+  const [list, setList] = useState<PlayerComment[] | null>(null);
+  const [mine, setMine] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    if (canRead) setList(await listComments(playerId).catch(() => []));
+    if (uid && canWrite) {
+      const m = await getMyComment(playerId, uid);
+      setMine(m);
+      setDraft(m ?? '');
+    }
+  };
+  useEffect(() => {
+    void load();
+  }, [playerId, uid, canRead, canWrite]);
+
+  const save = async (body: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await saveComment(playerId, body);
+      setEditing(false);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {canWrite &&
+        (editing || mine == null ? (
+          <div className="comment">
+            <textarea
+              value={draft}
+              maxLength={500}
+              placeholder="Як грає цей гравець? Наприклад: «Сильний біля сітки, але ментально нестабільний»"
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <div className="row between">
+              <span className="muted small">{draft.length}/500 · нецензурні слова буде приховано</span>
+              <div className="row gap">
+                {mine != null && (
+                  <button className="btn btn--sm" onClick={() => setEditing(false)}>
+                    Скасувати
+                  </button>
+                )}
+                <button className="btn btn--primary btn--sm" disabled={busy || draft.trim().length < 3} onClick={() => save(draft)}>
+                  {mine == null ? 'Залишити відгук' : 'Зберегти'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          !canRead && (
+            <div className="comment">
+              <span className="muted small">Ваш відгук</span>
+              <p>
+                <BlurText text={mine} />
+              </p>
+              <div className="row gap">
+                <button className="btn btn--sm" onClick={() => setEditing(true)}>
+                  Редагувати
+                </button>
+                <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => save('')}>
+                  Видалити
+                </button>
+              </div>
+            </div>
+          )
+        ))}
+      {error && <p className="error small">{error}</p>}
+      {!canRead && <p className="hint">Відгуки інших гравців бачать користувачі <a href={href.pro()}>Pro</a>.</p>}
+      {canRead && list && list.length === 0 && <p className="hint">Відгуків поки немає.</p>}
+      {canRead &&
+        list?.map((c) => (
+          <div key={c.id} className={`comment${c.hidden ? ' comment--hidden' : ''}`}>
+            <div className="row between">
+              <span>
+                {c.author_player_id ? <a href={href.player(c.author_player_id)}>{c.author_name}</a> : <b>{c.author_name}</b>}{' '}
+                <span className="muted small">
+                  @{c.author_telegram} · {fmtDate(c.updated_at, false)}
+                  {c.hidden && ' · приховано модератором'}
+                </span>
+              </span>
+              <span className="row gap">
+                {c.mine && !editing && (
+                  <>
+                    <button className="btn btn--sm btn--ghost" onClick={() => setEditing(true)}>
+                      Редагувати
+                    </button>
+                    <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => save('')}>
+                      Видалити
+                    </button>
+                  </>
+                )}
+                {isAdmin && !c.mine && (
+                  <button
+                    className="btn btn--sm btn--ghost"
+                    onClick={() =>
+                      hideComment(c.id, !c.hidden)
+                        .then(load)
+                        .catch((e) => setError((e as Error).message))
+                    }
+                  >
+                    {c.hidden ? 'Показати' : 'Приховати'}
+                  </button>
+                )}
+              </span>
+            </div>
+            <p>
+              <BlurText text={c.body} />
+            </p>
+          </div>
+        ))}
+    </>
+  );
+}
