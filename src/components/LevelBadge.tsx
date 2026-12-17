@@ -15,7 +15,7 @@ export function LevelBadge({ value, showExact, size = 'md', muted }: Props) {
     <span
       className={`badge badge--${size}${muted ? ' badge--muted' : ''}`}
       style={{ '--badge': levelColor(value) } as React.CSSProperties}
-      title={`${level.code} — ${level.title}${showExact ? ` (среднее ${value.toFixed(2)})` : ''}`}
+      title={`${level.code} — ${level.title}${showExact ? ` (середнє ${value.toFixed(2)})` : ''}`}
     >
       {level.code}
       {showExact && <small>{value.toFixed(1)}</small>}

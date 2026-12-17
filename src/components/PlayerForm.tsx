@@ -1,110 +1,112 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LEVELS } from '../lib/levels';
+import { createPlayer, saveLinks, syncPlayer, updatePlayer, uploadPhoto, uploadVoice } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { normalizeDropballUrl } from '../lib/dropball';
 import { parseNum } from '../lib/format';
-import { store } from '../lib/store';
-import { syncExternal } from '../lib/sync';
-import { fetchTelegramAvatar, normalizeTelegram } from '../lib/telegram';
-import { emptyPlayerInput, type Gender, type Player, type PlayerInput } from '../lib/types';
+import { LEVELS } from '../lib/levels';
+import { normalizeTelegram } from '../lib/telegram';
+import type { Gender, Player, PlayerPro } from '../lib/types';
+import { CameraCapture } from './CameraCapture';
 import { Modal } from './Modal';
 import { PhotoCropper } from './PhotoCropper';
 import { RankedinPicker } from './RankedinPicker';
+import { VoiceRecorder } from './VoiceRecorder';
 
 interface Props {
+  /** Редактируемый игрок; без него — создание. */
   player?: Player;
+  /** Pro-данные редактируемого игрока, если пользователю их видно. */
+  pro?: PlayerPro | null;
+  /** Саморегистрация: Telegram берётся из входа, доступны самооценка и голос. */
+  self?: boolean;
   onClose: () => void;
   onSaved: (player: Player) => void;
 }
 
-export function PlayerForm({ player, onClose, onSaved }: Props) {
-  const initial = player ?? emptyPlayerInput();
+export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
+  const { profile, session, refresh } = useAuth();
+  const isOwner = !!player && player.owner_id === session?.user.id;
+  const selfMode = self || isOwner;
+  // Ссылки можно задать при создании; при правке — только если Pro-данные видны (иначе затрём их пустыми).
+  const canEditLinks = !player || pro != null;
+
   const [form, setForm] = useState({
-    full_name: initial.full_name,
-    telegram: initial.telegram ? `@${initial.telegram}` : '',
-    city: initial.city ?? '',
-    gender: (initial.gender ?? '') as Gender | '',
-    self_level: initial.self_level?.toString() ?? '',
-    rankedin_id: initial.rankedin_id,
-    racketid_rating: initial.racketid_rating?.toString() ?? '',
-    pado_elo: initial.pado_elo?.toString() ?? '',
-    pado_level: initial.pado_level?.toString() ?? '',
-    dropball_url: initial.dropball_url ?? '',
-    dropball_rating: initial.dropball_rating?.toString() ?? '',
+    full_name: player?.full_name ?? (self ? profile?.display_name ?? '' : ''),
+    telegram: player ? `@${player.telegram}` : self && profile ? `@${profile.telegram}` : '',
+    city: player?.city ?? '',
+    gender: (player?.gender ?? '') as Gender | '',
+    self_level: player?.self_level?.toString() ?? '',
+    rankedin_id: pro?.rankedin_id ?? null,
+    racketid_rating: pro?.racketid_rating?.toString() ?? '',
+    pado_elo: pro?.pado_elo?.toString() ?? '',
+    dropball_url: pro?.dropball_url ?? '',
   });
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
   const [cropSource, setCropSource] = useState<Blob | null>(null);
-  const [tgLoading, setTgLoading] = useState(false);
-  const [tgMessage, setTgMessage] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [voiceBlob, setVoiceBlob] = useState<Blob | null>(null);
+  const [consent, setConsent] = useState(!!player);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const photoPreview = useMemo(() => (photoBlob ? URL.createObjectURL(photoBlob) : initial.photo_url || null), [photoBlob, initial.photo_url]);
-  useEffect(() => () => {
-    if (photoBlob && photoPreview) URL.revokeObjectURL(photoPreview);
-  }, [photoBlob, photoPreview]);
+  const photoPreview = useMemo(() => (photoBlob ? URL.createObjectURL(photoBlob) : player?.photo_url || null), [photoBlob, player?.photo_url]);
+  useEffect(
+    () => () => {
+      if (photoBlob && photoPreview) URL.revokeObjectURL(photoPreview);
+    },
+    [photoBlob, photoPreview],
+  );
 
   const tg = normalizeTelegram(form.telegram);
-
-  const loadFromTelegram = async () => {
-    if (!tg) return;
-    setTgLoading(true);
-    setTgMessage(null);
-    const blob = await fetchTelegramAvatar(tg);
-    setTgLoading(false);
-    if (blob) setCropSource(blob);
-    else setTgMessage('Не удалось получить фото: профиль скрыт или фото нет. Загрузите фото вручную.');
-  };
+  const telegramLocked = selfMode || (!!player?.owner_id && !!player);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (form.full_name.trim().length < 2) return setError('Укажите имя и фамилию');
-    if (form.telegram.trim() && !tg) return setError('Telegram: укажите @username или ссылку t.me/…');
-    if (!photoBlob && !initial.photo_url) return setError('Без фото добавить игрока нельзя');
+    if (form.full_name.trim().length < 2) return setError("Вкажіть ім'я та прізвище");
+    if (!tg) return setError('Вкажіть Telegram: @username або посилання t.me/…');
+    if (!photoBlob && !player?.photo_url) return setError('Без фото додати гравця не можна');
+    if (selfMode && !consent) return setError('Потрібна згода на зберігання фото та голосу');
     const dropballUrl = form.dropball_url.trim() ? normalizeDropballUrl(form.dropball_url) : null;
-    if (form.dropball_url.trim() && !dropballUrl) return setError('DropBall: нужна ссылка вида https://dropball.app/player/…');
+    if (form.dropball_url.trim() && !dropballUrl) return setError('DropBall: потрібне посилання виду https://dropball.app/player/…');
 
     setSaving(true);
     try {
-      const photo_url = photoBlob ? await store.uploadPhoto(photoBlob) : initial.photo_url;
-      const rankedinChanged = form.rankedin_id !== initial.rankedin_id;
-      const data: Partial<PlayerInput> = {
+      const photo_url = photoBlob ? await uploadPhoto(photoBlob) : player!.photo_url;
+      const data = {
         full_name: form.full_name.trim().replace(/\s+/g, ' '),
         telegram: tg,
         photo_url,
         city: form.city.trim() || null,
         gender: form.gender || null,
-        self_level: form.self_level ? Number(form.self_level) : null,
-        rankedin_id: form.rankedin_id,
-        racketid_rating: parseNum(form.racketid_rating),
-        pado_elo: parseNum(form.pado_elo) == null ? null : Math.round(parseNum(form.pado_elo)!),
-        pado_level: parseNum(form.pado_level),
-        dropball_url: dropballUrl,
-        dropball_rating: parseNum(form.dropball_rating),
+        self_level: selfMode && form.self_level ? Number(form.self_level) : selfMode ? null : (player?.self_level ?? null),
       };
-      if (rankedinChanged) {
-        Object.assign(data, {
-          rankedin_player_id: null,
-          rankedin_skill: null,
-          rankedin_fed_skill: null,
-          rankedin_fed_name: null,
-          upf_points: null,
-          upf_place: null,
-          upf_category: null,
-        });
+      const saved = player ? await updatePlayer(player.id, data) : await createPlayer(data);
+
+      if (canEditLinks) {
+        const links = {
+          rankedin_id: form.rankedin_id,
+          dropball_url: dropballUrl,
+          racketid_rating: parseNum(form.racketid_rating),
+          pado_elo: parseNum(form.pado_elo) == null ? null : Math.round(parseNum(form.pado_elo)!),
+        };
+        const changed =
+          !pro ||
+          links.rankedin_id !== pro.rankedin_id ||
+          links.dropball_url !== pro.dropball_url ||
+          links.racketid_rating !== (pro.racketid_rating == null ? null : Number(pro.racketid_rating)) ||
+          links.pado_elo !== pro.pado_elo;
+        const hasAny = Object.values(links).some((v) => v != null);
+        if (changed && (hasAny || pro)) {
+          await saveLinks(saved.id, links);
+          if (links.rankedin_id || links.dropball_url) await syncPlayer(saved.id, true).catch(() => []);
+        }
       }
 
-      let saved = player
-        ? await store.updatePlayer(player.id, data)
-        : await store.createPlayer({ ...emptyPlayerInput(), ...data } as PlayerInput);
-
-      const needSync = rankedinChanged || (dropballUrl && dropballUrl !== initial.dropball_url);
-      if (needSync) {
-        const { patch } = await syncExternal({ ...saved, rankedin_player_id: rankedinChanged ? null : saved.rankedin_player_id });
-        if (Object.keys(patch).length) saved = await store.updatePlayer(saved.id, patch);
-      }
+      if (voiceBlob && saved.owner_id === session?.user.id) await uploadVoice(saved.id, voiceBlob);
+      if (selfMode) await refresh();
       onSaved(saved);
     } catch (err) {
       setError((err as Error).message);
@@ -113,8 +115,10 @@ export function PlayerForm({ player, onClose, onSaved }: Props) {
     }
   };
 
+  const title = player ? 'Редагувати гравця' : self ? 'Мій профіль гравця' : 'Додати гравця';
+
   return (
-    <Modal title={player ? 'Редактировать игрока' : 'Добавить игрока'} onClose={onClose} wide>
+    <Modal title={title} onClose={onClose} wide>
       {cropSource ? (
         <PhotoCropper
           source={cropSource}
@@ -124,13 +128,30 @@ export function PlayerForm({ player, onClose, onSaved }: Props) {
             setCropSource(null);
           }}
         />
+      ) : cameraOpen ? (
+        <CameraCapture
+          onCancel={() => setCameraOpen(false)}
+          onCapture={(b) => {
+            setCameraOpen(false);
+            setCropSource(b);
+          }}
+        />
       ) : (
         <form className="form" onSubmit={submit}>
+          {!player && !self && (
+            <p className="hint">
+              Ви додаєте іншого гравця. Коли він сам увійде через Telegram з цим @username, профіль перейде до нього, і він зможе
+              вказати самооцінку та записати голос.
+            </p>
+          )}
           <section className="form__photo">
-            <div className="photo-slot">{photoPreview ? <img src={photoPreview} alt="" /> : <span>Нет фото</span>}</div>
+            <div className="photo-slot">{photoPreview ? <img src={photoPreview} alt="" /> : <span>Немає фото</span>}</div>
             <div className="stack">
+              <button type="button" className="btn btn--primary" onClick={() => setCameraOpen(true)}>
+                📷 Зробити фото
+              </button>
               <label className="btn">
-                Загрузить фото
+                Завантажити файл
                 <input
                   type="file"
                   accept="image/*"
@@ -142,88 +163,108 @@ export function PlayerForm({ player, onClose, onSaved }: Props) {
                   }}
                 />
               </label>
-              <button type="button" className="btn" disabled={!tg || tgLoading} onClick={loadFromTelegram}>
-                {tgLoading ? 'Загружаю…' : 'Взять из Telegram'}
-              </button>
-              {tgMessage && <p className="hint">{tgMessage}</p>}
-              <p className="hint">Фото обязательно. После загрузки его можно обрезать.</p>
+              <p className="hint">Фото обов'язкове: зробіть селфі або завантажте знімок, де добре видно обличчя.</p>
             </div>
           </section>
 
           <div className="grid2">
             <label>
-              Имя и фамилия *
-              <input value={form.full_name} onChange={(e) => set('full_name', e.target.value)} placeholder="напр. Иван Петров" required />
+              Ім'я та прізвище *
+              <input value={form.full_name} onChange={(e) => set('full_name', e.target.value)} placeholder="напр. Іван Петренко" required />
             </label>
             <label>
-              Telegram
-              <input value={form.telegram} onChange={(e) => set('telegram', e.target.value)} placeholder="@username" />
+              Telegram *
+              <input
+                value={form.telegram}
+                onChange={(e) => set('telegram', e.target.value)}
+                placeholder="@username"
+                required
+                readOnly={telegramLocked}
+                title={telegramLocked ? 'Telegram підтверджено входом' : undefined}
+              />
             </label>
             <label>
-              Город
-              <input value={form.city} onChange={(e) => set('city', e.target.value)} placeholder="напр. Киев" />
+              Місто
+              <input value={form.city} onChange={(e) => set('city', e.target.value)} placeholder="напр. Київ" />
             </label>
             <label>
-              Пол
+              Стать
               <select value={form.gender} onChange={(e) => set('gender', e.target.value as Gender | '')}>
                 <option value="">—</option>
-                <option value="m">Мужской</option>
-                <option value="f">Женский</option>
+                <option value="m">Чоловіча</option>
+                <option value="f">Жіноча</option>
               </select>
             </label>
-            <label className="span2">
-              Самооценка игрока
-              <select value={form.self_level} onChange={(e) => set('self_level', e.target.value)}>
-                <option value="">Не указана</option>
-                {LEVELS.map((l) => (
-                  <option key={l.value} value={l.value}>
-                    {l.code} — {l.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {selfMode && (
+              <label className="span2">
+                Самооцінка
+                <select value={form.self_level} onChange={(e) => set('self_level', e.target.value)}>
+                  <option value="">Не вказана</option>
+                  {LEVELS.map((l) => (
+                    <option key={l.value} value={l.value}>
+                      {l.code} — {l.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
 
-          <fieldset>
-            <legend>Rankedin и рейтинг УПФ</legend>
-            <p className="hint">Привяжите профиль, и рейтинг Rankedin с очками УПФ подтянутся автоматически.</p>
-            <RankedinPicker value={form.rankedin_id} defaultQuery={form.full_name} onChange={(v) => set('rankedin_id', v)} />
-          </fieldset>
+          {selfMode && (
+            <fieldset>
+              <legend>Голос</legend>
+              <p className="hint">
+                Запишіть коротку фразу, щоб вас можна було впізнати за голосом. Прослухати запис можуть лише користувачі Pro.
+              </p>
+              <VoiceRecorder name={form.full_name} onRecorded={setVoiceBlob} />
+            </fieldset>
+          )}
 
-          <fieldset>
-            <legend>Другие сервисы</legend>
-            <p className="hint">У Racket ID и PADO нет открытого API, поэтому их значения вводятся вручную.</p>
-            <div className="grid3">
-              <label>
-                Racket ID
-                <input inputMode="decimal" value={form.racketid_rating} onChange={(e) => set('racketid_rating', e.target.value)} placeholder="напр. 1767" />
-              </label>
-              <label>
-                PADO ELO
-                <input inputMode="numeric" value={form.pado_elo} onChange={(e) => set('pado_elo', e.target.value)} placeholder="напр. 1500" />
-              </label>
-              <label>
-                PADO LVL
-                <input inputMode="decimal" value={form.pado_level} onChange={(e) => set('pado_level', e.target.value)} placeholder="напр. 3.25" />
-              </label>
-              <label className="span2">
-                DropBall: ссылка на профиль
-                <input value={form.dropball_url} onChange={(e) => set('dropball_url', e.target.value)} placeholder="https://dropball.app/player/…" />
-              </label>
-              <label>
-                DropBall рейтинг
-                <input inputMode="decimal" value={form.dropball_rating} onChange={(e) => set('dropball_rating', e.target.value)} placeholder="авто или вручную" />
-              </label>
-            </div>
-          </fieldset>
+          {canEditLinks ? (
+            <>
+              <fieldset>
+                <legend>Rankedin і рейтинг УПФ</legend>
+                <p className="hint">Прив'яжіть профіль, і рейтинг Rankedin з очками УПФ підтягнуться автоматично.</p>
+                <RankedinPicker value={form.rankedin_id} defaultQuery={form.full_name} onChange={(v) => set('rankedin_id', v)} />
+              </fieldset>
+
+              <fieldset>
+                <legend>Інші сервіси</legend>
+                <p className="hint">Racket ID і PADO не мають відкритого API, тому значення вводяться вручну. DropBall підтягується за посиланням.</p>
+                <div className="grid3">
+                  <label>
+                    Racket ID
+                    <input inputMode="decimal" value={form.racketid_rating} onChange={(e) => set('racketid_rating', e.target.value)} placeholder="напр. 1767" />
+                  </label>
+                  <label>
+                    PADO
+                    <input inputMode="numeric" value={form.pado_elo} onChange={(e) => set('pado_elo', e.target.value)} placeholder="напр. 1392" />
+                  </label>
+                  <label>
+                    DropBall: посилання на профіль
+                    <input value={form.dropball_url} onChange={(e) => set('dropball_url', e.target.value)} placeholder="https://dropball.app/player/…" />
+                  </label>
+                </div>
+              </fieldset>
+            </>
+          ) : (
+            <p className="hint">Рейтинги з інших сервісів може редагувати власник профілю або користувач Pro.</p>
+          )}
+
+          {selfMode && !player && (
+            <label className="consent">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <span>Погоджуюсь на зберігання мого фото та запису голосу в Padel LVL для перевірки рівня гравців.</span>
+            </label>
+          )}
 
           {error && <p className="error">{error}</p>}
           <div className="row gap end">
             <button type="button" className="btn" onClick={onClose}>
-              Отмена
+              Скасувати
             </button>
             <button type="submit" className="btn btn--primary" disabled={saving}>
-              {saving ? 'Сохраняю…' : player ? 'Сохранить' : 'Добавить'}
+              {saving ? 'Зберігаю…' : player ? 'Зберегти' : self ? 'Створити профіль' : 'Додати'}
             </button>
           </div>
         </form>

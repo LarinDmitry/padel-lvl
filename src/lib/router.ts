@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
 
-// Hash-роутинг: GitHub Pages не умеет отдавать index.html на произвольные пути.
+// Hash-роутинг: GitHub Pages не вміє віддавати index.html на довільні шляхи.
 export type Route =
   | { name: 'players' }
   | { name: 'player'; id: string }
+  | { name: 'me' }
   | { name: 'levels' }
+  | { name: 'pro' }
+  | { name: 'admin' }
   | { name: 'about' };
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
   const [head, arg] = path.split('/');
   if (head === 'player' && arg) return { name: 'player', id: decodeURIComponent(arg) };
-  if (head === 'levels') return { name: 'levels' };
-  if (head === 'about') return { name: 'about' };
+  if (head === 'me' || head === 'levels' || head === 'pro' || head === 'admin' || head === 'about') return { name: head };
   return { name: 'players' };
 }
 
@@ -32,6 +34,9 @@ export function useRoute(): Route {
 export const href = {
   players: () => '#/',
   player: (id: string) => `#/player/${encodeURIComponent(id)}`,
+  me: () => '#/me',
   levels: () => '#/levels',
+  pro: () => '#/pro',
+  admin: () => '#/admin',
   about: () => '#/about',
 };

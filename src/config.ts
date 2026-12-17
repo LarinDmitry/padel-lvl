@@ -1,14 +1,9 @@
-// Подключение к Supabase. Anon key публичный по своей природе (доступ ограничивают RLS-политики),
-// поэтому его можно хранить в репозитории или в переменных GitHub (Settings → Variables).
-// Если ничего не задано, сайт работает в демо-режиме: данные лежат в localStorage браузера.
+// Подключение к Supabase. Publishable key публичный по своей природе: что можно делать с данными,
+// определяют RLS-политики в базе. Переменные окружения (VITE_*) имеют приоритет над значениями ниже.
 
-const FALLBACK_SUPABASE_URL = 'https://ukqflzakelwvxioghlsg.supabase.co';
-const FALLBACK_SUPABASE_ANON_KEY = 'sb_publishable_r6Lcd4BcGiMO-1xwMqkuWg_jRNUajST';
+export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || 'https://ukqflzakelwvxioghlsg.supabase.co';
+export const SUPABASE_ANON_KEY: string =
+  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_r6Lcd4BcGiMO-1xwMqkuWg_jRNUajST';
 
-export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || FALLBACK_SUPABASE_URL;
-export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY || FALLBACK_SUPABASE_ANON_KEY;
-
-export const IS_DEMO = !SUPABASE_URL || !SUPABASE_ANON_KEY;
-
-/** ID Федерации падела Украины в Rankedin: из её рейтинга берутся очки УПФ. */
-export const UPF_ORGANISATION_ID = 3551;
+/** Username бота для входа через Telegram (без @). Домен сайта задаётся боту через @BotFather → /setdomain. */
+export const TELEGRAM_BOT: string = import.meta.env.VITE_TELEGRAM_BOT || '';

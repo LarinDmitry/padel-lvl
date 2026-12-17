@@ -39,7 +39,7 @@ export function RankedinPicker({ value, defaultQuery, onChange }: Props) {
           {value} ↗
         </a>
         <button type="button" className="btn btn--sm" onClick={() => onChange(null)}>
-          Отвязать
+          Відв'язати
         </button>
       </div>
     );
@@ -50,7 +50,7 @@ export function RankedinPicker({ value, defaultQuery, onChange }: Props) {
       <div className="row gap">
         <input
           value={query}
-          placeholder={defaultQuery ? `Имя латиницей, например «${defaultQuery}», или ссылка на профиль` : 'Имя латиницей или ссылка на профиль'}
+          placeholder="Ім'я латиницею або посилання на профіль"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -60,11 +60,11 @@ export function RankedinPicker({ value, defaultQuery, onChange }: Props) {
           }}
         />
         <button type="button" className="btn" onClick={search} disabled={loading}>
-          {loading ? 'Ищу…' : 'Найти'}
+          {loading ? 'Шукаю…' : 'Знайти'}
         </button>
       </div>
       {error && <p className="error">{error}</p>}
-      {results && results.length === 0 && <p className="hint">Никого не нашли. Попробуйте имя латиницей или вставьте ссылку на профиль.</p>}
+      {results && results.length === 0 && <p className="hint">Нікого не знайшли. Спробуйте ім'я латиницею або вставте посилання на профіль.</p>}
       {results && results.length > 0 && (
         <ul className="picker__list">
           {results.map((r) => (
@@ -74,7 +74,7 @@ export function RankedinPicker({ value, defaultQuery, onChange }: Props) {
                 <b>{r.name}</b>
                 <span className="muted">{r.info || r.rankedinId}</span>
               </button>
-              <a href={rankedinProfileUrl(r.rankedinId)} target="_blank" rel="noreferrer" title="Открыть профиль">
+              <a href={rankedinProfileUrl(r.rankedinId)} target="_blank" rel="noreferrer" title="Відкрити профіль">
                 ↗
               </a>
             </li>

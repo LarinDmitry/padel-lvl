@@ -30,7 +30,7 @@
 | **DropBall** | Публичная страница игрока `dropball.app/player/<key>` с рейтингом и уровнем, но без CORS | Edge Function `ext-proxy` разбирает страницу по ссылке. Без функции значение вводится вручную |
 | **Racket ID** | Firebase/Firestore, данные только после входа, публичных профилей нет | Ручной ввод |
 | **PADO** | `api.pado.app`: поиск игроков и рейтинг (ELO и LVL = ELO/1000) только с авторизацией | Ручной ввод (ELO + LVL) |
-| **Telegram** | Аватар доступен на `t.me/<username>`, если он открыт | Edge Function или `unavatar.io` → обрезка на клиенте → Storage |
+| **Фото** | Селфи с камеры устройства или загрузка файла | Обрезка на клиенте → Supabase Storage. Telegram @username обязателен, но фото из него не берём |
 
 Поиск в других системах по Telegram-нику невозможен: ни один сервис его не хранит публично. Поэтому Rankedin ищется по имени, а остальные сервисы привязываются ссылкой или значением.
 
@@ -43,13 +43,13 @@ src/
   lib/score.ts         — формула оценки системы (веса настраиваются)
   lib/store.ts         — хранилище: Supabase или localStorage
   lib/rankedin.ts      — Rankedin + рейтинг УПФ
-  lib/telegram.ts      — @username и аватар
+  lib/telegram.ts      — нормализация @username
   lib/dropball.ts      — DropBall через прокси
   lib/sync.ts          — обновление внешних рейтингов игрока
   pages/, components/  — интерфейс
 supabase/
   migrations/001_init.sql   — таблицы, view, RPC, RLS, бакет для фото
-  functions/ext-proxy/      — Edge Function для DropBall и Telegram
+  functions/ext-proxy/      — Edge Function для DropBall (задеплоена, Verify JWT выключен)
 .github/workflows/          — деплой на Pages и keep-alive
 ```
 
@@ -60,7 +60,7 @@ supabase/
 3. **Project Settings → API**: скопировать `Project URL` и ключ `anon public`.
 4. В GitHub-репозитории: **Settings → Secrets and variables → Actions → Variables**, добавить переменные `SUPABASE_URL` и `SUPABASE_ANON_KEY`.
 5. Перезапустить workflow **Deploy to GitHub Pages**. Демо-баннер пропадёт.
-6. Необязательно, для DropBall и фото из Telegram через свой сервер:
+6. Edge Function для DropBall (уже задеплоена в проекте padel-lvl; для повторного деплоя):
    ```bash
    npx supabase login
    npx supabase functions deploy ext-proxy --no-verify-jwt --project-ref <ref>

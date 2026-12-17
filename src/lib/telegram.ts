@@ -1,5 +1,3 @@
-import { invokeProxy } from './proxy';
-
 /** Приводит «@Name», «t.me/Name», «https://t.me/Name» к «name». */
 export function normalizeTelegram(input: string | null | undefined): string | null {
   if (!input) return null;
@@ -12,23 +10,4 @@ export function normalizeTelegram(input: string | null | undefined): string | nu
 
 export function telegramUrl(username: string): string {
   return `https://t.me/${username}`;
-}
-
-/**
- * Пытается получить аватар из Telegram (работает, только если фото в профиле открыто).
- * 1) через нашу Edge Function (если Supabase подключён и функция задеплоена);
- * 2) через публичный сервис unavatar.io (бесплатный лимит запросов в день).
- */
-export async function fetchTelegramAvatar(username: string): Promise<Blob | null> {
-  const fromProxy = await invokeProxy<Blob>({ source: 'telegram', username }).catch(() => null);
-  if (fromProxy instanceof Blob && fromProxy.type.startsWith('image/')) return fromProxy;
-
-  try {
-    const res = await fetch(`https://unavatar.io/telegram/${encodeURIComponent(username)}?fallback=false`);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return blob.type.startsWith('image/') && blob.size > 500 ? blob : null;
-  } catch {
-    return null;
-  }
 }

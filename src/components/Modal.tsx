@@ -23,7 +23,7 @@ export function Modal({ title, onClose, children, wide }: Props) {
       <div className={`modal${wide ? ' modal--wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="modal__head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Закрыть">
+          <button className="icon-btn" onClick={onClose} aria-label="Закрити">
             ×
           </button>
         </header>

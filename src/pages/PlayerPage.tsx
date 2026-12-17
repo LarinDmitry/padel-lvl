@@ -1,74 +1,101 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '../components/Avatar';
+import { FlagsPanel } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { PlayerForm } from '../components/PlayerForm';
-import { IS_DEMO } from '../config';
+import { ProLock } from '../components/ProLock';
+import { TelegramLogin } from '../components/TelegramLogin';
+import { castVote, getAdminVotes, getMyVote, getPlayer, getVoters, syncPlayer, voiceUrl } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { upfRankingUrl } from '../lib/dropball';
 import { fmtDate, fmtNum, pluralVotes } from '../lib/format';
 import { LEVELS, levelByValue, levelColor } from '../lib/levels';
 import { rankedinProfileUrl, upfCategoryLabel } from '../lib/rankedin';
 import { href } from '../lib/router';
 import { isConfident, SCORE_CONFIG } from '../lib/score';
-import { myVote, store } from '../lib/store';
-import { syncExternal } from '../lib/sync';
 import { telegramUrl } from '../lib/telegram';
-import type { PlayerRow } from '../lib/types';
+import type { AdminVote, PlayerRow, Voter } from '../lib/types';
 
 export function PlayerPage({ id }: { id: string }) {
+  const { session, myPlayer, isPro, isAdmin } = useAuth();
   const [player, setPlayer] = useState<PlayerRow | null | undefined>(undefined);
+  const [adminVotes, setAdminVotes] = useState<AdminVote[]>([]);
+  const [voters, setVoters] = useState<Voter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [vote, setVote] = useState<number | null>(() => myVote(id));
+  const [vote, setVote] = useState<number | null>(null);
   const [voting, setVoting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncErrors, setSyncErrors] = useState<string[]>([]);
+  const [audio, setAudio] = useState<string | null>(null);
 
-  const load = useCallback(
-    () =>
-      store
-        .getPlayer(id)
-        .then(setPlayer)
-        .catch((e) => setError((e as Error).message)),
-    [id],
-  );
+  const uid = session?.user.id;
+
+  const load = useCallback(async () => {
+    try {
+      const [p, av] = await Promise.all([getPlayer(id), getAdminVotes(id)]);
+      setPlayer(p);
+      setAdminVotes(av);
+      if (uid) setVote(await getMyVote(id, uid));
+      if (isPro) setVoters(await getVoters(id).catch(() => null));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [id, uid, isPro]);
 
   useEffect(() => {
     void load();
-    setVote(myVote(id));
-  }, [id, load]);
+  }, [load]);
 
-  if (error) return <p className="error page">Ошибка: {error}</p>;
-  if (player === undefined) return <p className="muted page">Загрузка…</p>;
+  if (error) return <p className="error page">Помилка: {error}</p>;
+  if (player === undefined) return <p className="muted page">Завантаження…</p>;
   if (player === null)
     return (
       <div className="page empty">
-        <h2>Игрок не найден</h2>
-        <a href={href.players()}>← К списку игроков</a>
+        <h2>Гравця не знайдено</h2>
+        <a href={href.players()}>← До списку гравців</a>
       </div>
     );
 
-  const castVote = async (level: number | null) => {
+  const isOwner = !!uid && player.owner_id === uid;
+  const canEdit = !!uid && (isOwner || isAdmin || (!player.owner_id && player.created_by === uid));
+  const pro = player.pro;
+  const src = player.sources;
+
+  const doVote = async (level: number | null) => {
     setVoting(true);
+    setError(null);
     try {
-      await store.castVote(player.id, level);
+      await castVote(player.id, level);
       setVote(level);
       await load();
     } catch (e) {
-      setError((e as Error).message);
+      alertError(e);
     } finally {
       setVoting(false);
     }
   };
+  const alertError = (e: unknown) => setSyncErrors([(e as Error).message]);
 
   const refresh = async () => {
     setSyncing(true);
     setSyncErrors([]);
     try {
-      const { patch, errors } = await syncExternal(player);
-      setSyncErrors(errors);
-      if (Object.keys(patch).length) await store.updatePlayer(player.id, patch);
+      setSyncErrors(await syncPlayer(player.id, true));
       await load();
+    } catch (e) {
+      alertError(e);
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const playVoice = async () => {
+    if (!pro?.voice_path) return;
+    try {
+      setAudio(await voiceUrl(pro.voice_path));
+    } catch (e) {
+      alertError(e);
     }
   };
 
@@ -76,10 +103,57 @@ export function PlayerPage({ id }: { id: string }) {
   const maxBar = Math.max(1, ...stats.distribution);
   const systemLevel = levelByValue(player.system);
 
+  let voteBlock: React.ReactNode;
+  if (!session) {
+    voteBlock = (
+      <div className="stack">
+        <p className="hint">Голосувати можуть лише зареєстровані гравці. Увійдіть через Telegram.</p>
+        <TelegramLogin size="medium" />
+      </div>
+    );
+  } else if (!myPlayer) {
+    voteBlock = (
+      <p className="hint">
+        Щоб голосувати, <a href={href.me()}>створіть свій профіль гравця</a> з фото.
+      </p>
+    );
+  } else if (isOwner) {
+    voteBlock = <p className="hint">За себе не голосують: вкажіть самооцінку в редагуванні профілю.</p>;
+  } else {
+    voteBlock = (
+      <>
+        <p className="hint">
+          Оцінка прив'язана до вашого профілю. Інші гравці бачать лише розподіл, а користувачі Pro бачать, хто й як голосував.
+          {isAdmin && ' Ви адміністратор: вашу оцінку бачать усі, з вашим іменем.'}
+        </p>
+        <div className="level-grid">
+          {LEVELS.map((l) => (
+            <button
+              key={l.value}
+              className={`level-btn${vote === l.value ? ' active' : ''}`}
+              style={{ '--badge': levelColor(l.value) } as React.CSSProperties}
+              disabled={voting}
+              onClick={() => doVote(l.value)}
+              title={l.description}
+            >
+              <b>{l.code}</b>
+              <span>{l.title}</span>
+            </button>
+          ))}
+        </div>
+        {vote != null && (
+          <button className="btn btn--sm btn--ghost" disabled={voting} onClick={() => doVote(null)}>
+            Відкликати мою оцінку
+          </button>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="page player-page">
       <a href={href.players()} className="back">
-        ← Все игроки
+        ← Усі гравці
       </a>
 
       <section className="card hero">
@@ -87,90 +161,113 @@ export function PlayerPage({ id }: { id: string }) {
         <div className="hero__info">
           <h1>{player.full_name}</h1>
           <p className="muted">
-            {player.telegram && (
-              <a href={telegramUrl(player.telegram)} target="_blank" rel="noreferrer">
-                @{player.telegram}
-              </a>
-            )}
-            {player.telegram && player.city && ' · '}
-            {player.city}
-            {player.gender && ` · ${player.gender === 'm' ? 'М' : 'Ж'}`}
+            <a href={telegramUrl(player.telegram)} target="_blank" rel="noreferrer">
+              @{player.telegram}
+            </a>
+            {player.city && ` · ${player.city}`}
+            {player.gender && ` · ${player.gender === 'm' ? 'Ч' : 'Ж'}`}
+            {player.owner_id ? <span className="tag tag--ok">зареєстрований</span> : <span className="tag">внесений іншим</span>}
           </p>
           <div className="hero__levels">
             <div>
               <span className="label">Система</span>
               <LevelBadge value={player.system} showExact size="lg" muted={player.system != null && !isConfident(stats)} />
-              <span className="muted small">{stats.votes_count ? pluralVotes(stats.votes_count) : 'нет оценок'}</span>
+              <span className="muted small">{stats.votes_count ? pluralVotes(stats.votes_count) : 'немає оцінок'}</span>
             </div>
             <div>
-              <span className="label">Самооценка</span>
+              <span className="label">Самооцінка</span>
               <LevelBadge value={player.self_level} size="lg" />
-              <span className="muted small">{player.self_level ? levelByValue(player.self_level)?.title : 'не указана'}</span>
+              <span className="muted small">{player.self_level ? levelByValue(player.self_level)?.title : 'не вказана'}</span>
             </div>
           </div>
           {systemLevel && <p className="hero__desc">{systemLevel.description}</p>}
           {player.system != null && !isConfident(stats) && (
-            <p className="hint">Оценок пока меньше {SCORE_CONFIG.MIN_CONFIDENT_VOTES}: итог может быть неточным.</p>
+            <p className="hint">Оцінок поки менше {SCORE_CONFIG.MIN_CONFIDENT_VOTES}: підсумок може бути неточним.</p>
           )}
+          <FlagsPanel playerId={player.id} flags={player.flags} isAdmin={isAdmin} onChange={load} />
         </div>
-        <button className="btn hero__edit" onClick={() => setEditing(true)}>
-          Редактировать
-        </button>
+        {canEdit && (
+          <button className="btn hero__edit" onClick={() => setEditing(true)}>
+            Редагувати
+          </button>
+        )}
       </section>
 
       <div className="cols">
         <section className="card">
-          <h2>Ваша оценка</h2>
-          <p className="hint">
-            Оценки анонимны: видно только распределение. {IS_DEMO ? 'В демо-режиме' : 'Пока нет регистрации, и'} один браузер даёт один голос за игрока (его можно изменить).
-          </p>
-          <div className="level-grid">
-            {LEVELS.map((l) => (
-              <button
-                key={l.value}
-                className={`level-btn${vote === l.value ? ' active' : ''}`}
-                style={{ '--badge': levelColor(l.value) } as React.CSSProperties}
-                disabled={voting}
-                onClick={() => castVote(l.value)}
-                title={l.description}
-              >
-                <b>{l.code}</b>
-                <span>{l.title}</span>
-              </button>
-            ))}
-          </div>
-          {vote != null && (
-            <button className="btn btn--sm btn--ghost" disabled={voting} onClick={() => castVote(null)}>
-              Отозвать мою оценку
-            </button>
-          )}
+          <h2>Ваша оцінка</h2>
+          {voteBlock}
 
-          <h3>Распределение оценок</h3>
+          <h3>Розподіл оцінок</h3>
           <div className="bars">
             {LEVELS.map((l, i) => (
               <div key={l.value} className="bars__col" title={`${l.code}: ${stats.distribution[i] ?? 0}`}>
                 <span className="bars__n">{stats.distribution[i] || ''}</span>
-                <div
-                  className="bars__bar"
-                  style={{ height: `${((stats.distribution[i] ?? 0) / maxBar) * 100}%`, background: levelColor(l.value) }}
-                />
+                <div className="bars__bar" style={{ height: `${((stats.distribution[i] ?? 0) / maxBar) * 100}%`, background: levelColor(l.value) }} />
                 <span className="bars__label">{l.code}</span>
               </div>
             ))}
           </div>
-          <p className="hint">
-            Администраторы турниров (появятся на 2-м этапе) голосуют открыто, их голос весит ×{SCORE_CONFIG.ADMIN_WEIGHT}.
-          </p>
+
+          {adminVotes.length > 0 && (
+            <>
+              <h3>Оцінки адміністраторів</h3>
+              <ul className="voters">
+                {adminVotes.map((v) => (
+                  <li key={v.admin_name + v.updated_at}>
+                    <span>👮 {v.admin_name}</span>
+                    <LevelBadge value={v.level} size="sm" />
+                  </li>
+                ))}
+              </ul>
+              <p className="hint">Голос адміністратора важить ×{SCORE_CONFIG.ADMIN_WEIGHT}.</p>
+            </>
+          )}
+
+          <h3>
+            Хто голосував {!isPro && <span className="pro-tag">PRO</span>}
+          </h3>
+          {isPro ? (
+            voters && voters.length > 0 ? (
+              <ul className="voters">
+                {voters.map((v) => (
+                  <li key={v.voter_telegram}>
+                    <span>
+                      {v.is_admin && '👮 '}
+                      {v.voter_player_id ? <a href={href.player(v.voter_player_id)}>{v.voter_name}</a> : v.voter_name}{' '}
+                      <span className="muted small">@{v.voter_telegram}</span>
+                    </span>
+                    <LevelBadge value={v.level} size="sm" />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="hint">Поки ніхто не голосував.</p>
+            )
+          ) : (
+            <p className="hint">
+              <a href={href.pro()}>Pro</a> показує, хто саме й яку оцінку поставив.
+            </p>
+          )}
         </section>
 
         <section className="card">
           <div className="row between">
-            <h2>Рейтинги в других сервисах</h2>
-            <button className="btn btn--sm" onClick={refresh} disabled={syncing || (!player.rankedin_id && !player.dropball_url)}>
-              {syncing ? 'Обновляю…' : '↻ Обновить'}
-            </button>
+            <h2>
+              Інші сервіси {!pro && <span className="pro-tag">PRO</span>}
+            </h2>
+            {pro && (
+              <button className="btn btn--sm" onClick={refresh} disabled={syncing || (!pro.rankedin_id && !pro.dropball_url)}>
+                {syncing ? 'Оновлюю…' : '↻ Оновити'}
+              </button>
+            )}
           </div>
-          <p className="hint">Обновлено: {fmtDate(player.ext_updated_at)}</p>
+          {pro && <p className="hint">Оновлено: {fmtDate(pro.ext_updated_at)}</p>}
+          {!pro && (
+            <p className="hint">
+              Рейтинги з Rankedin, УПФ, Racket ID, PADO, DropBall і голос гравця доступні в <a href={href.pro()}>Pro</a>.
+            </p>
+          )}
           {syncErrors.map((e) => (
             <p key={e} className="error small">
               {e}
@@ -180,37 +277,51 @@ export function PlayerPage({ id }: { id: string }) {
           <dl className="ratings">
             <Rating
               name="Rankedin"
-              link={player.rankedin_id ? rankedinProfileUrl(player.rankedin_id) : null}
-              value={fmtNum(player.rankedin_skill)}
-              sub={player.rankedin_fed_skill != null ? `${player.rankedin_fed_name ?? 'Федерация'}: ${fmtNum(player.rankedin_fed_skill)}` : player.rankedin_id ? null : 'профиль не привязан'}
+              link={pro?.rankedin_id ? rankedinProfileUrl(pro.rankedin_id) : null}
+              locked={!pro}
+              has={src?.has_rankedin}
+              value={fmtNum(pro?.rankedin_skill)}
+              sub={pro?.rankedin_fed_skill != null ? `${pro.rankedin_fed_name ?? 'Федерація'}: ${fmtNum(pro.rankedin_fed_skill)}` : pro && !pro.rankedin_id ? 'профіль не прив’язано' : null}
               auto
             />
             <Rating
               name="Рейтинг УПФ"
-              link={player.rankedin_id ? rankedinProfileUrl(player.rankedin_id) : null}
-              value={player.upf_points != null ? `${fmtNum(player.upf_points, 0)} очк.` : '—'}
+              link={pro?.rankedin_id ? upfRankingUrl(pro.rankedin_name, player.gender) : null}
+              locked={!pro}
+              has={src?.has_upf}
+              value={pro?.upf_points != null ? `${fmtNum(pro.upf_points, 0)} очок` : '—'}
               sub={
-                player.upf_points != null
-                  ? `место ${player.upf_place} · ${upfCategoryLabel(player.upf_category)}`
-                  : player.rankedin_id
-                    ? 'нет в текущем рейтинге'
-                    : 'нужен профиль Rankedin'
+                pro?.upf_points != null
+                  ? `місце ${pro.upf_place} · ${upfCategoryLabel(pro.upf_category)}`
+                  : pro?.rankedin_id
+                    ? 'немає в поточному рейтингу'
+                    : pro
+                      ? 'потрібен профіль Rankedin'
+                      : null
               }
               auto
             />
-            <Rating name="Racket ID" value={fmtNum(player.racketid_rating, 0)} sub="вводится вручную" />
-            <Rating
-              name="PADO"
-              value={player.pado_elo != null ? `${fmtNum(player.pado_elo, 0)} ELO` : '—'}
-              sub={player.pado_level != null ? `LVL ${fmtNum(player.pado_level)} · вручную` : 'вводится вручную'}
-            />
-            <Rating
-              name="DropBall"
-              link={player.dropball_url}
-              value={fmtNum(player.dropball_rating)}
-              sub={[player.dropball_level && `рівень ${player.dropball_level}`, IS_DEMO ? 'вручную' : 'авто по ссылке'].filter(Boolean).join(' · ')}
-              auto={!IS_DEMO}
-            />
+            <Rating name="Racket ID" locked={!pro} has={src?.has_racketid} value={fmtNum(pro?.racketid_rating, 0)} />
+            <Rating name="PADO" locked={!pro} has={src?.has_pado} value={fmtNum(pro?.pado_elo, 0)} />
+            <Rating name="DropBall" link={pro?.dropball_url} locked={!pro} has={src?.has_dropball} value={fmtNum(pro?.dropball_rating)} auto />
+            <div className="rating">
+              <dt>Голос</dt>
+              <dd>
+                {!pro ? (
+                  <ProLock has={src?.has_voice} />
+                ) : pro.voice_path ? (
+                  audio ? (
+                    <audio src={audio} controls autoPlay />
+                  ) : (
+                    <button className="btn btn--sm" onClick={playVoice}>
+                      ▶ Прослухати
+                    </button>
+                  )
+                ) : (
+                  <span className="muted small">не записаний</span>
+                )}
+              </dd>
+            </div>
           </dl>
         </section>
       </div>
@@ -218,6 +329,7 @@ export function PlayerPage({ id }: { id: string }) {
       {editing && (
         <PlayerForm
           player={player}
+          pro={pro}
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);
@@ -229,22 +341,29 @@ export function PlayerPage({ id }: { id: string }) {
   );
 }
 
-function Rating({ name, value, sub, link, auto }: { name: string; value: string; sub?: string | null; link?: string | null; auto?: boolean }) {
+function Rating(props: { name: string; value: string; sub?: string | null; link?: string | null; auto?: boolean; locked?: boolean; has?: boolean }) {
+  const { name, value, sub, link, auto, locked, has } = props;
   return (
     <div className="rating">
       <dt>
-        {link ? (
+        {link && !locked ? (
           <a href={link} target="_blank" rel="noreferrer">
             {name} ↗
           </a>
         ) : (
           name
         )}
-        {auto && <span className="tag">авто</span>}
+        {auto && !locked && <span className="tag">авто</span>}
       </dt>
       <dd>
-        <b>{value}</b>
-        {sub && <span className="muted small">{sub}</span>}
+        {locked ? (
+          <ProLock has={has} />
+        ) : (
+          <>
+            <b>{value}</b>
+            {sub && <span className="muted small">{sub}</span>}
+          </>
+        )}
       </dd>
     </div>
   );

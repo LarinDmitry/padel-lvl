@@ -96,13 +96,13 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
         Масштаб
         <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
       </label>
-      <p className="hint">Перетащите фото, чтобы лицо было в центре.</p>
+      <p className="hint">Перетягніть фото, щоб обличчя було по центру.</p>
       <div className="row gap">
         <button type="button" className="btn btn--primary" onClick={save} disabled={!img}>
           Готово
         </button>
         <button type="button" className="btn" onClick={onCancel}>
-          Отмена
+          Скасувати
         </button>
       </div>
     </div>
