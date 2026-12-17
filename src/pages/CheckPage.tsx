@@ -102,7 +102,10 @@ export function CheckPage() {
   const summary = useMemo(() => {
     const all = rows.flat();
     const count = (v: Verdict) => all.filter((m) => m.player && verdictOf(m.level, category) === v).length;
-    return { total: all.length, above: count('above'), below: count('below'), ok: count('ok'), missing: all.filter((m) => !m.player).length };
+    const seen = new Map<string, number>();
+    for (const m of all) if (m.player) seen.set(m.player.id, (seen.get(m.player.id) ?? 0) + 1);
+    const dups = new Set([...seen].filter(([, n]) => n > 1).map(([id]) => id));
+    return { total: all.length, above: count('above'), below: count('below'), ok: count('ok'), missing: all.filter((m) => !m.player).length, dups };
   }, [rows, category]);
 
   const cat = levelByValue(category)!;
@@ -147,6 +150,12 @@ export function CheckPage() {
             Гравців: <b>{summary.total}</b> · <span className="verdict verdict--ok">✓ {summary.ok}</span> ·{' '}
             <span className="verdict verdict--above">▲ вище {cat.code}: {summary.above}</span> ·{' '}
             <span className="verdict verdict--below">▼ нижче: {summary.below}</span> · не знайдено: {summary.missing}
+            {summary.dups.size > 0 && (
+              <>
+                {' '}
+                · <span className="verdict verdict--above">повторюються: {summary.dups.size}</span>
+              </>
+            )}
           </p>
           <div className="table-wrap">
             <table className="players check-table">
@@ -179,7 +188,10 @@ export function CheckPage() {
                               <Avatar src={m.player.photo_url} name={m.player.full_name} size={32} />
                               <div>
                                 <a href={href.player(m.player.id)}>{m.player.full_name}</a>
-                                <div className="muted small">@{m.player.telegram}</div>
+                                <div className="muted small">
+                                  @{m.player.telegram}
+                                  {summary.dups.has(m.player.id) && <span className="verdict verdict--above"> · заявлений кілька разів</span>}
+                                </div>
                               </div>
                             </div>
                           ) : (
