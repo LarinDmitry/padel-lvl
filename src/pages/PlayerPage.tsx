@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagsPanel } from '../components/Flags';
+import { InviteModal } from '../components/InviteModal';
 import { LevelBadge } from '../components/LevelBadge';
 import { PlayerAnalytics } from '../components/PlayerAnalytics';
 import { PlayerForm } from '../components/PlayerForm';
@@ -29,6 +30,15 @@ export function PlayerPage({ id }: { id: string }) {
   const [syncing, setSyncing] = useState(false);
   const [syncErrors, setSyncErrors] = useState<string[]>([]);
   const [audio, setAudio] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const cameByInvite = location.hash.endsWith('/invite');
+
+  useEffect(() => {
+    if (sessionStorage.getItem('padel-lvl:invite') === id) {
+      sessionStorage.removeItem('padel-lvl:invite');
+      setInviting(true);
+    }
+  }, [id]);
 
   const uid = session?.user.id;
 
@@ -154,6 +164,30 @@ export function PlayerPage({ id }: { id: string }) {
         ← Усі гравці
       </a>
 
+      {!player.owner_id && !session && (
+        <div className="invite-banner">
+          <div>
+            <b>{cameByInvite ? `Вас запросили в Padel LVL` : 'Це ваш профіль?'}</b>
+            <p className="small">
+              Увійдіть через Telegram як <b>@{player.telegram}</b> — профіль стане вашим. Зможете вказати самооцінку, записати голос,
+              оцінити свої навички й голосувати за інших.
+            </p>
+          </div>
+          <TelegramLogin size="medium" />
+        </div>
+      )}
+      {isOwner && cameByInvite && (
+        <div className="invite-banner">
+          <div>
+            <b>Вітаємо! Тепер це ваш профіль.</b>
+            <p className="small">Доповніть його: самооцінка, голос і навички допоможуть іншим зрозуміти ваш рівень.</p>
+          </div>
+          <button className="btn btn--primary" onClick={() => setEditing(true)}>
+            Доповнити профіль
+          </button>
+        </div>
+      )}
+
       <section className="card hero">
         <Avatar src={player.photo_url} name={player.full_name} size={132} />
         <div className="hero__info">
@@ -195,11 +229,18 @@ export function PlayerPage({ id }: { id: string }) {
             onChange={load}
           />
         </div>
-        {canEdit && (
-          <button className="btn hero__edit" onClick={() => setEditing(true)}>
-            Редагувати
-          </button>
-        )}
+        <div className="hero__actions">
+          {canEdit && (
+            <button className="btn" onClick={() => setEditing(true)}>
+              Редагувати
+            </button>
+          )}
+          {!player.owner_id && session && (
+            <button className="btn" onClick={() => setInviting(true)}>
+              Запросити
+            </button>
+          )}
+        </div>
       </section>
 
       <div className="cols">
@@ -335,6 +376,8 @@ export function PlayerPage({ id }: { id: string }) {
         isPro={isPro}
         isAdmin={isAdmin}
       />
+
+      {inviting && <InviteModal player={player} onClose={() => setInviting(false)} />}
 
       {editing && (
         <PlayerForm

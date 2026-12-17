@@ -249,6 +249,8 @@ export function PlayersPage() {
           onClose={() => setAdding(false)}
           onSaved={(p) => {
             setAdding(false);
+            // после добавления другого игрока карточка сразу предложит пригласить его
+            if (!p.owner_id) sessionStorage.setItem('padel-lvl:invite', p.id);
             location.hash = href.player(p.id);
           }}
         />

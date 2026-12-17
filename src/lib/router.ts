@@ -36,6 +36,7 @@ export function useRoute(): Route {
 export const href = {
   players: () => '#/',
   player: (id: string) => `#/player/${encodeURIComponent(id)}`,
+  invite: (id: string) => `#/player/${encodeURIComponent(id)}/invite`,
   me: () => '#/me',
   levels: () => '#/levels',
   pro: () => '#/pro',
