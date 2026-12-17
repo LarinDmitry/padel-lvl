@@ -2,8 +2,8 @@
 // поэтому его можно хранить в репозитории или в переменных GitHub (Settings → Variables).
 // Если ничего не задано, сайт работает в демо-режиме: данные лежат в localStorage браузера.
 
-const FALLBACK_SUPABASE_URL = '';
-const FALLBACK_SUPABASE_ANON_KEY = '';
+const FALLBACK_SUPABASE_URL = 'https://ukqflzakelwvxioghlsg.supabase.co';
+const FALLBACK_SUPABASE_ANON_KEY = 'sb_publishable_r6Lcd4BcGiMO-1xwMqkuWg_jRNUajST';
 
 export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || FALLBACK_SUPABASE_URL;
 export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY || FALLBACK_SUPABASE_ANON_KEY;

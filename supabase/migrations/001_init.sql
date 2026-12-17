@@ -123,6 +123,10 @@ create policy "players: insert all" on public.players for insert to anon, authen
 drop policy if exists "players: update all" on public.players;
 create policy "players: update all" on public.players for update to anon, authenticated using (true) with check (true);
 
+-- Явные права для Data API (в новых проектах автогрант таблиц может быть выключен).
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.players to anon, authenticated;
+
 -- votes: политик нет, значит прямой доступ закрыт (работает только через cast_vote и player_stats).
 revoke all on public.votes from anon, authenticated;
 grant select on public.player_stats to anon, authenticated;
