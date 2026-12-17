@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Avatar } from '../components/Avatar';
+import { FlagCell } from '../components/Flags';
+import { LevelBadge } from '../components/LevelBadge';
+import { listPlayers } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { fmtNum } from '../lib/format';
+import { LEVELS, levelByValue } from '../lib/levels';
+import { href } from '../lib/router';
+import { isConfident } from '../lib/score';
+import type { PlayerRow } from '../lib/types';
+
+// Проверка заявок на турнир: организатор выбирает категорию и вставляет список (игрок или пара в строке).
+
+type Verdict = 'ok' | 'above' | 'below' | 'unknown';
+
+interface Match {
+  query: string;
+  player: PlayerRow | null;
+  candidates: PlayerRow[];
+  level: number | null;
+  bySelf: boolean;
+}
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[^\p{L}\p{N}@_\s'-]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+function findOne(query: string, players: PlayerRow[]): Match {
+  const q = query.trim();
+  const nick = q.match(/(?:t\.me\/|@)([a-z0-9_]{3,})/i)?.[1]?.toLowerCase();
+  let candidates: PlayerRow[];
+  if (nick) {
+    candidates = players.filter((p) => p.telegram.toLowerCase() === nick);
+  } else {
+    const tokens = norm(q);
+    candidates = tokens.length
+      ? players.filter((p) => {
+          const words = norm(p.full_name);
+          return tokens.every((t) => words.some((w) => w.startsWith(t)));
+        })
+      : [];
+  }
+  const player = candidates.length === 1 ? candidates[0] : null;
+  let level: number | null = null;
+  let bySelf = false;
+  if (player) {
+    if (player.system != null && isConfident(player.stats)) level = player.system;
+    else if (player.self_level != null) {
+      level = player.self_level;
+      bySelf = true;
+    } else level = player.system;
+  }
+  return { query: q, player, candidates, level, bySelf };
+}
+
+function verdictOf(level: number | null, category: number): Verdict {
+  if (level == null) return 'unknown';
+  const r = Math.round(level);
+  if (r > category) return 'above';
+  if (r < category - 1) return 'below';
+  return 'ok';
+}
+
+const VERDICT: Record<Verdict, { icon: string; label: string }> = {
+  ok: { icon: '✓', label: 'Відповідає' },
+  above: { icon: '▲', label: 'Вище категорії' },
+  below: { icon: '▼', label: 'Нижче категорії' },
+  unknown: { icon: '?', label: 'Немає даних' },
+};
+
+const SAMPLE = `@larin_dmytro / Дмитро Ларін /2
+Ларін /3 + Ларін /4
+Іван Петренко`;
+
+export function CheckPage() {
+  const { session } = useAuth();
+  const [players, setPlayers] = useState<PlayerRow[] | null>(null);
+  const [category, setCategory] = useState(4);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    listPlayers(!!session)
+      .then(setPlayers)
+      .catch((e) => setError((e as Error).message));
+  }, [session]);
+
+  const rows = useMemo(() => {
+    if (!players) return [];
+    return text
+      .split('\n')
+      .map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim())
+      .filter(Boolean)
+      .map((line) => line.split(/\s+(?:\/|\+|—|–|-|&)\s+|\s*;\s*/).filter(Boolean).slice(0, 2).map((q) => findOne(q, players)));
+  }, [text, players]);
+
+  const summary = useMemo(() => {
+    const all = rows.flat();
+    const count = (v: Verdict) => all.filter((m) => m.player && verdictOf(m.level, category) === v).length;
+    return { total: all.length, above: count('above'), below: count('below'), ok: count('ok'), missing: all.filter((m) => !m.player).length };
+  }, [rows, category]);
+
+  const cat = levelByValue(category)!;
+
+  return (
+    <div className="page">
+      <h1>Перевірка заявок на турнір</h1>
+      <p className="hint">
+        Оберіть категорію турніру та вставте список заявок: один рядок — один гравець або пара. Гравців у парі розділяйте «/», «+», «—» або
+        «&amp;». Можна писати ім'я та прізвище, @нік у Telegram або посилання t.me. Рівень береться із системи, а якщо оцінок ще мало — із
+        самооцінки (позначено).
+      </p>
+
+      <div className="check-form">
+        <label className="stack">
+          <span className="muted small">Категорія турніру</span>
+          <select value={category} onChange={(e) => setCategory(Number(e.target.value))}>
+            {LEVELS.map((l) => (
+              <option key={l.value} value={l.value}>
+                {l.code} — {l.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="stack check-form__list">
+          <span className="muted small">Заявки</span>
+          <textarea value={text} rows={6} placeholder={SAMPLE} onChange={(e) => setText(e.target.value)} />
+        </label>
+      </div>
+      {!text && (
+        <button className="btn btn--sm" onClick={() => setText(SAMPLE)}>
+          Вставити приклад
+        </button>
+      )}
+
+      {error && <p className="error">{error}</p>}
+      {!players && !error && <p className="muted">Завантаження бази гравців…</p>}
+
+      {rows.length > 0 && (
+        <>
+          <p className="check-summary">
+            Гравців: <b>{summary.total}</b> · <span className="verdict verdict--ok">✓ {summary.ok}</span> ·{' '}
+            <span className="verdict verdict--above">▲ вище {cat.code}: {summary.above}</span> ·{' '}
+            <span className="verdict verdict--below">▼ нижче: {summary.below}</span> · не знайдено: {summary.missing}
+          </p>
+          <div className="table-wrap">
+            <table className="players check-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Гравець</th>
+                  <th>Рівень</th>
+                  <th>Висновок</th>
+                  <th>Пара</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((pair, i) => {
+                  const levels = pair.map((m) => m.level).filter((v): v is number => v != null);
+                  const pairAvg = pair.length === 2 && levels.length === 2 ? (levels[0] + levels[1]) / 2 : null;
+                  const pairVerdict = pairAvg == null ? null : verdictOf(pairAvg, category);
+                  return pair.map((m, j) => {
+                    const v = m.player ? verdictOf(m.level, category) : 'unknown';
+                    return (
+                      <tr key={`${i}-${j}`} className={`no-hover${j === pair.length - 1 ? ' pair-end' : ''}`}>
+                        {j === 0 && (
+                          <td rowSpan={pair.length} className="muted">
+                            {i + 1}
+                          </td>
+                        )}
+                        <td>
+                          {m.player ? (
+                            <div className="player-cell">
+                              <Avatar src={m.player.photo_url} name={m.player.full_name} size={32} />
+                              <div>
+                                <a href={href.player(m.player.id)}>{m.player.full_name}</a>
+                                <div className="muted small">@{m.player.telegram}</div>
+                              </div>
+                            </div>
+                          ) : (
+                            <span>
+                              {m.query}{' '}
+                              <span className="muted small">
+                                {m.candidates.length > 1 ? (
+                                  <>
+                                    · кілька збігів:{' '}
+                                    {m.candidates.slice(0, 4).map((c, k) => (
+                                      <a key={c.id} href={href.player(c.id)}>
+                                        {k > 0 && ', '}
+                                        {c.full_name}
+                                      </a>
+                                    ))}
+                                  </>
+                                ) : (
+                                  '· немає в базі'
+                                )}
+                              </span>
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {m.player && (
+                            <span className="row gap">
+                              <LevelBadge value={m.level} size="sm" />
+                              {m.bySelf && <span className="muted small">самооцінка</span>}
+                              <FlagCell flags={m.player.flags} mismatch={m.player.mismatch} />
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <span className={`verdict verdict--${v}`}>
+                            {VERDICT[v].icon} {m.player ? VERDICT[v].label : 'Не знайдено'}
+                            {v === 'above' && m.level != null && ` на ${Math.round(m.level) - category}`}
+                          </span>
+                        </td>
+                        {j === 0 && (
+                          <td rowSpan={pair.length}>
+                            {pairAvg != null && pairVerdict && (
+                              <span className="row gap">
+                                <LevelBadge value={pairAvg} size="sm" />
+                                <span className="muted small">середнє {fmtNum(pairAvg, 1)}</span>
+                                <span className={`verdict verdict--${pairVerdict}`}>{VERDICT[pairVerdict].icon}</span>
+                              </span>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  });
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="hint">
+            «Вище категорії» — рівень гравця вищий за {cat.code}. «Нижче категорії» — на дві й більше сходинки нижче, такий гравець
+            може бути новачком для цього турніру. Щит у колонці рівня — позначка про розбіжність самооцінки.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

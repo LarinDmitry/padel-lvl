@@ -7,6 +7,7 @@ import { MePage } from './pages/MePage';
 import { PlayerPage } from './pages/PlayerPage';
 import { PlayersPage } from './pages/PlayersPage';
 import { ProPage } from './pages/ProPage';
+import { CheckPage } from './pages/CheckPage';
 import { ModerationPage } from './pages/ModerationPage';
 import { SuperAdminPage } from './pages/SuperAdminPage';
 
@@ -29,6 +30,7 @@ export function App() {
         </a>
         <nav>
           {nav(['players', 'player'], href.players(), 'Гравці')}
+          {nav(['check'], href.check(), 'Перевірка заявок')}
           {nav(['levels'], href.levels(), 'Рівні')}
           {nav(['pro'], href.pro(), 'Pro')}
           {isAdmin && nav(['moderation'], href.moderation(), 'Модерація')}
@@ -63,6 +65,7 @@ export function App() {
         {route.name === 'pro' && <ProPage />}
         {route.name === 'superadmin' && <SuperAdminPage />}
         {route.name === 'moderation' && <ModerationPage />}
+        {route.name === 'check' && <CheckPage />}
         {route.name === 'about' && <AboutPage />}
       </main>
       <footer className="footer muted small">Padel LVL · відкрита база рівнів гравців у падел</footer>

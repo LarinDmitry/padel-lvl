@@ -341,3 +341,16 @@ td.right { text-align: right; }
 .word-list { display: flex; flex-wrap: wrap; gap: .4rem; }
 .word-chip { display: inline-flex; align-items: center; gap: .2rem; padding: .15rem .3rem .15rem .6rem; border: 1px solid var(--line); border-radius: 999px; font-size: .88rem; background: #fff; }
 .small-input { max-width: 200px; }
+
+/* ---------- Перевірка заявок ---------- */
+.check-form { display: grid; grid-template-columns: 220px 1fr; gap: 1rem; margin: 1rem 0 .5rem; }
+.check-form textarea { width: 100%; font: inherit; padding: .6rem; border-radius: 10px; border: 1px solid var(--line); resize: vertical; }
+@media (max-width: 700px) { .check-form { grid-template-columns: 1fr; } }
+.check-summary { margin: 1.2rem 0 .6rem; }
+.check-table td { vertical-align: middle; }
+.check-table tr.pair-end td, .check-table td[rowspan] { border-bottom: 2px solid var(--line); }
+.verdict { font-weight: 700; font-size: .88rem; white-space: nowrap; }
+.verdict--ok { color: #1f7a35; }
+.verdict--above { color: #c62828; }
+.verdict--below { color: #1d5fae; }
+.verdict--unknown { color: var(--muted); }

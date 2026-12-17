@@ -9,13 +9,14 @@ export type Route =
   | { name: 'pro' }
   | { name: 'superadmin' }
   | { name: 'moderation' }
+  | { name: 'check' }
   | { name: 'about' };
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
   const [head, arg] = path.split('/');
   if (head === 'player' && arg) return { name: 'player', id: decodeURIComponent(arg) };
-  if (head === 'me' || head === 'levels' || head === 'pro' || head === 'superadmin' || head === 'moderation' || head === 'about') return { name: head };
+  if (head === 'me' || head === 'levels' || head === 'pro' || head === 'superadmin' || head === 'moderation' || head === 'check' || head === 'about') return { name: head };
   return { name: 'players' };
 }
 
@@ -40,5 +41,6 @@ export const href = {
   pro: () => '#/pro',
   superadmin: () => '#/superadmin',
   moderation: () => '#/moderation',
+  check: () => '#/check',
   about: () => '#/about',
 };
