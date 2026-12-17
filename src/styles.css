@@ -110,13 +110,14 @@ table.players { width: 100%; border-collapse: collapse; font-size: .92rem; }
 /* ---------- Бейдж уровня ---------- */
 .badge {
   display: inline-flex; align-items: baseline; gap: .3rem; padding: .2rem .55rem; border-radius: 8px;
-  background: color-mix(in srgb, var(--badge) 14%, white); color: var(--badge);
-  border: 1px solid color-mix(in srgb, var(--badge) 35%, white); font-weight: 700; font-size: .9rem; min-width: 2.2rem; justify-content: center;
+  /* цвет уровня — на фоне и рамке; текст тёмный с оттенком уровня (контраст ≥ 4.5:1) */
+  background: color-mix(in srgb, var(--badge) 16%, white); color: color-mix(in srgb, var(--badge) 40%, #14202b);
+  border: 1px solid color-mix(in srgb, var(--badge) 60%, white); font-weight: 700; font-size: .9rem; min-width: 2.2rem; justify-content: center;
 }
-.badge small { font-weight: 500; font-size: .75em; opacity: .8; }
+.badge small { font-weight: 500; font-size: .75em; color: var(--muted); }
 .badge--sm { font-size: .8rem; padding: .1rem .45rem; }
 .badge--lg { font-size: 1.5rem; padding: .3rem .8rem; border-radius: 12px; }
-.badge--muted { opacity: .55; border-style: dashed; }
+.badge--muted { border-style: dashed; background: #fff; } /* мало оценок: пунктир вместо полупрозрачности — текст остаётся читаемым */
 .badge--empty { color: var(--muted); }
 
 /* ---------- Карточка игрока ---------- */
@@ -364,9 +365,9 @@ td.right { text-align: right; }
 .invite-banner p { margin: .2rem 0 0; }
 
 /* Кнопка-заглушка входа через Telegram (виджет грузится по клику) */
-.tg-facade { display: inline-flex; align-items: center; gap: .5rem; border: 0; border-radius: 10px; background: #54a9eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; padding: .45rem .9rem; }
+.tg-facade { display: inline-flex; align-items: center; gap: .5rem; border: 0; border-radius: 10px; background: #1f74b5; color: #fff; font: inherit; font-weight: 600; cursor: pointer; padding: .45rem .9rem; }
 .tg-facade--large { padding: .6rem 1.1rem; font-size: 1rem; }
-.tg-facade:hover { background: #3d97dc; }
+.tg-facade:hover { background: #185f95; }
 
 /* ---------- Тестовий вхід ---------- */
 .qa-banner { background: #fff4d6; border-bottom: 1px solid #f0d78c; text-align: center; padding: .35rem 1rem; font-size: .88rem; }
