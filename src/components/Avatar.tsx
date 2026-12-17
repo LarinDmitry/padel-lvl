@@ -2,9 +2,11 @@ interface Props {
   src: string | null | undefined;
   name: string;
   size?: number;
+  /** Главное фото страницы (LCP): грузить сразу и с высоким приоритетом. По умолчанию — лениво. */
+  eager?: boolean;
 }
 
-export function Avatar({ src, name, size = 40 }: Props) {
+export function Avatar({ src, name, size = 40, eager = false }: Props) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -13,7 +15,19 @@ export function Avatar({ src, name, size = 40 }: Props) {
     .join('');
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38 }}>
-      {src ? <img src={src} alt={name} loading="lazy" /> : initials}
+      {src ? (
+        <img
+          src={src}
+          alt={name}
+          width={size}
+          height={size}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          {...(eager ? { fetchpriority: 'high' } : {})}
+        />
+      ) : (
+        initials
+      )}
     </span>
   );
 }

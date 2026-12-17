@@ -24,6 +24,8 @@ interface AuthState {
   isAdmin: boolean;
   isSuperAdmin: boolean;
   loginWithTelegram: (data: TelegramAuthData) => Promise<void>;
+  /** Тестовый вход (QA) в аккаунт qa_*; работает, пока суперадмин открыл окно. */
+  loginAsQa: (telegram: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -57,9 +59,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [loadUser]);
 
-  const loginWithTelegram = async (data: TelegramAuthData) => {
+  const exchange = async (fn: string, body: Record<string, unknown>) => {
     const sb = getSupabase();
-    const { data: res, error } = await sb.functions.invoke('telegram-auth', { body: data });
+    const { data: res, error } = await sb.functions.invoke(fn, { body });
     if (error) {
       let msg = 'Не вдалося увійти';
       try {
@@ -72,6 +74,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { error: otpError } = await sb.auth.verifyOtp({ token_hash: res.token_hash, type: 'magiclink' });
     if (otpError) throw new Error(otpError.message);
+  };
+
+  const loginWithTelegram = (data: TelegramAuthData) => exchange('telegram-auth', { ...data });
+
+  const loginAsQa = async (telegram: string, name?: string) => {
+    await getSupabase().auth.signOut();
+    await exchange('qa-login', { telegram, name });
   };
 
   const logout = async () => {
@@ -94,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdmin: !!profile?.is_admin,
         isSuperAdmin: !!profile?.is_superadmin,
         loginWithTelegram,
+        loginAsQa,
         logout,
         refresh,
       }}

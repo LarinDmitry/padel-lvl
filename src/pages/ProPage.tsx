@@ -1,6 +1,4 @@
-import { useState } from 'react';
 import { TelegramLogin } from '../components/TelegramLogin';
-import { activateTestPro } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
 
@@ -23,22 +21,7 @@ const FEATURES: Array<[string, boolean, boolean]> = [
 ];
 
 export function ProPage() {
-  const { session, profile, isPro, refresh } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const activate = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await activateTestPro();
-      await refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { session, profile, isPro } = useAuth();
 
   return (
     <div className="page narrow">
@@ -79,16 +62,10 @@ export function ProPage() {
             {profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : ''}.
           </p>
         ) : (
-          <>
-            <p>
-              <b>Тестовий режим:</b> оплату ще не підключено, Pro активується безкоштовно на 30 днів.
-            </p>
-            <button className="btn btn--primary" onClick={activate} disabled={busy}>
-              {busy ? 'Активую…' : 'Активувати Pro (тест)'}
-            </button>
-          </>
+          <p>
+            Оплату ще не підключено. Поки що Pro видає адміністратор проєкту — напишіть йому в Telegram. Підписка діє 30 днів.
+          </p>
         )}
-        {error && <p className="error">{error}</p>}
       </div>
     </div>
   );

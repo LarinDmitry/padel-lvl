@@ -1,5 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createPlayer, getMySelfSkills, saveLinks, setMySkills, syncPlayer, updatePlayer, uploadPhoto, uploadVoice } from '../lib/api';
+import {
+  adminPlayerLinks,
+  createPlayer,
+  deleteOwnPhoto,
+  getMySelfSkills,
+  playerByTelegram,
+  saveLinks,
+  setMySkills,
+  syncPlayer,
+  updatePlayer,
+  uploadPhoto,
+  uploadVoice,
+} from '../lib/api';
+import { href } from '../lib/router';
 import { emptySkills, type Skills } from '../lib/skills';
 import { SkillsEditor } from './SkillsEditor';
 import { useAuth } from '../lib/auth';
@@ -29,8 +42,13 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const { profile, session, refresh, isAdmin } = useAuth();
   const isOwner = !!player && player.owner_id === session?.user.id;
   const selfMode = self || isOwner;
-  // Ссылки можно задать при создании; при правке — только если Pro-данные видны (иначе затрём их пустыми).
-  const canEditLinks = !player || pro != null;
+  // Админ без Pro получает только ссылки (без рейтингов), чтобы править их.
+  const [adminLinks, setAdminLinks] = useState<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null | undefined>(
+    undefined,
+  );
+  const linksBase = pro ?? adminLinks ?? null;
+  // Ссылки можно задать при создании; при правке — только если текущие значения известны (иначе затрём их пустыми).
+  const canEditLinks = !player || pro != null || adminLinks !== undefined;
 
   const [form, setForm] = useState({
     full_name: player?.full_name ?? (self ? profile?.display_name ?? '' : ''),
@@ -57,6 +75,35 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
         if (s) setSkills({ attack: s.attack, defense: s.defense, technique: s.technique, tactics: s.tactics, speed: s.speed, mental: s.mental });
       });
   }, [player, isOwner]);
+
+  useEffect(() => {
+    if (!player || pro || !isAdmin) return;
+    adminPlayerLinks(player.id)
+      .then((l) => {
+        setAdminLinks(l);
+        if (l)
+          setForm((f) => ({
+            ...f,
+            rankedin_id: l.rankedin_id ?? null,
+            racketid_rating: l.racketid_rating?.toString() ?? '',
+            pado_elo: l.pado_elo?.toString() ?? '',
+            dropball_url: l.dropball_url ?? '',
+          }));
+      })
+      .catch(() => setAdminLinks(undefined));
+  }, [player, pro, isAdmin]);
+
+  // Один игрок на Telegram-ник: проверяем, пока вводят ник нового игрока.
+  const [dupe, setDupe] = useState<{ id: string; full_name: string } | null>(null);
+  const tgNick = normalizeTelegram(form.telegram);
+  useEffect(() => {
+    setDupe(null);
+    if (!tgNick || (player && player.telegram === tgNick)) return;
+    const t = setTimeout(() => {
+      playerByTelegram(tgNick).then((p) => setDupe(p && p.id !== player?.id ? p : null));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [tgNick, player]);
   const [consent, setConsent] = useState(!!player);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +136,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
     setError(null);
     if (form.full_name.trim().length < 2) return setError("Вкажіть ім'я та прізвище");
     if (!tg) return setError('Вкажіть Telegram: @username або посилання t.me/…');
+    if (dupe) return setError(`Гравець @${tg} уже є в базі`);
     if (!photoBlob && !player?.photo_url) return setError('Без фото додати гравця не можна');
     if (selfMode && !consent) return setError('Потрібна згода на зберігання фото та голосу');
     const dropballUrl = form.dropball_url.trim() ? normalizeDropballUrl(form.dropball_url) : null;
@@ -106,6 +154,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
         self_level: selfMode && form.self_level ? Number(form.self_level) : selfMode ? null : (player?.self_level ?? null),
       };
       const saved = player ? await updatePlayer(player.id, data) : await createPlayer(data);
+      if (photoBlob && player?.photo_url && player.photo_url !== photo_url) await deleteOwnPhoto(player.photo_url).catch(() => undefined);
 
       if (canEditLinks) {
         const links = {
@@ -114,14 +163,15 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
           racketid_rating: parseNum(form.racketid_rating),
           pado_elo: parseNum(form.pado_elo) == null ? null : Math.round(parseNum(form.pado_elo)!),
         };
+        const base = linksBase;
         const changed =
-          !pro ||
-          links.rankedin_id !== pro.rankedin_id ||
-          links.dropball_url !== pro.dropball_url ||
-          links.racketid_rating !== (pro.racketid_rating == null ? null : Number(pro.racketid_rating)) ||
-          links.pado_elo !== pro.pado_elo;
+          !base ||
+          links.rankedin_id !== base.rankedin_id ||
+          links.dropball_url !== base.dropball_url ||
+          links.racketid_rating !== (base.racketid_rating == null ? null : Number(base.racketid_rating)) ||
+          links.pado_elo !== base.pado_elo;
         const hasAny = Object.values(links).some((v) => v != null);
-        if (changed && (hasAny || pro)) {
+        if (changed && (hasAny || base)) {
           await saveLinks(saved.id, links);
           if (links.rankedin_id || links.dropball_url) await syncPlayer(saved.id, true).catch(() => []);
         }
@@ -204,7 +254,13 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
                 required
                 readOnly={telegramLocked}
                 title={telegramLocked ? 'Telegram змінити не можна' : undefined}
+                aria-invalid={!!dupe}
               />
+              {dupe && (
+                <span className="error small">
+                  Гравець @{tgNick} уже є в базі: <a href={href.player(dupe.id)}>{dupe.full_name}</a>
+                </span>
+              )}
             </label>
             <label>
               Місто

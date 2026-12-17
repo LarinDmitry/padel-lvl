@@ -1,19 +1,31 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Avatar } from './components/Avatar';
+import { qaLoginUntil } from './lib/api';
 import { useAuth } from './lib/auth';
 import { href, useRoute } from './lib/router';
-import { AboutPage } from './pages/AboutPage';
-import { LevelsPage } from './pages/LevelsPage';
-import { MePage } from './pages/MePage';
-import { PlayerPage } from './pages/PlayerPage';
 import { PlayersPage } from './pages/PlayersPage';
-import { ProPage } from './pages/ProPage';
-import { CheckPage } from './pages/CheckPage';
-import { ModerationPage } from './pages/ModerationPage';
-import { SuperAdminPage } from './pages/SuperAdminPage';
+
+// Главная (список) — в основном бандле, остальные страницы грузятся по требованию.
+const PlayerPage = lazy(() => import('./pages/PlayerPage').then((m) => ({ default: m.PlayerPage })));
+const AboutPage = lazy(() => import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })));
+const LevelsPage = lazy(() => import('./pages/LevelsPage').then((m) => ({ default: m.LevelsPage })));
+const MePage = lazy(() => import('./pages/MePage').then((m) => ({ default: m.MePage })));
+const ProPage = lazy(() => import('./pages/ProPage').then((m) => ({ default: m.ProPage })));
+const CheckPage = lazy(() => import('./pages/CheckPage').then((m) => ({ default: m.CheckPage })));
+const ModerationPage = lazy(() => import('./pages/ModerationPage').then((m) => ({ default: m.ModerationPage })));
+const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
+const QaPage = lazy(() => import('./pages/QaPage').then((m) => ({ default: m.QaPage })));
 
 export function App() {
   const route = useRoute();
   const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout } = useAuth();
+  const isQa = !!profile?.telegram.startsWith('qa_');
+  const [qaOpen, setQaOpen] = useState(false);
+  useEffect(() => {
+    qaLoginUntil()
+      .then((u) => setQaOpen(!!u && Date.parse(u) > Date.now()))
+      .catch(() => undefined);
+  }, []);
 
   const nav = (names: string[], link: string, label: string) => (
     <a href={link} className={names.includes(route.name) ? 'active' : ''}>
@@ -36,6 +48,7 @@ export function App() {
           {isAdmin && nav(['moderation'], href.moderation(), 'Модерація')}
           {isSuperAdmin && nav(['superadmin'], href.superadmin(), 'Суперадмін')}
           {nav(['about'], href.about(), 'Про проєкт')}
+          {(qaOpen || isSuperAdmin || isQa) && nav(['qa'], href.qa(), 'Тест-вхід')}
         </nav>
         <div className="userbox">
           {session && profile ? (
@@ -57,7 +70,13 @@ export function App() {
           )}
         </div>
       </header>
+      {isQa && (
+        <div className="qa-banner" role="status">
+          Тестовий акаунт <b>@{profile!.telegram}</b> · <a href={href.qa()}>змінити роль</a>
+        </div>
+      )}
       <main>
+        <Suspense fallback={<p className="muted page">Завантаження…</p>}>
         {route.name === 'players' && <PlayersPage />}
         {route.name === 'player' && <PlayerPage key={route.id} id={route.id} />}
         {route.name === 'me' && <MePage />}
@@ -67,6 +86,8 @@ export function App() {
         {route.name === 'moderation' && <ModerationPage />}
         {route.name === 'check' && <CheckPage />}
         {route.name === 'about' && <AboutPage />}
+        {route.name === 'qa' && <QaPage />}
+        </Suspense>
       </main>
       <footer className="footer muted small">Padel LVL · відкрита база рівнів гравців у падел</footer>
     </>

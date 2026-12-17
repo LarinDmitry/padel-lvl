@@ -3,12 +3,50 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Padel LVL — база гравців у падел: самооцінка, оцінки спільноти та рейтинги з Rankedin, УПФ, Racket ID, PADO, DropBall." />
+    <!--CSP-->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Padel LVL — рівні гравців у падел</title>
+    <meta name="description" content="Padel LVL — відкрита база гравців у падел: рівень від спільноти, самооцінка та рейтинги Rankedin, УПФ, Racket ID, PADO, DropBall. Перевірка заявок на турнір за категорією." />
+    <link rel="canonical" href="https://larindmitry.github.io/padel-lvl/" />
+    <meta name="theme-color" content="#14202b" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Padel LVL" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:title" content="Padel LVL — рівні гравців у падел" />
+    <meta property="og:description" content="Хто якого рівня насправді: оцінки спільноти, самооцінка й рейтинги. Перевірка заявок на турнір за категорією D…A." />
+    <meta property="og:url" content="https://larindmitry.github.io/padel-lvl/" />
+    <meta name="twitter:card" content="summary" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>" />
-    <title>Padel LVL — рівні гравців</title>
+    <link rel="preconnect" href="https://ukqflzakelwvxioghlsg.supabase.co" crossorigin />
+    <link rel="dns-prefetch" href="https://ukqflzakelwvxioghlsg.supabase.co" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Padel LVL",
+        "url": "https://larindmitry.github.io/padel-lvl/",
+        "inLanguage": "uk",
+        "description": "Відкрита база гравців у падел: рівень від спільноти, самооцінка та рейтинги."
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Статический каркас: виден сразу, до загрузки JS (быстрый FCP/LCP и текст для поисковиков). React заменит его. -->
+      <header class="topbar"><a class="logo" href="#/"><span class="logo__ball" aria-hidden="true"></span>Padel<b>LVL</b></a></header>
+      <main>
+        <div class="page">
+          <h1 class="shell-title">Рівні гравців у падел</h1>
+          <p class="hint">
+            Відкрита база гравців: рівень від спільноти й адміністраторів турнірів, самооцінка та рейтинги Rankedin, УПФ, Racket ID, PADO, DropBall.
+            Перевірка заявок на турнір за категорією D, D+, C-, C, C+, B-, B, B+, A.
+          </p>
+          <p class="muted">Завантаження списку гравців…</p>
+        </div>
+      </main>
+      <noscript><p class="page">Для роботи Padel LVL потрібен JavaScript.</p></noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

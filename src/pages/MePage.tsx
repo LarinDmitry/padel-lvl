@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { PlayerForm } from '../components/PlayerForm';
+import { lazy, Suspense } from 'react';
+const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ default: m.PlayerForm })));
 import { TelegramLogin } from '../components/TelegramLogin';
 import { useAuth } from '../lib/auth';
 import { href } from '../lib/router';
@@ -20,7 +21,7 @@ export function MePage() {
       <div className="page narrow">
         <h1>Мій профіль</h1>
         <p>Увійдіть через Telegram. Ваш @username стане підтвердженим ідентифікатором гравця в Padel LVL.</p>
-        <TelegramLogin />
+        <TelegramLogin eager />
       </div>
     );
   }
@@ -37,6 +38,7 @@ export function MePage() {
         </button>
       )}
       {formOpen && (
+        <Suspense fallback={null}>
         <PlayerForm
           self
           onClose={() => setFormOpen(false)}
@@ -44,6 +46,7 @@ export function MePage() {
             location.hash = href.player(p.id);
           }}
         />
+        </Suspense>
       )}
     </div>
   );

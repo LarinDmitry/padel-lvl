@@ -145,11 +145,25 @@ export async function syncPlayer(playerId: string, force = false): Promise<strin
   return (data?.errors as string[]) ?? [];
 }
 
+/** Фото кладётся в папку пользователя <uid>/ (так требует политика хранилища); WebP, если браузер умеет. */
 export async function uploadPhoto(blob: Blob): Promise<string> {
-  const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.jpg`;
-  const { error } = await db().storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+  const { data } = await db().auth.getUser();
+  if (!data.user) throw new Error('Потрібно увійти');
+  const type = blob.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+  const path = `${data.user.id}/${crypto.randomUUID()}.${type === 'image/webp' ? 'webp' : 'jpg'}`;
+  const { error } = await db().storage.from('photos').upload(path, blob, { contentType: type, cacheControl: '31536000' });
   fail(error);
   return db().storage.from('photos').getPublicUrl(path).data.publicUrl;
+}
+
+/** Удалить своё старое фото после замены (чужие и старые общие файлы не трогаем). */
+export async function deleteOwnPhoto(url: string | null | undefined): Promise<void> {
+  if (!url) return;
+  const { data } = await db().auth.getUser();
+  const marker = '/storage/v1/object/public/photos/';
+  const path = url.includes(marker) ? decodeURIComponent(url.split(marker)[1]) : '';
+  if (!data.user || !path.startsWith(`${data.user.id}/`)) return;
+  await db().storage.from('photos').remove([path]);
 }
 
 export async function uploadVoice(playerId: string, blob: Blob): Promise<void> {
@@ -408,4 +422,31 @@ export async function removeBadWord(pattern: string): Promise<void> {
   const { error } = await db().rpc('remove_bad_word', { p_pattern: pattern });
   fail(error);
   void getBadWordPatterns(true);
+}
+
+// ---------- Ссылки для админа (без самих рейтингов) ----------
+
+export async function adminPlayerLinks(playerId: string): Promise<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null> {
+  const { data, error } = await db().rpc('admin_player_links', { p_player: playerId });
+  fail(error);
+  return ((data ?? [])[0] as never) ?? null;
+}
+
+/** Есть ли уже игрок с таким ником (список игроков публичный). */
+export async function playerByTelegram(telegram: string): Promise<Pick<Player, 'id' | 'full_name'> | null> {
+  const { data } = await db().from('players').select('id, full_name').eq('telegram', telegram).maybeSingle();
+  return (data as Pick<Player, 'id' | 'full_name'>) ?? null;
+}
+
+// ---------- Тестовый вход (QA) ----------
+
+export async function qaLoginUntil(): Promise<string | null> {
+  const { data } = await db().rpc('qa_login_until');
+  return (data as string | null) ?? null;
+}
+
+export async function setQaLogin(minutes: number): Promise<string | null> {
+  const { data, error } = await db().rpc('superadmin_set_qa_login', { p_minutes: minutes });
+  fail(error);
+  return (data as string | null) ?? null;
 }

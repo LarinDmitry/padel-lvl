@@ -4,7 +4,8 @@ import { FlagsPanel } from '../components/Flags';
 import { InviteModal } from '../components/InviteModal';
 import { LevelBadge } from '../components/LevelBadge';
 import { PlayerAnalytics } from '../components/PlayerAnalytics';
-import { PlayerForm } from '../components/PlayerForm';
+import { lazy, Suspense } from 'react';
+const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ default: m.PlayerForm })));
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
 import { TelegramLogin } from '../components/TelegramLogin';
@@ -189,7 +190,7 @@ export function PlayerPage({ id }: { id: string }) {
       )}
 
       <section className="card hero">
-        <Avatar src={player.photo_url} name={player.full_name} size={132} />
+        <Avatar src={player.photo_url} name={player.full_name} size={132} eager />
         <div className="hero__info">
           <h1>
             {player.full_name}
@@ -380,6 +381,7 @@ export function PlayerPage({ id }: { id: string }) {
       {inviting && <InviteModal player={player} onClose={() => setInviting(false)} />}
 
       {editing && (
+        <Suspense fallback={null}>
         <PlayerForm
           player={player}
           pro={pro}
@@ -389,6 +391,7 @@ export function PlayerPage({ id }: { id: string }) {
             void load();
           }}
         />
+        </Suspense>
       )}
     </div>
   );

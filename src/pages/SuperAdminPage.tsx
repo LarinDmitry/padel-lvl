@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { addAdmin, grantPro, listAdmins, listPro, removeAdmin, revokePro, type AdminEntry, type ProEntry } from '../lib/api';
+import { addAdmin, grantPro, listAdmins, listPlayers, listPro, removeAdmin, revokePro, updatePlayer, uploadPhoto, type AdminEntry, type ProEntry } from '../lib/api';
+import { recompressPhoto } from '../lib/image';
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
@@ -134,6 +135,7 @@ export function SuperAdminPage() {
         </div>
       )}
       <ProSection />
+      <PhotosSection />
     </div>
   );
 }
@@ -262,6 +264,65 @@ function ProSection() {
             </tbody>
           </table>
         </div>
+      )}
+    </section>
+  );
+}
+
+/** Пережать старые фото (JPEG/PNG любого размера) в WebP 400×400, чтобы не раздувать хранилище и трафик. */
+function PhotosSection() {
+  const [todo, setTodo] = useState<Array<{ id: string; full_name: string; photo_url: string }> | null>(null);
+  const [log, setLog] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = () =>
+    listPlayers(false).then((ps) => setTodo(ps.filter((p) => p.photo_url && !p.photo_url.endsWith('.webp'))));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const run = async () => {
+    if (!todo) return;
+    setBusy(true);
+    setLog([]);
+    const done = new Map<string, string>(); // одно и то же старое фото у нескольких гравців — пережимаем один раз
+    for (const p of todo) {
+      try {
+        let url = done.get(p.photo_url);
+        if (!url) {
+          const blob = await recompressPhoto(p.photo_url);
+          url = await uploadPhoto(blob);
+          done.set(p.photo_url, url);
+          setLog((l) => [...l, `${p.full_name}: ${Math.round(blob.size / 1024)} КБ`]);
+        }
+        await updatePlayer(p.id, { photo_url: url });
+      } catch (e) {
+        setLog((l) => [...l, `${p.full_name}: помилка — ${(e as Error).message}`]);
+      }
+    }
+    setBusy(false);
+    void load();
+  };
+
+  return (
+    <section className="superadmin-section">
+      <h2>Фото</h2>
+      <p className="hint">Нові фото одразу зберігаються у WebP 400×400. Тут можна перетиснути старі (JPEG великого розміру).</p>
+      {todo === null ? (
+        <p className="muted">Завантаження…</p>
+      ) : todo.length === 0 ? (
+        <p className="ok">Усі фото вже у WebP.</p>
+      ) : (
+        <button className="btn btn--primary" disabled={busy} onClick={run}>
+          {busy ? 'Стискаю…' : `Оптимізувати фото (${todo.length})`}
+        </button>
+      )}
+      {log.length > 0 && (
+        <ul className="small muted">
+          {log.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ul>
       )}
     </section>
   );

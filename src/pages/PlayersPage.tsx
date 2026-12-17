@@ -3,7 +3,8 @@ import { Avatar } from '../components/Avatar';
 import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { Pager } from '../components/Pager';
-import { PlayerForm } from '../components/PlayerForm';
+import { lazy, Suspense } from 'react';
+const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ default: m.PlayerForm })));
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
 import { TelegramLogin } from '../components/TelegramLogin';
@@ -245,6 +246,7 @@ export function PlayersPage() {
       )}
 
       {adding && (
+        <Suspense fallback={null}>
         <PlayerForm
           onClose={() => setAdding(false)}
           onSaved={(p) => {
@@ -254,6 +256,7 @@ export function PlayersPage() {
             location.hash = href.player(p.id);
           }}
         />
+        </Suspense>
       )}
     </div>
   );

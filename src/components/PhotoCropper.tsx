@@ -1,9 +1,10 @@
+import { canvasToPhoto, PHOTO_SIZE } from '../lib/image';
 import { useEffect, useRef, useState } from 'react';
 
 // Квадратная обрезка фото: перетаскивание + масштаб. На выходе JPEG 512×512.
 
 const VIEW = 280;
-const OUT = 512;
+const OUT = PHOTO_SIZE; // аватар показывается максимум 132px, 400px хватает с запасом для ретины
 
 interface Props {
   source: Blob;
@@ -77,7 +78,7 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, OUT, OUT);
     ctx.drawImage(img, (OUT - w) / 2 + offset.x * k, (OUT - h) / 2 + offset.y * k, w, h);
-    out.toBlob((b) => b && onDone(b), 'image/jpeg', 0.88);
+    void canvasToPhoto(out).then(onDone);
   };
 
   return (
