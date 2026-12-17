@@ -105,6 +105,8 @@ export interface Profile {
   display_name: string;
   pro_until: string | null;
   is_admin: boolean;
+  /** Тестовый аккаунт: администратор может войти в него кнопкой «Увійти як». */
+  is_test: boolean;
   created_at: string;
 }
 

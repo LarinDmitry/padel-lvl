@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { adminSetUser, listProfiles } from '../lib/api';
+import { adminSetUser, listProfiles, loginAsTestUser } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
+import { href } from '../lib/router';
 import { isProActive, type Profile } from '../lib/types';
 
 export function AdminPage() {
@@ -53,6 +54,7 @@ export function AdminPage() {
                 <tr key={u.id} className="no-hover">
                   <td>
                     <b>{u.display_name}</b>
+                    {u.is_test && <span className="tag">тест</span>}
                     <div className="muted small">
                       @{u.telegram} · з {fmtDate(u.created_at, false)}
                     </div>
@@ -66,6 +68,20 @@ export function AdminPage() {
                     {u.pro_until && (
                       <button className="btn btn--sm" onClick={() => act(u, 0, null)}>
                         Зняти Pro
+                      </button>
+                    )}
+                    {u.is_test && (
+                      <button
+                        className="btn btn--sm btn--primary"
+                        onClick={() =>
+                          loginAsTestUser(u.id)
+                            .then(() => {
+                              location.hash = href.players();
+                            })
+                            .catch((e) => setError((e as Error).message))
+                        }
+                      >
+                        Увійти як
                       </button>
                     )}
                     {u.id !== session?.user.id && (
