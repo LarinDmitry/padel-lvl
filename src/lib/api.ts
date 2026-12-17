@@ -6,6 +6,7 @@ import {
   emptyStats,
   type AdminVote,
   type Player,
+  type PlayerBadges,
   type PlayerFlag,
   type PlayerInput,
   type PlayerLinks,
@@ -51,16 +52,24 @@ function assemble(
     flags: flags.filter((f) => f.player_id === p.id),
     sources: sources.get(p.id) ?? null,
     pro: pro.get(p.id) ?? null,
+    badges: { is_admin: false, is_pro: false },
   };
 }
 
 /** Список игроков. Pro-данные приходят только тем, кому их можно видеть (иначе пустая выборка). */
+function badgeIndex(data: unknown): Map<string, PlayerBadges> {
+  return new Map(
+    ((data ?? []) as Array<PlayerBadges & { player_id: string }>).map((b) => [b.player_id, { is_admin: b.is_admin, is_pro: b.is_pro }]),
+  );
+}
+
 export async function listPlayers(withPro: boolean): Promise<PlayerRow[]> {
-  const [players, stats, flags, sources, pro] = await Promise.all([
+  const [players, stats, flags, sources, badges, pro] = await Promise.all([
     db().from('players').select('*').order('full_name'),
     db().from('player_stats').select('*'),
     db().from('player_flags_public').select('*'),
     db().from('player_sources').select('*'),
+    db().from('player_badges').select('*'),
     withPro ? db().from('player_pro').select('*') : Promise.resolve({ data: [], error: null }),
   ]);
   fail(players.error);
@@ -68,27 +77,34 @@ export async function listPlayers(withPro: boolean): Promise<PlayerRow[]> {
   const statsMap = new Map((stats.data as PlayerStats[]).map((s) => [s.player_id, normStats(s)]));
   const srcMap = new Map(((sources.data ?? []) as PlayerSources[]).map((s) => [s.player_id, s]));
   const proMap = new Map(((pro.data ?? []) as PlayerPro[]).map((s) => [s.player_id, s]));
-  return (players.data as Player[]).map((p) => assemble(p, statsMap, (flags.data ?? []) as PlayerFlag[], srcMap, proMap));
+  const badgeMap = badgeIndex(badges.data);
+  return (players.data as Player[]).map((p) => ({
+    ...assemble(p, statsMap, (flags.data ?? []) as PlayerFlag[], srcMap, proMap),
+    badges: badgeMap.get(p.id) ?? { is_admin: false, is_pro: false },
+  }));
 }
 
 export async function getPlayer(id: string): Promise<PlayerRow | null> {
-  const [player, stats, flags, sources, pro] = await Promise.all([
+  const [player, stats, flags, sources, badge, pro] = await Promise.all([
     db().from('players').select('*').eq('id', id).maybeSingle(),
     db().from('player_stats').select('*').eq('player_id', id).maybeSingle(),
     db().from('player_flags_public').select('*').eq('player_id', id),
     db().from('player_sources').select('*').eq('player_id', id).maybeSingle(),
+    db().from('player_badges').select('*').eq('player_id', id).maybeSingle(),
     db().from('player_pro').select('*').eq('player_id', id).maybeSingle(),
   ]);
   fail(player.error);
   if (!player.data) return null;
   const p = player.data as Player;
-  return assemble(
+  const row = assemble(
     p,
     new Map(stats.data ? [[id, normStats(stats.data as PlayerStats)]] : []),
     (flags.data ?? []) as PlayerFlag[],
     new Map(sources.data ? [[id, sources.data as PlayerSources]] : []),
     new Map(pro.data ? [[id, pro.data as PlayerPro]] : []),
   );
+  const b = badge.data as (PlayerBadges & { player_id: string }) | null;
+  return { ...row, badges: { is_admin: !!b?.is_admin, is_pro: !!b?.is_pro } };
 }
 
 export async function getMyPlayer(userId: string): Promise<Player | null> {

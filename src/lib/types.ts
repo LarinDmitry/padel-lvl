@@ -115,6 +115,13 @@ export interface PlayerRow extends Player {
   flags: PlayerFlag[];
   sources: PlayerSources | null;
   pro: PlayerPro | null;
+  /** Значки владельца профиля: администратор и/или действующий Pro. */
+  badges: PlayerBadges;
+}
+
+export interface PlayerBadges {
+  is_admin: boolean;
+  is_pro: boolean;
 }
 
 export function emptyStats(playerId: string): PlayerStats {

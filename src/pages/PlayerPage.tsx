@@ -4,6 +4,7 @@ import { FlagsPanel } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { PlayerForm } from '../components/PlayerForm';
 import { ProLock } from '../components/ProLock';
+import { RoleBadges } from '../components/RoleBadges';
 import { TelegramLogin } from '../components/TelegramLogin';
 import { castVote, getAdminVotes, getMyVote, getPlayer, getVoters, syncPlayer, voiceUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -159,7 +160,10 @@ export function PlayerPage({ id }: { id: string }) {
       <section className="card hero">
         <Avatar src={player.photo_url} name={player.full_name} size={132} />
         <div className="hero__info">
-          <h1>{player.full_name}</h1>
+          <h1>
+            {player.full_name}
+            <RoleBadges badges={player.badges} size={26} />
+          </h1>
           <p className="muted">
             <a href={telegramUrl(player.telegram)} target="_blank" rel="noreferrer">
               @{player.telegram}

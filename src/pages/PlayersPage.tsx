@@ -4,6 +4,7 @@ import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { PlayerForm } from '../components/PlayerForm';
 import { ProLock } from '../components/ProLock';
+import { RoleBadges } from '../components/RoleBadges';
 import { TelegramLogin } from '../components/TelegramLogin';
 import { listPlayers } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -163,6 +164,7 @@ export function PlayersPage() {
                       <a href={href.player(p.id)} onClick={(e) => e.stopPropagation()}>
                         {p.full_name}
                       </a>
+                      <RoleBadges badges={p.badges} />
                       <div className="muted small">
                         @{p.telegram}
                         {p.city && ` · ${p.city}`}
