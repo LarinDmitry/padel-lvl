@@ -82,13 +82,6 @@ export interface PlayerFlag {
   mine: boolean;
 }
 
-export interface AdminVote {
-  player_id: string;
-  admin_name: string;
-  level: number;
-  updated_at: string;
-}
-
 export interface Voter {
   voter_name: string;
   voter_telegram: string;

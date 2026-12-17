@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { adminSetUser, listProfiles, loginAsTestUser } from '../lib/api';
+import { adminSetUser, listProfiles } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
-import { href } from '../lib/router';
 import { isProActive, type Profile } from '../lib/types';
 
 export function AdminPage() {
@@ -60,7 +59,7 @@ export function AdminPage() {
                     </div>
                   </td>
                   <td>{isProActive(u) && !u.is_admin ? `Pro до ${fmtDate(u.pro_until, false)}` : u.is_admin ? 'Pro (адмін)' : 'Free'}</td>
-                  <td>{u.is_admin ? '👮 Адміністратор' : 'Гравець'}</td>
+                  <td>{u.is_admin ? 'Адміністратор' : 'Гравець'}</td>
                   <td className="row gap wrap">
                     <button className="btn btn--sm" onClick={() => act(u, 30, null)}>
                       +30 днів Pro
@@ -68,20 +67,6 @@ export function AdminPage() {
                     {u.pro_until && (
                       <button className="btn btn--sm" onClick={() => act(u, 0, null)}>
                         Зняти Pro
-                      </button>
-                    )}
-                    {u.is_test && (
-                      <button
-                        className="btn btn--sm btn--primary"
-                        onClick={() =>
-                          loginAsTestUser(u.id)
-                            .then(() => {
-                              location.hash = href.players();
-                            })
-                            .catch((e) => setError((e as Error).message))
-                        }
-                      >
-                        Увійти як
                       </button>
                     )}
                     {u.id !== session?.user.id && (

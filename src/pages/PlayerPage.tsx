@@ -6,7 +6,7 @@ import { PlayerForm } from '../components/PlayerForm';
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
 import { TelegramLogin } from '../components/TelegramLogin';
-import { castVote, getAdminVotes, getMyVote, getPlayer, getVoters, syncPlayer, voiceUrl } from '../lib/api';
+import { castVote, getMyVote, getPlayer, getVoters, syncPlayer, voiceUrl } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { upfRankingUrl } from '../lib/dropball';
 import { fmtDate, fmtNum, pluralVotes } from '../lib/format';
@@ -15,12 +15,11 @@ import { rankedinProfileUrl, upfCategoryLabel } from '../lib/rankedin';
 import { href } from '../lib/router';
 import { isConfident, SCORE_CONFIG } from '../lib/score';
 import { telegramUrl } from '../lib/telegram';
-import type { AdminVote, PlayerRow, Voter } from '../lib/types';
+import type { PlayerRow, Voter } from '../lib/types';
 
 export function PlayerPage({ id }: { id: string }) {
   const { session, myPlayer, isPro, isAdmin } = useAuth();
   const [player, setPlayer] = useState<PlayerRow | null | undefined>(undefined);
-  const [adminVotes, setAdminVotes] = useState<AdminVote[]>([]);
   const [voters, setVoters] = useState<Voter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -34,9 +33,7 @@ export function PlayerPage({ id }: { id: string }) {
 
   const load = useCallback(async () => {
     try {
-      const [p, av] = await Promise.all([getPlayer(id), getAdminVotes(id)]);
-      setPlayer(p);
-      setAdminVotes(av);
+      setPlayer(await getPlayer(id));
       if (uid) setVote(await getMyVote(id, uid));
       if (isPro) setVoters(await getVoters(id).catch(() => null));
     } catch (e) {
@@ -125,7 +122,6 @@ export function PlayerPage({ id }: { id: string }) {
       <>
         <p className="hint">
           Оцінка прив'язана до вашого профілю. Інші гравці бачать лише розподіл, а користувачі Pro бачать, хто й як голосував.
-          {isAdmin && ' Ви адміністратор: вашу оцінку бачать усі, з вашим іменем.'}
         </p>
         <div className="level-grid">
           {LEVELS.map((l) => (
@@ -213,23 +209,8 @@ export function PlayerPage({ id }: { id: string }) {
             ))}
           </div>
 
-          {adminVotes.length > 0 && (
-            <>
-              <h3>Оцінки адміністраторів</h3>
-              <ul className="voters">
-                {adminVotes.map((v) => (
-                  <li key={v.admin_name + v.updated_at}>
-                    <span>👮 {v.admin_name}</span>
-                    <LevelBadge value={v.level} size="sm" />
-                  </li>
-                ))}
-              </ul>
-              <p className="hint">Голос адміністратора важить ×{SCORE_CONFIG.ADMIN_WEIGHT}.</p>
-            </>
-          )}
-
           <h3>
-            Хто голосував {!isPro && <span className="pro-tag">PRO</span>}
+            Оцінки {!isPro && <span className="pro-tag">PRO</span>}
           </h3>
           {isPro ? (
             voters && voters.length > 0 ? (
@@ -237,8 +218,8 @@ export function PlayerPage({ id }: { id: string }) {
                 {voters.map((v) => (
                   <li key={v.voter_telegram}>
                     <span>
-                      {v.is_admin && '👮 '}
-                      {v.voter_player_id ? <a href={href.player(v.voter_player_id)}>{v.voter_name}</a> : v.voter_name}{' '}
+                      {v.voter_player_id ? <a href={href.player(v.voter_player_id)}>{v.voter_name}</a> : v.voter_name}
+                      <RoleBadges badges={{ is_admin: v.is_admin, is_pro: false }} size={16} />{' '}
                       <span className="muted small">@{v.voter_telegram}</span>
                     </span>
                     <LevelBadge value={v.level} size="sm" />

@@ -4,7 +4,6 @@ import { getSupabase } from './supabase';
 import { systemScore } from './score';
 import {
   emptyStats,
-  type AdminVote,
   type Player,
   type PlayerBadges,
   type PlayerFlag,
@@ -177,12 +176,6 @@ export async function getMyVote(playerId: string, userId: string): Promise<numbe
   return (data?.level as number) ?? null;
 }
 
-export async function getAdminVotes(playerId: string): Promise<AdminVote[]> {
-  const { data, error } = await db().from('admin_votes').select('*').eq('player_id', playerId).order('updated_at', { ascending: false });
-  fail(error);
-  return (data ?? []) as AdminVote[];
-}
-
 export async function getVoters(playerId: string): Promise<Voter[]> {
   const { data, error } = await db().rpc('player_voters', { p_player: playerId });
   fail(error);
@@ -218,23 +211,6 @@ export async function listProfiles(): Promise<Profile[]> {
   const { data, error } = await db().from('profiles').select('*').order('created_at', { ascending: false });
   fail(error);
   return (data ?? []) as Profile[];
-}
-
-/** Администратор входит в тестовый аккаунт (функция test-login проверяет права и метку test). */
-export async function loginAsTestUser(userId: string): Promise<void> {
-  const { data, error } = await db().functions.invoke('test-login', { body: { user_id: userId } });
-  if (error) {
-    let msg = 'Не вдалося увійти';
-    try {
-      const body = await (error as { context?: Response }).context?.json();
-      if (body?.error) msg = body.error;
-    } catch {
-      /* ignore */
-    }
-    throw new Error(msg);
-  }
-  const { error: otpError } = await db().auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
-  if (otpError) throw new Error(otpError.message);
 }
 
 export async function adminSetUser(userId: string, proDays: number | null, isAdmin: boolean | null) {
