@@ -263,7 +263,7 @@ table.sources { width: 100%; border-collapse: collapse; background: var(--card);
 .tg-login { display: flex; flex-direction: column; gap: .3rem; }
 input[readonly], input:disabled, select:disabled { background: #f4f6f2; color: var(--muted); cursor: not-allowed; }
 .role-badges { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; vertical-align: middle; }
-.admin-badge path { fill: var(--navy); stroke: var(--accent); stroke-width: 1.4; }
-.admin-badge text { fill: var(--accent); }
+.admin-badge path { fill: #8b5cf6; stroke: #6d28d9; stroke-width: 1.4; }
+.admin-badge text { fill: #fff; }
 .pro-tag--inline { margin-left: 0; }
 .hero__info h1 .role-badges { margin-left: .6rem; }
