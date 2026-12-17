@@ -59,7 +59,7 @@ export function ProPage() {
         ) : isPro ? (
           <p>
             ✅ У вас активний <b>Pro</b>
-            {profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : ''}.
+            {profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : '.'}
           </p>
         ) : (
           <p>

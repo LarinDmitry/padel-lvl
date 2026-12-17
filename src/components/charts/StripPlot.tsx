@@ -18,6 +18,7 @@ const AXIS_Y = 112;
  * самооценка — оранжевый ромб, уровень системы — вертикальная линия.
  */
 export function StripPlot({ votes, self, system }: Props) {
+  if (votes.length === 0) return <p className="hint">Поки ніхто, крім самого гравця, рівень не оцінював.</p>;
   const x = (v: number) => M.left + ((v - 1) / 8) * (W - M.left - M.right);
   const stacks = new Map<number, number>();
   const dots = votes.map((v) => {

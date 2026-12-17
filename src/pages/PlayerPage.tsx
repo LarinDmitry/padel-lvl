@@ -70,6 +70,8 @@ export function PlayerPage({ id }: { id: string }) {
   const isOwner = !!uid && player.owner_id === uid;
   const canEdit = !!uid && (isOwner || isAdmin || (!player.owner_id && player.created_by === uid));
   const pro = player.pro;
+  // замки — по статусу зрителя: у Pro-зрителя player.pro бывает null просто потому, что данных ещё нет
+  const locked = !isPro;
   const src = player.sources;
 
   const doVote = async (level: number | null) => {
@@ -290,7 +292,7 @@ export function PlayerPage({ id }: { id: string }) {
         <section className="card">
           <div className="row between">
             <h2>
-              Інші сервіси {!pro && <span className="pro-tag">PRO</span>}
+              Інші сервіси {locked && <span className="pro-tag">PRO</span>}
             </h2>
             {pro && (
               <button className="btn btn--sm" onClick={refresh} disabled={syncing || (!pro.rankedin_id && !pro.dropball_url)}>
@@ -299,7 +301,7 @@ export function PlayerPage({ id }: { id: string }) {
             )}
           </div>
           {pro && <p className="hint">Оновлено: {fmtDate(pro.ext_updated_at)}</p>}
-          {!pro && (
+          {locked && (
             <p className="hint">
               Рейтинги з Rankedin, УПФ, Racket ID, PADO, DropBall і голос гравця доступні в <a href={href.pro()}>Pro</a>.
             </p>
@@ -314,8 +316,8 @@ export function PlayerPage({ id }: { id: string }) {
             <Rating
               name="Rankedin"
               link={pro?.rankedin_id ? rankedinProfileUrl(pro.rankedin_id) : null}
-              locked={!pro}
-              has={src?.has_rankedin}
+              locked={locked}
+              has={!!src?.has_rankedin}
               value={fmtNum(pro?.rankedin_skill)}
               sub={pro?.rankedin_fed_skill != null ? `${pro.rankedin_fed_name ?? 'Федерація'}: ${fmtNum(pro.rankedin_fed_skill)}` : pro && !pro.rankedin_id ? 'профіль не прив’язано' : null}
               auto
@@ -323,8 +325,8 @@ export function PlayerPage({ id }: { id: string }) {
             <Rating
               name="Рейтинг УПФ"
               link={pro?.rankedin_id ? upfRankingUrl(pro.rankedin_name, player.gender) : null}
-              locked={!pro}
-              has={src?.has_upf}
+              locked={locked}
+              has={!!src?.has_upf}
               value={pro?.upf_points != null ? `${fmtNum(pro.upf_points, 0)} очок` : '—'}
               sub={
                 pro?.upf_points != null
@@ -337,15 +339,15 @@ export function PlayerPage({ id }: { id: string }) {
               }
               auto
             />
-            <Rating name="Racket ID" locked={!pro} has={src?.has_racketid} value={fmtNum(pro?.racketid_rating, 0)} />
-            <Rating name="PADO" locked={!pro} has={src?.has_pado} value={fmtNum(pro?.pado_elo, 0)} />
-            <Rating name="DropBall" link={pro?.dropball_url} locked={!pro} has={src?.has_dropball} value={fmtNum(pro?.dropball_rating)} auto />
+            <Rating name="Racket ID" locked={locked} has={!!src?.has_racketid} value={fmtNum(pro?.racketid_rating)} />
+            <Rating name="PADO" locked={locked} has={!!src?.has_pado} value={fmtNum(pro?.pado_elo, 0)} />
+            <Rating name="DropBall" link={pro?.dropball_url} locked={locked} has={!!src?.has_dropball} value={fmtNum(pro?.dropball_rating)} auto />
             <div className="rating">
               <dt>Голос</dt>
               <dd>
-                {!pro ? (
-                  <ProLock has={src?.has_voice} />
-                ) : pro.voice_path ? (
+                {locked ? (
+                  <ProLock has={!!src?.has_voice} />
+                ) : pro?.voice_path ? (
                   audio ? (
                     <audio
                       src={audio}

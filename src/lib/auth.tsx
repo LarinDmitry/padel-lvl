@@ -28,15 +28,41 @@ interface AuthState {
   loginAsQa: (telegram: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** Ошибка входа через Telegram (после возврата с редиректа). */
+  authError: string | null;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
+
+const TG_FIELDS = ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date', 'hash'] as const;
+export const TG_RETURN_KEY = 'padel-lvl:tg-return';
+
+/**
+ * Виджет Telegram с data-onauth выполняет строку через eval — это запрещено нашей CSP.
+ * Поэтому используем data-auth-url: Telegram возвращает на сайт с данными в query (?tg_auth=1&id=…&hash=…).
+ * Забираем их и сразу убираем из адресной строки, возвращая пользователя на страницу, откуда он входил.
+ */
+function takeTelegramRedirect(): TelegramAuthData | null {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('tg_auth')) return null;
+  const back = sessionStorage.getItem(TG_RETURN_KEY) ?? '';
+  sessionStorage.removeItem(TG_RETURN_KEY);
+  history.replaceState(null, '', location.pathname + (back.startsWith('#/') ? back : ''));
+  if (!q.get('hash') || !q.get('id') || !q.get('auth_date')) return null;
+  const data: Record<string, string | number> = {};
+  for (const k of TG_FIELDS) {
+    const v = q.get(k);
+    if (v != null) data[k] = k === 'id' || k === 'auth_date' ? Number(v) : v;
+  }
+  return data as unknown as TelegramAuthData;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [myPlayer, setMyPlayer] = useState<Player | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const loadUser = useCallback(async (s: Session | null) => {
     setSession(s);
@@ -52,7 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const sb = getSupabase();
-    sb.auth.getSession().then(({ data }) => loadUser(data.session).finally(() => setLoading(false)));
+    const tg = takeTelegramRedirect();
+    const start = tg ? exchange('telegram-auth', { ...tg }).catch((e) => setAuthError((e as Error).message)) : Promise.resolve();
+    void start.then(() => sb.auth.getSession()).then(({ data }) => loadUser(data.session).finally(() => setLoading(false)));
     const { data: sub } = sb.auth.onAuthStateChange((_event, s) => {
       void loadUser(s);
     });
@@ -106,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginAsQa,
         logout,
         refresh,
+        authError,
       }}
     >
       {children}

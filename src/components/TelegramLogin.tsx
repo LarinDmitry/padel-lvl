@@ -1,12 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TELEGRAM_BOT } from '../config';
-import { useAuth, type TelegramAuthData } from '../lib/auth';
-
-declare global {
-  interface Window {
-    onTelegramAuth?: (user: TelegramAuthData) => void;
-  }
-}
+import { TG_RETURN_KEY, useAuth } from '../lib/auth';
 
 /**
  * Официальный Telegram Login Widget. Работает только на домене, указанном боту в @BotFather (/setdomain).
@@ -16,19 +10,12 @@ declare global {
 export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large' | 'medium' | 'small'; eager?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [load, setLoad] = useState(eager);
-  const { loginWithTelegram } = useAuth();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { authError } = useAuth();
 
   useEffect(() => {
     if (!TELEGRAM_BOT || !ref.current || !load) return;
-    window.onTelegramAuth = (user) => {
-      setBusy(true);
-      setError(null);
-      loginWithTelegram(user)
-        .catch((e) => setError((e as Error).message))
-        .finally(() => setBusy(false));
-    };
+    // после входа Telegram вернёт сюда с данными в query; запоминаем, на какой странице был пользователь
+    sessionStorage.setItem(TG_RETURN_KEY, location.hash);
     const s = document.createElement('script');
     s.src = 'https://telegram.org/js/telegram-widget.js?22';
     s.async = true;
@@ -37,7 +24,7 @@ export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large
     s.setAttribute('data-radius', '10');
     s.setAttribute('data-lang', 'uk');
     s.setAttribute('data-userpic', 'false');
-    s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+    s.setAttribute('data-auth-url', `${location.origin}${location.pathname}?tg_auth=1`);
     ref.current.innerHTML = '';
     ref.current.appendChild(s);
     // у iframe виджета нет title — добавляем для доступности
@@ -48,7 +35,7 @@ export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large
     });
     mo.observe(box, { childList: true, subtree: true });
     return () => mo.disconnect();
-  }, [size, loginWithTelegram, load]);
+  }, [size, load]);
 
   if (!TELEGRAM_BOT) {
     return <p className="hint">Вхід через Telegram ще не налаштований (потрібен бот).</p>;
@@ -65,8 +52,7 @@ export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large
       )}
       {load && !eager && <p className="hint small">Натисніть кнопку Telegram нижче.</p>}
       <div ref={ref} />
-      {busy && <p className="hint">Входимо…</p>}
-      {error && <p className="error small">{error}</p>}
+      {authError && <p className="error small">{authError}</p>}
     </div>
   );
 }

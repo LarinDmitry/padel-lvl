@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   adminPlayerLinks,
+  ownPlayerLinks,
   createPlayer,
   deleteOwnPhoto,
   getMySelfSkills,
@@ -42,7 +43,8 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const { profile, session, refresh, isAdmin } = useAuth();
   const isOwner = !!player && player.owner_id === session?.user.id;
   const selfMode = self || isOwner;
-  // Админ без Pro получает только ссылки (без рейтингов), чтобы править их.
+  // Без Pro текущие ссылки берём отдельно: админ — через RPC, владелец — из своей строки player_pro,
+  // автор невостребованного профиля их не видит (null): база всё равно дописывает только пустые поля.
   const [adminLinks, setAdminLinks] = useState<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null | undefined>(
     undefined,
   );
@@ -77,8 +79,17 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   }, [player, isOwner]);
 
   useEffect(() => {
-    if (!player || pro || !isAdmin) return;
-    adminPlayerLinks(player.id)
+    if (!player || pro) return;
+    const uid = session?.user.id;
+    const load = isAdmin
+      ? adminPlayerLinks(player.id)
+      : isOwner
+        ? ownPlayerLinks(player.id)
+        : !player.owner_id && uid && player.created_by === uid
+          ? Promise.resolve(null)
+          : null;
+    if (!load) return;
+    load
       .then((l) => {
         setAdminLinks(l);
         if (l)
@@ -91,7 +102,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
           }));
       })
       .catch(() => setAdminLinks(undefined));
-  }, [player, pro, isAdmin]);
+  }, [player, pro, isAdmin, isOwner, session]);
 
   // Один игрок на Telegram-ник: проверяем, пока вводят ник нового игрока.
   const [dupe, setDupe] = useState<{ id: string; full_name: string } | null>(null);
@@ -124,10 +135,10 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const telegramLocked = selfMode || editing;
   const voiceLocked = !!pro?.voice_path;
   const lock = {
-    rankedin: editing && !!pro?.rankedin_id,
-    racketid: editing && pro?.racketid_rating != null,
-    pado: editing && pro?.pado_elo != null,
-    dropball: editing && !!pro?.dropball_url,
+    rankedin: editing && !!linksBase?.rankedin_id,
+    racketid: editing && linksBase?.racketid_rating != null,
+    pado: editing && linksBase?.pado_elo != null,
+    dropball: editing && !!linksBase?.dropball_url,
   };
   const lockTitle = 'Уже вказано, змінити не можна';
 
@@ -154,7 +165,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
         self_level: selfMode && form.self_level ? Number(form.self_level) : selfMode ? null : (player?.self_level ?? null),
       };
       const saved = player ? await updatePlayer(player.id, data) : await createPlayer(data);
-      if (photoBlob && player?.photo_url && player.photo_url !== photo_url) await deleteOwnPhoto(player.photo_url).catch(() => undefined);
+      if (photoBlob && player?.photo_url && player.photo_url !== photo_url) await deleteOwnPhoto(player.photo_url).catch((e) => console.warn(e)); // не блокируем сохранение
 
       if (canEditLinks) {
         const links = {
@@ -348,7 +359,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
               </fieldset>
             </>
           ) : (
-            <p className="hint">Рейтинги з інших сервісів може редагувати власник профілю або користувач Pro.</p>
+            <p className="hint">Рейтинги з інших сервісів заповнюють власник профілю, користувачі Pro та адміністратори.</p>
           )}
 
           {selfMode && !player && (

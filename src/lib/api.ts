@@ -163,7 +163,9 @@ export async function deleteOwnPhoto(url: string | null | undefined): Promise<vo
   const marker = '/storage/v1/object/public/photos/';
   const path = url.includes(marker) ? decodeURIComponent(url.split(marker)[1]) : '';
   if (!data.user || !path.startsWith(`${data.user.id}/`)) return;
-  await db().storage.from('photos').remove([path]);
+  const { data: removed, error } = await db().storage.from('photos').remove([path]);
+  fail(error);
+  if (!removed?.length) console.warn('Старе фото не видалено:', path);
 }
 
 export async function uploadVoice(playerId: string, blob: Blob): Promise<void> {
@@ -430,6 +432,13 @@ export async function adminPlayerLinks(playerId: string): Promise<Pick<PlayerPro
   const { data, error } = await db().rpc('admin_player_links', { p_player: playerId });
   fail(error);
   return ((data ?? [])[0] as never) ?? null;
+}
+
+/** Ссылки своего профиля: владельцу строка player_pro видна по RLS и без Pro. */
+export async function ownPlayerLinks(playerId: string): Promise<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null> {
+  const { data, error } = await db().from('player_pro').select('rankedin_id, dropball_url, racketid_rating, pado_elo').eq('player_id', playerId).maybeSingle();
+  fail(error);
+  return (data as never) ?? null;
 }
 
 /** Есть ли уже игрок с таким ником (список игроков публичный). */

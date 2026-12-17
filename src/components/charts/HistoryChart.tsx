@@ -6,7 +6,8 @@ import type { VoteEvent } from '../../lib/api';
 
 interface Point {
   at: Date;
-  score: number;
+  /** null — голосов не осталось (линия прерывается). */
+  score: number | null;
   votes: number;
 }
 
@@ -23,7 +24,8 @@ export function replayHistory(events: VoteEvent[]): Point[] {
     const avg = (xs: typeof all) => (xs.length ? xs.reduce((s, v) => s + v.level, 0) / xs.length : null);
     const stats = { ...emptyStats(''), community_count: com.length, community_avg: avg(com), admin_count: adm.length, admin_avg: avg(adm), votes_count: all.length };
     const score = systemScore(stats);
-    if (score != null) points.push({ at: new Date(e.at), score, votes: all.length });
+    // первая точка — с первой оценки; дальше пишем и «пусто», чтобы отзыв всех голосов был виден
+    if (score != null || points.length) points.push({ at: new Date(e.at), score, votes: all.length });
   }
   return points;
 }
@@ -37,24 +39,37 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
   const points = replayHistory(events);
   if (points.length === 0) return <p className="hint">Поки немає оцінок для графіка.</p>;
 
-  const now = new Date();
+  const now = Date.now();
   const t0 = points[0].at.getTime();
-  const t1 = Math.max(now.getTime(), t0 + 60_000);
+  const tLast = points[points.length - 1].at.getTime();
+  // ось — до «сейчас», но если после последнего изменения прошло намного больше, чем длилась история,
+  // обрезаем хвост, иначе все точки сжимаются у левого края
+  const tail = Math.max((tLast - t0) * 0.25, 60_000);
+  const t1 = Math.max(Math.min(now, tLast + tail), t0 + 60_000);
   const x = (t: number) => M.left + ((t - t0) / (t1 - t0)) * (W - M.left - M.right);
   const y = (v: number) => M.top + ((9 - v) / 8) * (H - M.top - M.bottom);
 
-  // ступенька: значение держится до следующего события
+  // ступенька: значение держится до следующего события; null — разрыв линии
   let d = '';
-  points.forEach((p, i) => {
+  let open = false;
+  for (const p of points) {
     const px = x(p.at.getTime());
+    if (p.score == null) {
+      if (open) d += `H${px}`;
+      open = false;
+      continue;
+    }
     const py = y(p.score);
-    d += i === 0 ? `M${px},${py}` : `H${px}V${py}`;
-  });
-  d += `H${x(t1)}`;
+    d += open ? `H${px}V${py}` : `M${px},${py}`;
+    open = true;
+  }
+  if (open) d += `H${x(t1)}`;
 
   const days = (t1 - t0) / 86_400_000;
-  const ticks = [t0, t0 + (t1 - t0) / 2, t1];
+  const fmtTick = (t: number) => fmtDate(new Date(t).toISOString(), days < 2);
+  const ticks = [t0, t0 + (t1 - t0) / 2, t1].filter((t, i, a) => i === 0 || fmtTick(t) !== fmtTick(a[i - 1]));
   const last = points[points.length - 1];
+  const shown = points.filter((p): p is Point & { score: number } => p.score != null);
 
   return (
     <figure className="chart">
@@ -68,19 +83,25 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
           </g>
         ))}
         {ticks.map((t, i) => (
-          <text key={i} className="chart__axis" x={x(t)} y={H - 8} textAnchor={i === 0 ? 'start' : i === 2 ? 'end' : 'middle'}>
-            {days < 2 ? fmtDate(new Date(t).toISOString(), true) : fmtDate(new Date(t).toISOString(), false)}
+          <text key={i} className="chart__axis" x={x(t)} y={H - 8} textAnchor={i === 0 ? 'start' : t === t1 ? 'end' : 'middle'}>
+            {fmtTick(t)}
           </text>
         ))}
         <path className="chart__line" d={d} />
-        {points.map((p, i) => (
+        {shown.map((p, i) => (
           <circle key={i} className="chart__dot" cx={x(p.at.getTime())} cy={y(p.score)} r={4}>
             <title>{`${fmtDate(p.at.toISOString(), true)}: ${levelByValue(p.score)?.code} (${fmtNum(p.score)}), оцінок ${p.votes}`}</title>
           </circle>
         ))}
-        <text className="chart__label" x={W - M.right} y={y(last.score) - 8} textAnchor="end">
-          {levelByValue(last.score)?.code} {fmtNum(last.score, 1)}
-        </text>
+        {last.score != null ? (
+          <text className="chart__label" x={W - M.right} y={y(last.score) - 8} textAnchor="end">
+            {levelByValue(last.score)?.code} {fmtNum(last.score, 1)}
+          </text>
+        ) : (
+          <text className="chart__label" x={W - M.right} y={M.top + 12} textAnchor="end">
+            зараз оцінок немає
+          </text>
+        )}
       </svg>
       <figcaption className="hint">Рівень системи після кожної зміни оцінок. Наведіть на точку, щоб побачити дату.</figcaption>
     </figure>

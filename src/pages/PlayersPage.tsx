@@ -213,7 +213,7 @@ export function PlayersPage() {
                       ),
                     )}
                   </td>
-                  <td className="num">{proCell(p, p.sources?.has_racketid, () => fmtNum(p.pro!.racketid_rating, 0))}</td>
+                  <td className="num">{proCell(p, p.sources?.has_racketid, () => fmtNum(p.pro!.racketid_rating))}</td>
                   <td className="num">{proCell(p, p.sources?.has_pado, () => fmtNum(p.pro!.pado_elo, 0))}</td>
                   <td className="num">{proCell(p, p.sources?.has_dropball, () => fmtNum(p.pro!.dropball_rating))}</td>
                   <td className="flag-col">
