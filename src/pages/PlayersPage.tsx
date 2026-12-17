@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
-import { FlagIcon } from '../components/Flags';
+import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { PlayerForm } from '../components/PlayerForm';
 import { ProLock } from '../components/ProLock';
@@ -151,6 +151,7 @@ export function PlayersPage() {
                 {th('racketid', 'Racket ID')}
                 {th('pado', 'PADO')}
                 {th('dropball', 'DropBall')}
+                <th className="flag-col" aria-label="Позначки адміністраторів" />
               </tr>
             </thead>
             <tbody>
@@ -162,7 +163,6 @@ export function PlayersPage() {
                       <a href={href.player(p.id)} onClick={(e) => e.stopPropagation()}>
                         {p.full_name}
                       </a>
-                      <FlagIcon flags={p.flags} />
                       <div className="muted small">
                         @{p.telegram}
                         {p.city && ` · ${p.city}`}
@@ -203,6 +203,9 @@ export function PlayersPage() {
                   <td className="num">{proCell(p, p.sources?.has_racketid, () => fmtNum(p.pro!.racketid_rating, 0))}</td>
                   <td className="num">{proCell(p, p.sources?.has_pado, () => fmtNum(p.pro!.pado_elo, 0))}</td>
                   <td className="num">{proCell(p, p.sources?.has_dropball, () => fmtNum(p.pro!.dropball_rating))}</td>
+                  <td className="flag-col">
+                    <FlagCell flags={p.flags} />
+                  </td>
                 </tr>
               ))}
             </tbody>

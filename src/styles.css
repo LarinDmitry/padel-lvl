@@ -231,13 +231,17 @@ table.sources { width: 100%; border-collapse: collapse; background: var(--card);
 .pro-lock:hover { opacity: 1; text-decoration: none; }
 .tag--ok { background: #e3f4e6; color: #1f7a35; margin-left: .5rem; }
 .tag { margin-left: .5rem; }
-.flag-icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; font-size: .65rem; margin-left: .4rem; vertical-align: middle; }
-.flag-icon--yellow { background: #fff1b8; color: #8a6d00; border: 1px solid #f2d36b; }
-.flag-icon--red { background: #fde2df; color: #b42318; border: 1px solid #f4a29a; }
+.shield path:first-child { stroke-width: 1.2; }
+.shield--yellow path:first-child { fill: #f5c518; stroke: #c99700; }
+.shield--yellow .shield__mark { fill: #5c4400; }
+.shield--red path:first-child { fill: #e5484d; stroke: #b42318; }
+.shield--red .shield__mark { fill: #fff; }
+.flag-col { width: 36px; text-align: center; padding-left: 0 !important; padding-right: .6rem !important; }
+.flag-cell { display: inline-flex; vertical-align: middle; }
 .flags { display: flex; flex-direction: column; gap: .5rem; margin-top: .8rem; align-items: flex-start; }
 .flag-banner { display: flex; gap: .7rem; align-items: flex-start; padding: .6rem .8rem; border-radius: 10px; width: 100%; }
 .flag-banner p { margin: .15rem 0; }
-.flag-banner__icon { font-size: .9rem; margin-top: .1rem; }
+.flag-banner .shield { flex: none; margin-top: .05rem; }
 .flag-banner--yellow { background: #fff8db; border: 1px solid #f2d36b; color: #6b5300; }
 .flag-banner--red { background: #fdecea; border: 1px solid #f4a29a; color: #8f1d14; }
 .flag-banner .btn { margin-left: auto; }

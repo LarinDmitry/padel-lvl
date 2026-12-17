@@ -73,8 +73,6 @@ export interface PlayerFlag {
   player_id: string;
   severity: 'yellow' | 'red';
   direction: 'under' | 'over';
-  note: string | null;
-  admin_name: string | null;
   created_at: string;
 }
 

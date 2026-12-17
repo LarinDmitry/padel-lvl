@@ -175,8 +175,8 @@ export async function getVoters(playerId: string): Promise<Voter[]> {
 
 // ---------- Отметки администраторов ----------
 
-export async function addFlag(playerId: string, severity: 'yellow' | 'red', direction: 'under' | 'over', note: string) {
-  const { error } = await db().rpc('add_flag', { p_player: playerId, p_severity: severity, p_direction: direction, p_note: note });
+export async function addFlag(playerId: string, severity: 'yellow' | 'red', direction: 'under' | 'over') {
+  const { error } = await db().rpc('add_flag', { p_player: playerId, p_severity: severity, p_direction: direction, p_note: null });
   fail(error);
 }
 

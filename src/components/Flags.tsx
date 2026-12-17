@@ -3,6 +3,9 @@ import { addFlag, removeFlag } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import type { PlayerFlag } from '../lib/types';
 
+// Публично отметка показывается без имени администратора и без комментария:
+// игроку видно только «что» и «когда», а не «кто».
+
 export const DIRECTION_LABEL: Record<PlayerFlag['direction'], string> = {
   under: 'Занижує свій рівень',
   over: 'Завищує свій рівень',
@@ -12,14 +15,29 @@ export const SEVERITY_LABEL: Record<PlayerFlag['severity'], string> = {
   red: 'Систематично',
 };
 
-/** Маленький значок для таблицы: самая серьёзная активная отметка. */
-export function FlagIcon({ flags }: { flags: PlayerFlag[] }) {
-  if (!flags.length) return null;
-  const worst = flags.find((f) => f.severity === 'red') ?? flags[0];
-  const title = flags.map((f) => `${SEVERITY_LABEL[f.severity]}: ${DIRECTION_LABEL[f.direction].toLowerCase()}`).join('\n');
+/** Щиток з окличним знаком у кольорі позначки. */
+export function ShieldIcon({ severity, size = 20 }: { severity: PlayerFlag['severity']; size?: number }) {
   return (
-    <span className={`flag-icon flag-icon--${worst.severity}`} title={title}>
-      {worst.direction === 'under' ? '▼' : '▲'}
+    <svg className={`shield shield--${severity}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <path d="M12 2 4 5v6.2c0 5 3.4 9.4 8 10.8 4.6-1.4 8-5.8 8-10.8V5l-8-3Z" />
+      <path className="shield__mark" d="M11 7h2v6.5h-2zM11 15.5h2v2h-2z" />
+    </svg>
+  );
+}
+
+/** Найсерйозніша активна позначка: червона важливіша за жовту. */
+export function worstFlag(flags: PlayerFlag[]): PlayerFlag | null {
+  return flags.find((f) => f.severity === 'red') ?? flags[0] ?? null;
+}
+
+/** Комірка таблиці: щиток або нічого. */
+export function FlagCell({ flags }: { flags: PlayerFlag[] }) {
+  const worst = worstFlag(flags);
+  if (!worst) return null;
+  const title = flags.map((f) => `${DIRECTION_LABEL[f.direction]} · ${SEVERITY_LABEL[f.severity].toLowerCase()}`).join('\n');
+  return (
+    <span className="flag-cell" title={title}>
+      <ShieldIcon severity={worst.severity} />
     </span>
   );
 }
@@ -31,12 +49,11 @@ interface Props {
   onChange: () => void;
 }
 
-/** Блок отметок на карточке игрока + форма для администратора. */
+/** Блок позначок на картці гравця + форма для адміністратора. */
 export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [severity, setSeverity] = useState<PlayerFlag['severity']>('yellow');
   const [direction, setDirection] = useState<PlayerFlag['direction']>('under');
-  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,9 +61,8 @@ export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await addFlag(playerId, severity, direction, note);
+      await addFlag(playerId, severity, direction);
       setOpen(false);
-      setNote('');
       onChange();
     } catch (e) {
       setError((e as Error).message);
@@ -61,15 +77,12 @@ export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
     <div className="flags">
       {flags.map((f) => (
         <div key={f.id} className={`flag-banner flag-banner--${f.severity}`}>
-          <span className="flag-banner__icon">{f.direction === 'under' ? '▼' : '▲'}</span>
+          <ShieldIcon severity={f.severity} size={22} />
           <div>
             <b>
               {DIRECTION_LABEL[f.direction]} · {SEVERITY_LABEL[f.severity].toLowerCase()}
             </b>
-            {f.note && <p>{f.note}</p>}
-            <span className="small">
-              Позначив адміністратор {f.admin_name ?? '—'}, {fmtDate(f.created_at, false)}
-            </span>
+            <div className="small">Позначив адміністратор, {fmtDate(f.created_at, false)}</div>
           </div>
           {isAdmin && (
             <button
@@ -83,7 +96,7 @@ export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
       ))}
       {isAdmin && !open && (
         <button className="btn btn--sm" onClick={() => setOpen(true)}>
-          ⚑ Додати позначку
+          Додати позначку
         </button>
       )}
       {isAdmin && open && (
@@ -99,15 +112,12 @@ export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
             <label>
               Як часто
               <select value={severity} onChange={(e) => setSeverity(e.target.value as PlayerFlag['severity'])}>
-                <option value="yellow">🟡 Буває</option>
-                <option value="red">🔴 Систематично, ловили не раз</option>
+                <option value="yellow">Жовта: буває</option>
+                <option value="red">Червона: систематично</option>
               </select>
             </label>
           </div>
-          <label>
-            Коментар (турнір, дата)
-            <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="напр. Kyiv Open C, березень 2026" />
-          </label>
+          <p className="hint">Гравець побачить позначку і дату, але не ваше ім'я.</p>
           {error && <p className="error small">{error}</p>}
           <div className="row gap">
             <button className="btn btn--primary btn--sm" disabled={busy} onClick={submit}>
@@ -119,6 +129,7 @@ export function FlagsPanel({ playerId, flags, isAdmin, onChange }: Props) {
           </div>
         </div>
       )}
+      {error && !open && <p className="error small">{error}</p>}
     </div>
   );
 }
