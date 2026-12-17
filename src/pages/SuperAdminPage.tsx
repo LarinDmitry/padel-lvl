@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addAdmin, listAdmins, removeAdmin, type AdminEntry } from '../lib/api';
+import { addAdmin, grantPro, listAdmins, listPro, removeAdmin, revokePro, type AdminEntry, type ProEntry } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
@@ -52,8 +52,9 @@ export function SuperAdminPage() {
 
   return (
     <div className="page narrow">
+      <h1>Суперадмін</h1>
       <div className="row between">
-        <h1>Адміністратори</h1>
+        <h2>Адміністратори</h2>
         {!adding && (
           <button className="btn btn--primary" onClick={() => setAdding(true)}>
             + Додати адміністратора
@@ -132,6 +133,136 @@ export function SuperAdminPage() {
           </table>
         </div>
       )}
+      <ProSection />
     </div>
+  );
+}
+
+const SOURCE_LABEL: Record<ProEntry['source'], string> = { payment: 'оплата', promo: 'промо', test: 'тест' };
+const DURATIONS = [
+  { days: 30, label: '1 місяць' },
+  { days: 90, label: '3 місяці' },
+  { days: 180, label: '6 місяців' },
+  { days: 365, label: '12 місяців' },
+];
+
+/** Бесплатная выдача Pro (промо, реклама) и список активных подписок. */
+function ProSection() {
+  const { refresh } = useAuth();
+  const [subs, setSubs] = useState<ProEntry[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [nick, setNick] = useState('');
+  const [days, setDays] = useState(30);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = () =>
+    listPro()
+      .then(setSubs)
+      .catch((e) => setError((e as Error).message));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await load();
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const tg = normalizeTelegram(nick);
+    if (!tg) return setError('Вкажіть Telegram: @username або посилання t.me/…');
+    void run(async () => {
+      await grantPro(tg, days, note);
+      setNick('');
+      setNote('');
+      setAdding(false);
+    });
+  };
+
+  return (
+    <section className="superadmin-section">
+      <div className="row between">
+        <h2>Pro</h2>
+        {!adding && (
+          <button className="btn btn--primary" onClick={() => setAdding(true)}>
+            + Видати Pro
+          </button>
+        )}
+      </div>
+      <p className="hint">
+        Безкоштовний Pro для промо чи реклами. Якщо в людини вже є Pro, новий строк додається після його закінчення. Видати
+        можна лише тому, хто вже входив на сайт.
+      </p>
+      {adding && (
+        <form className="card add-admin" onSubmit={submit}>
+          <input autoFocus value={nick} onChange={(e) => setNick(e.target.value)} placeholder="@username" />
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {DURATIONS.map((d) => (
+              <option key={d.days} value={d.days}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+          <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Примітка, напр. реклама у клубі" />
+          <button type="submit" className="btn btn--primary" disabled={busy}>
+            Видати
+          </button>
+          <button type="button" className="btn" onClick={() => setAdding(false)}>
+            Скасувати
+          </button>
+        </form>
+      )}
+      {error && <p className="error">{error}</p>}
+      {!subs && !error && <p className="muted">Завантаження…</p>}
+      {subs && subs.length === 0 && <p className="muted">Активних підписок немає.</p>}
+      {subs && subs.length > 0 && (
+        <div className="table-wrap">
+          <table className="players">
+            <thead>
+              <tr>
+                <th>Користувач</th>
+                <th>Джерело</th>
+                <th>Видано</th>
+                <th>Діє до</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {subs.map((s) => (
+                <tr key={s.id} className="no-hover">
+                  <td>
+                    {s.player_id ? <a href={href.player(s.player_id)}>{s.display_name}</a> : <b>{s.display_name}</b>}
+                    <div className="muted small">@{s.telegram}</div>
+                  </td>
+                  <td>
+                    <span className="tag">{SOURCE_LABEL[s.source]}</span>
+                    {s.note && <div className="muted small">{s.note}</div>}
+                  </td>
+                  <td className="small">{fmtDate(s.starts_at, false)}</td>
+                  <td className="small">{fmtDate(s.ends_at, false)}</td>
+                  <td className="right">
+                    <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => run(() => revokePro(s.id))}>
+                      Скасувати
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

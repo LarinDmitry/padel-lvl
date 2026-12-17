@@ -1,7 +1,7 @@
 // Все обращения к Supabase. Права проверяет база (RLS и security definer функции),
 // поэтому клиент просто вызывает нужное и показывает понятную ошибку.
 import { getSupabase } from './supabase';
-import { systemScore } from './score';
+import { selfMismatch, systemScore } from './score';
 import {
   emptyStats,
   type Player,
@@ -44,10 +44,12 @@ function assemble(
   pro: Map<string, PlayerPro>,
 ): PlayerRow {
   const s = stats.get(p.id) ?? emptyStats(p.id);
+  const system = systemScore(s);
   return {
     ...p,
     stats: s,
-    system: systemScore(s),
+    system,
+    mismatch: selfMismatch(p.self_level, system, s),
     flags: flags.filter((f) => f.player_id === p.id),
     sources: sources.get(p.id) ?? null,
     pro: pro.get(p.id) ?? null,
@@ -230,5 +232,34 @@ export async function addAdmin(telegram: string): Promise<void> {
 
 export async function removeAdmin(telegram: string): Promise<void> {
   const { error } = await db().rpc('superadmin_remove_admin', { p_telegram: telegram });
+  fail(error);
+}
+
+export interface ProEntry {
+  id: number;
+  telegram: string;
+  display_name: string;
+  player_id: string | null;
+  source: 'payment' | 'promo' | 'test';
+  starts_at: string;
+  ends_at: string;
+  note: string | null;
+}
+
+/** Активные подписки Pro (для суперадмина). */
+export async function listPro(): Promise<ProEntry[]> {
+  const { data, error } = await db().rpc('superadmin_list_pro');
+  fail(error);
+  return (data ?? []) as ProEntry[];
+}
+
+/** Бесплатный Pro (промо) по Telegram-нику; продлевает текущую подписку. */
+export async function grantPro(telegram: string, days: number, note: string): Promise<void> {
+  const { error } = await db().rpc('superadmin_grant_pro', { p_telegram: telegram, p_days: days, p_note: note });
+  fail(error);
+}
+
+export async function revokePro(subscriptionId: number): Promise<void> {
+  const { error } = await db().rpc('superadmin_revoke_pro', { p_subscription: subscriptionId });
   fail(error);
 }

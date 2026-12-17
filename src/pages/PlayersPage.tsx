@@ -57,7 +57,7 @@ export function PlayersPage() {
     const filtered = players.filter((p) => {
       if (q && !p.full_name.toLowerCase().includes(q) && !p.telegram.includes(q) && !(p.city ?? '').toLowerCase().includes(q)) return false;
       if (levelFilter && Math.round(p.system ?? -1) !== Number(levelFilter)) return false;
-      if (flaggedOnly && !p.flags.length) return false;
+      if (flaggedOnly && !p.flags.length && !p.mismatch) return false;
       return true;
     });
     const get = SORTERS[sort.key];
@@ -216,7 +216,7 @@ export function PlayersPage() {
                   <td className="num">{proCell(p, p.sources?.has_pado, () => fmtNum(p.pro!.pado_elo, 0))}</td>
                   <td className="num">{proCell(p, p.sources?.has_dropball, () => fmtNum(p.pro!.dropball_rating))}</td>
                   <td className="flag-col">
-                    <FlagCell flags={p.flags} />
+                    <FlagCell flags={p.flags} mismatch={p.mismatch} />
                   </td>
                 </tr>
               ))}

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { addFlag, removeMyFlag } from '../lib/api';
 import { fmtDate } from '../lib/format';
+import { levelByValue } from '../lib/levels';
+import { href } from '../lib/router';
 import type { PlayerFlag } from '../lib/types';
 
 // Отметки администраторов складываются: публично видно направление, сколько администраторов
@@ -24,7 +26,9 @@ function whoMarked(f: PlayerFlag): string {
 }
 
 /** Щиток у кольорі позначки: «!» для однієї, число — якщо адміністраторів кілька. */
-export function ShieldIcon({ severity, count = 1, size = 20 }: { severity: PlayerFlag['severity']; count?: number; size?: number }) {
+export type ShieldColor = PlayerFlag['severity'] | 'orange';
+
+export function ShieldIcon({ severity, count = 1, size = 20 }: { severity: ShieldColor; count?: number; size?: number }) {
   return (
     <svg className={`shield shield--${severity}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <path d="M12 2 4 5v6.2c0 5 3.4 9.4 8 10.8 4.6-1.4 8-5.8 8-10.8V5l-8-3Z" />
@@ -44,16 +48,33 @@ export function worstFlag(flags: PlayerFlag[]): PlayerFlag | null {
   return [...flags].sort((a, b) => (a.severity === b.severity ? b.admins - a.admins : a.severity === 'red' ? -1 : 1))[0] ?? null;
 }
 
-/** Комірка таблиці: щиток або нічого. */
-export function FlagCell({ flags }: { flags: PlayerFlag[] }) {
+export type Mismatch = { self: number; system: number };
+
+const code = (v: number) => levelByValue(v)?.code ?? '?';
+export const MISMATCH_TITLE = 'Самооцінка сильно не збігається з рівнем системи';
+export const mismatchDetails = (m: Mismatch) => `Самооцінка ${code(m.self)}, система ${code(m.system)}`;
+
+/**
+ * Комірка таблиці. Оранжевый щиток системы видят все; щиток администраторов приходит
+ * только Pro и администраторам (остальным база его не отдаёт, так что и намёка на него нет).
+ */
+export function FlagCell({ flags, mismatch }: { flags: PlayerFlag[]; mismatch: Mismatch | null }) {
   const worst = worstFlag(flags);
-  if (!worst) return null;
-  const title = flags
-    .map((f) => `${DIRECTION_LABEL[f.direction]} · ${SEVERITY_LABEL[f.severity].toLowerCase()}\n${whoMarked(f)}`)
-    .join('\n\n');
+  if (!worst && !mismatch) return null;
   return (
-    <span className="flag-cell" title={title}>
-      <ShieldIcon severity={worst.severity} count={worst.admins} />
+    <span className="flag-cell">
+      {worst && (
+        <span
+          title={flags.map((f) => `${DIRECTION_LABEL[f.direction]} · ${SEVERITY_LABEL[f.severity].toLowerCase()}\n${whoMarked(f)}`).join('\n\n')}
+        >
+          <ShieldIcon severity={worst.severity} count={worst.admins} />
+        </span>
+      )}
+      {mismatch && (
+        <span title={`${MISMATCH_TITLE}\n${mismatchDetails(mismatch)}`}>
+          <ShieldIcon severity="orange" />
+        </span>
+      )}
     </span>
   );
 }
@@ -64,11 +85,14 @@ interface Props {
   isAdmin: boolean;
   /** Своя карточка: себе отметку не ставят. */
   isOwner: boolean;
+  /** Видит ли пользователь отметки администраторов (Pro или администратор). */
+  seesAdminFlags: boolean;
+  mismatch: Mismatch | null;
   onChange: () => void;
 }
 
 /** Блок позначок на картці гравця + дії адміністратора. */
-export function FlagsPanel({ playerId, flags, isAdmin, isOwner, onChange }: Props) {
+export function FlagsPanel({ playerId, flags, isAdmin, isOwner, seesAdminFlags, mismatch, onChange }: Props) {
   const canFlag = isAdmin && !isOwner;
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState<PlayerFlag['direction']>('under');
@@ -90,7 +114,6 @@ export function FlagsPanel({ playerId, flags, isAdmin, isOwner, onChange }: Prop
     }
   };
 
-  if (!flags.length && !canFlag) return null;
   const sorted = [...flags].sort((a, b) => b.admins - a.admins);
 
   return (
@@ -111,6 +134,20 @@ export function FlagsPanel({ playerId, flags, isAdmin, isOwner, onChange }: Prop
           )}
         </div>
       ))}
+      {mismatch && (
+        <div className="flag-banner flag-banner--orange">
+          <ShieldIcon severity="orange" size={22} />
+          <div>
+            <b>{MISMATCH_TITLE}</b>
+            <div className="small">{mismatchDetails(mismatch)} · позначка системи, знімається автоматично</div>
+          </div>
+        </div>
+      )}
+      {!seesAdminFlags && (
+        <p className="hint small">
+          Позначки адміністраторів бачать користувачі <a href={href.pro()}>Pro</a>.
+        </p>
+      )}
       {canFlag && !mine && !open && (
         <button className="btn btn--sm" onClick={() => setOpen(true)}>
           Додати позначку

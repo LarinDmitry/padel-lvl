@@ -34,3 +34,22 @@ export function systemScore(stats: PlayerStats): number | null {
 export function isConfident(stats: PlayerStats): boolean {
   return stats.votes_count >= SCORE_CONFIG.MIN_CONFIDENT_VOTES;
 }
+
+/** На сколько уровней самооценка должна разойтись с системой, чтобы появилась оранжевая отметка. */
+export const MISMATCH_LEVELS = 2;
+
+export interface SelfMismatch {
+  self: number;
+  /** Уровень системы, округлённый до категории. */
+  system: number;
+}
+
+/**
+ * Оранжевая отметка системы: самооценка отличается от уровня системы на 2 категории и больше
+ * (самооценка C, система D+ или B-). Считается, только когда оценок достаточно.
+ */
+export function selfMismatch(selfLevel: number | null, system: number | null, stats: PlayerStats): SelfMismatch | null {
+  if (selfLevel == null || system == null || !isConfident(stats)) return null;
+  const sys = Math.round(system);
+  return Math.abs(selfLevel - sys) >= MISMATCH_LEVELS ? { self: selfLevel, system: sys } : null;
+}

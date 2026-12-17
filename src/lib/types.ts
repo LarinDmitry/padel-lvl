@@ -114,6 +114,8 @@ export interface PlayerRow extends Player {
   pro: PlayerPro | null;
   /** Значки владельца профиля: администратор и/или действующий Pro. */
   badges: PlayerBadges;
+  /** Самооценка сильно расходится с системой (оранжевая отметка, видна всем). */
+  mismatch: { self: number; system: number } | null;
 }
 
 export interface PlayerBadges {
