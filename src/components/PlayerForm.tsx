@@ -24,7 +24,7 @@ interface Props {
 }
 
 export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
-  const { profile, session, refresh } = useAuth();
+  const { profile, session, refresh, isAdmin } = useAuth();
   const isOwner = !!player && player.owner_id === session?.user.id;
   const selfMode = self || isOwner;
   // Ссылки можно задать при создании; при правке — только если Pro-данные видны (иначе затрём их пустыми).
@@ -60,7 +60,20 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   );
 
   const tg = normalizeTelegram(form.telegram);
-  const telegramLocked = selfMode || (!!player?.owner_id && !!player);
+  // После создания меняются только имя, город, пол и самооценка. Фото и Telegram — нет,
+  // внешние рейтинги можно только дописать (заполненные не меняются), голос пишется один раз.
+  // Администратор может править всё. Те же правила проверяет база.
+  const editing = !!player && !isAdmin;
+  const telegramLocked = selfMode || editing;
+  const photoLocked = editing;
+  const voiceLocked = !!pro?.voice_path;
+  const lock = {
+    rankedin: editing && !!pro?.rankedin_id,
+    racketid: editing && pro?.racketid_rating != null,
+    pado: editing && pro?.pado_elo != null,
+    dropball: editing && !!pro?.dropball_url,
+  };
+  const lockTitle = 'Уже вказано, змінити не можна';
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +159,9 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
           )}
           <section className="form__photo">
             <div className="photo-slot">{photoPreview ? <img src={photoPreview} alt="" /> : <span>Немає фото</span>}</div>
+            {photoLocked ? (
+              <p className="hint">Фото після реєстрації змінити не можна.</p>
+            ) : (
             <div className="stack">
               <button type="button" className="btn btn--primary" onClick={() => setCameraOpen(true)}>
                 📷 Зробити фото
@@ -165,6 +181,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
               </label>
               <p className="hint">Фото обов'язкове: зробіть селфі або завантажте знімок, де добре видно обличчя.</p>
             </div>
+            )}
           </section>
 
           <div className="grid2">
@@ -180,7 +197,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
                 placeholder="@username"
                 required
                 readOnly={telegramLocked}
-                title={telegramLocked ? 'Telegram підтверджено входом' : undefined}
+                title={telegramLocked ? 'Telegram змінити не можна' : undefined}
               />
             </label>
             <label>
@@ -213,10 +230,17 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
           {selfMode && (
             <fieldset>
               <legend>Голос</legend>
-              <p className="hint">
-                Запишіть коротку фразу, щоб вас можна було впізнати за голосом. Прослухати запис можуть лише користувачі Pro.
-              </p>
-              <VoiceRecorder name={form.full_name} onRecorded={setVoiceBlob} />
+              {voiceLocked ? (
+                <p className="hint">✓ Голос записано. Перезаписати його не можна.</p>
+              ) : (
+                <>
+                  <p className="hint">
+                    Запишіть коротку фразу, щоб вас можна було впізнати за голосом. Записати можна лише один раз. Прослухати
+                    запис можуть лише користувачі Pro.
+                  </p>
+                  <VoiceRecorder name={form.full_name} onRecorded={setVoiceBlob} />
+                </>
+              )}
             </fieldset>
           )}
 
@@ -225,24 +249,24 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
               <fieldset>
                 <legend>Rankedin і рейтинг УПФ</legend>
                 <p className="hint">Прив'яжіть профіль, і рейтинг Rankedin з очками УПФ підтягнуться автоматично.</p>
-                <RankedinPicker value={form.rankedin_id} defaultQuery={form.full_name} onChange={(v) => set('rankedin_id', v)} />
+                <RankedinPicker value={form.rankedin_id} locked={lock.rankedin} defaultQuery={form.full_name} onChange={(v) => set('rankedin_id', v)} />
               </fieldset>
 
               <fieldset>
                 <legend>Інші сервіси</legend>
-                <p className="hint">Racket ID і PADO не мають відкритого API, тому значення вводяться вручну. DropBall підтягується за посиланням.</p>
+                <p className="hint">Racket ID і PADO не мають відкритого API, тому значення вводяться вручну. DropBall підтягується за посиланням.{player && !isAdmin && ' Уже вказані значення змінити чи видалити не можна, порожні можна заповнити.'}</p>
                 <div className="grid3">
                   <label>
                     Racket ID
-                    <input inputMode="decimal" value={form.racketid_rating} onChange={(e) => set('racketid_rating', e.target.value)} placeholder="напр. 1767" />
+                    <input inputMode="decimal" disabled={lock.racketid} title={lock.racketid ? lockTitle : undefined} value={form.racketid_rating} onChange={(e) => set('racketid_rating', e.target.value)} placeholder="напр. 1767" />
                   </label>
                   <label>
                     PADO
-                    <input inputMode="numeric" value={form.pado_elo} onChange={(e) => set('pado_elo', e.target.value)} placeholder="напр. 1392" />
+                    <input inputMode="numeric" disabled={lock.pado} title={lock.pado ? lockTitle : undefined} value={form.pado_elo} onChange={(e) => set('pado_elo', e.target.value)} placeholder="напр. 1392" />
                   </label>
                   <label>
                     DropBall: посилання на профіль
-                    <input value={form.dropball_url} onChange={(e) => set('dropball_url', e.target.value)} placeholder="https://dropball.app/player/…" />
+                    <input disabled={lock.dropball} title={lock.dropball ? lockTitle : undefined} value={form.dropball_url} onChange={(e) => set('dropball_url', e.target.value)} placeholder="https://dropball.app/player/…" />
                   </label>
                 </div>
               </fieldset>

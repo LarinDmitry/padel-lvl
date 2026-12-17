@@ -3,11 +3,13 @@ import { parseRankedinId, rankedinProfileUrl, searchRankedin, type RankedinCandi
 
 interface Props {
   value: string | null;
+  /** Уже сохранённый профиль: отвязать нельзя. */
+  locked?: boolean;
   defaultQuery: string;
   onChange: (rankedinId: string | null) => void;
 }
 
-export function RankedinPicker({ value, defaultQuery, onChange }: Props) {
+export function RankedinPicker({ value, locked, defaultQuery, onChange }: Props) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<RankedinCandidate[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,9 +40,13 @@ export function RankedinPicker({ value, defaultQuery, onChange }: Props) {
         <a href={rankedinProfileUrl(value)} target="_blank" rel="noreferrer">
           {value} ↗
         </a>
-        <button type="button" className="btn btn--sm" onClick={() => onChange(null)}>
-          Відв'язати
-        </button>
+        {locked ? (
+          <span className="muted small">прив'язано, змінити не можна</span>
+        ) : (
+          <button type="button" className="btn btn--sm" onClick={() => onChange(null)}>
+            Відв'язати
+          </button>
+        )}
       </div>
     );
   }

@@ -311,7 +311,13 @@ export function PlayerPage({ id }: { id: string }) {
                   <ProLock has={src?.has_voice} />
                 ) : pro.voice_path ? (
                   audio ? (
-                    <audio src={audio} controls autoPlay />
+                    <audio
+                      src={audio}
+                      controls
+                      autoPlay
+                      controlsList="nodownload noplaybackrate noremoteplayback"
+                      onContextMenu={(e) => e.preventDefault()}
+                    />
                   ) : (
                     <button className="btn btn--sm" onClick={playVoice}>
                       ▶ Прослухати
