@@ -7,6 +7,7 @@ import { AnalyticsPanel } from '../components/AnalyticsPanel';
 import { TestAccounts } from '../components/TestAccounts';
 import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
+import { reportError } from '../lib/sentry';
 import { normalizeTelegram } from '../lib/telegram';
 
 /** Суперадмин назначает и снимает администраторов по Telegram-нику. */
@@ -143,6 +144,19 @@ export function SuperAdminPage() {
       <ProSection />
       <PaymentsSection />
       <PhotosSection />
+      <section className="superadmin-section">
+        <h2>Помилки (Sentry)</h2>
+        <p className="hint">
+          Помилки JavaScript у користувачів автоматично потрапляють у{' '}
+          <a href="https://padel-lvl.sentry.io/issues/" target="_blank" rel="noreferrer">
+            Sentry
+          </a>
+          . Кнопка нижче надсилає тестову помилку, щоб перевірити, що все працює.
+        </p>
+        <button className="btn btn--sm" onClick={() => reportError(new Error('Тестова помилка з панелі суперадміна'))}>
+          Надіслати тестову помилку
+        </button>
+      </section>
       <section className="superadmin-section">
         <h2>Тестові акаунти</h2>
         <p className="hint">

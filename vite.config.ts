@@ -11,7 +11,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${SUPABASE}`,
   `media-src 'self' blob: ${SUPABASE}`,
-  `connect-src 'self' ${SUPABASE} wss://ukqflzakelwvxioghlsg.supabase.co https://api.rankedin.com`,
+  `connect-src 'self' ${SUPABASE} wss://ukqflzakelwvxioghlsg.supabase.co https://api.rankedin.com https://*.ingest.de.sentry.io`,
   'frame-src https://oauth.telegram.org',
   "object-src 'none'",
   "base-uri 'self'",

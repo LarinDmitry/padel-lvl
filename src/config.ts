@@ -9,3 +9,6 @@ export const SUPABASE_ANON_KEY: string =
 export const TELEGRAM_BOT: string = import.meta.env.VITE_TELEGRAM_BOT || 'padel_lvl_bot';
 /** Числовой id того же бота (публичный, первая часть токена) — для входа без виджета на телефоне. */
 export const TELEGRAM_BOT_ID: string = import.meta.env.VITE_TELEGRAM_BOT_ID || '9153254179';
+/** Sentry (ошибки JavaScript у пользователей). DSN публичный: он только принимает события, читать по нему нельзя. */
+export const SENTRY_DSN: string =
+  import.meta.env.VITE_SENTRY_DSN ?? 'https://e3d7a5f25031025bf1d62477f91fe546@o4512624376283136.ingest.de.sentry.io/4512624381132880';

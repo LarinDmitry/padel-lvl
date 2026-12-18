@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { installProClickTracking } from './lib/analytics';
 import { AuthProvider } from './lib/auth';
+import { initSentry } from './lib/sentry';
 import './styles.css';
 
 // Защита от clickjacking: страницу нельзя встроить в чужой iframe (frame-ancestors в <meta> не работает,
@@ -28,6 +29,7 @@ window.addEventListener('unhandledrejection', (e) => {
 setTimeout(() => sessionStorage.removeItem(RELOAD_KEY), 10_000);
 
 installProClickTracking();
+initSentry();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

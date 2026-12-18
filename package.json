@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@sentry/react": "^11.28.0",
     "@supabase/supabase-js": "^2.45.0",
     "chart.js": "^4.6.3",
     "react": "^18.3.1",
