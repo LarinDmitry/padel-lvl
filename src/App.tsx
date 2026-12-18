@@ -54,8 +54,8 @@ export function App() {
           {session && profile ? (
             <>
               <a href={href.me()} className="userbox__me" title="Мій профіль">
-                <Avatar src={myPlayer?.photo_url} name={profile.display_name} size={30} />
-                <span>{profile.display_name}</span>
+                <Avatar src={myPlayer?.photo_url} name={myPlayer?.full_name ?? profile.display_name} size={30} />
+                <span>{myPlayer?.full_name ?? profile.display_name}</span>
               </a>
               {isAdmin && <span className="plan plan--admin">{isSuperAdmin ? 'SUPERADMIN' : 'ADMIN'}</span>}
               {(isPro || !isAdmin) && <span className={`plan plan--${isPro ? 'pro' : 'free'}`}>{isPro ? 'PRO' : 'FREE'}</span>}

@@ -168,7 +168,7 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
           value={query}
           disabled={nothing}
           aria-label="Порівняти з гравцем"
-          placeholder="Порівняти з гравцем: ім'я, прізвище або @нік"
+          placeholder="Порівняти з гравцем: прізвище, ім'я або @нік"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {

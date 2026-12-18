@@ -72,7 +72,7 @@ export function PlayersPage() {
       if (va == null) return 1;
       if (vb == null) return -1;
       const cmp = typeof va === 'string' && typeof vb === 'string' ? va.localeCompare(vb, 'uk') : va < vb ? -1 : va > vb ? 1 : 0;
-      // За рівності — за ім'ям, щоб порядок був стабільним.
+      // За рівності — за прізвищем та ім'ям, щоб порядок був стабільним.
       return cmp * sort.dir || a.full_name.localeCompare(b.full_name, 'uk');
     });
   }, [players, query, levelFilter, flaggedOnly, sort]);
@@ -132,7 +132,7 @@ export function PlayersPage() {
       )}
 
       <div className="toolbar">
-        <input className="search" type="search" placeholder="Пошук: ім'я, прізвище, @нік, місто" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="search" type="search" placeholder="Пошук: прізвище, ім'я, @нік, місто" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} aria-label="Фільтр за рівнем системи">
           <option value="">Усі рівні</option>
           {LEVELS.map((l) => (

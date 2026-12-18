@@ -27,6 +27,7 @@ import { Modal } from './Modal';
 import { PhotoCropper } from './PhotoCropper';
 import { RankedinPicker } from './RankedinPicker';
 import { VoiceRecorder } from './VoiceRecorder';
+import { FULL_NAME_HINT, isValidFullName, normalizeName, surnameFirst } from '../lib/names';
 
 interface Props {
   /** Гравець, якого редагують; без нього — створення. */
@@ -53,7 +54,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const canEditLinks = !player || pro != null || adminLinks !== undefined;
 
   const [form, setForm] = useState({
-    full_name: player?.full_name ?? (self ? profile?.display_name ?? '' : ''),
+    full_name: player?.full_name ?? (self && profile?.display_name ? surnameFirst(profile.display_name) : ''),
     telegram: player ? `@${player.telegram}` : self && profile ? `@${profile.telegram}` : '',
     city: player?.city ?? '',
     gender: (player?.gender ?? '') as Gender | '',
@@ -128,7 +129,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   );
 
   const tg = normalizeTelegram(form.telegram);
-  // Після створення змінюються лише ім'я, місто, стать і самооцінка. Фото й Telegram — ні,
+  // Після створення змінюються лише прізвище та ім'я, місто, стать і самооцінка. Фото й Telegram — ні,
   // зовнішні рейтинги можна лише дописати (заповнені не змінюються), голос записується один раз.
   // Адміністратор може правити все. Ті самі правила перевіряє база.
   const editing = !!player && !isAdmin;
@@ -148,7 +149,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (form.full_name.trim().length < 2) return setError("Вкажіть ім'я та прізвище");
+    if (!isValidFullName(form.full_name)) return setError(FULL_NAME_HINT);
     if (!tg) return setError('Вкажіть Telegram: @username або посилання t.me/…');
     if (dupe) return setError(`Гравець @${tg} уже є в базі`);
     if (skillsTouched && hasAnySkill(skills) && missingSkills(skills) > 0)
@@ -162,7 +163,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
     try {
       const photo_url = photoBlob ? await uploadPhoto(photoBlob) : player!.photo_url;
       const data = {
-        full_name: form.full_name.trim().replace(/\s+/g, ' '),
+        full_name: normalizeName(form.full_name),
         telegram: tg,
         photo_url,
         city: form.city.trim() || null,
@@ -258,8 +259,8 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
 
           <div className="grid2">
             <label>
-              Ім'я та прізвище *
-              <input value={form.full_name} onChange={(e) => set('full_name', e.target.value)} placeholder="напр. Іван Петренко" required />
+              Прізвище та ім'я *
+              <input value={form.full_name} onChange={(e) => set('full_name', e.target.value)} onBlur={() => set('full_name', normalizeName(form.full_name))} placeholder="напр. Петренко Іван" required />
             </label>
             <label>
               Telegram *

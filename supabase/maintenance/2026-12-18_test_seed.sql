@@ -28,7 +28,7 @@ select ('00000000-0000-4000-c000-00000000001' || n)::uuid, -(210 + n), 'qa_fx_' 
 from generate_series(1, 3) n;
 
 insert into public.players (full_name, telegram, photo_url, city, gender, self_level, owner_id, created_by, is_test)
-select 'Тест Гравець ' || t.n, 'qa_fx_' || t.n,
+select 'Тест ' || (array['Перший', 'Другий', 'Третій'])[t.n], 'qa_fx_' || t.n, -- ім'я: «Прізвище Ім'я», лише літери (міграція 024)
        'https://ukqflzakelwvxioghlsg.supabase.co/storage/v1/object/public/photos/test/qa_fx_' || t.n || '.webp',
        t.city, t.g, t.lvl, ('00000000-0000-4000-c000-00000000001' || t.n)::uuid, ('00000000-0000-4000-c000-00000000001' || t.n)::uuid, true
 from (values (1, 3, 'Київ', 'm'), (2, 6, 'Львів', 'f'), (3, 8, 'Одеса', 'm')) t (n, lvl, city, g);
