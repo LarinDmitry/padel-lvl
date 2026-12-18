@@ -521,3 +521,5 @@ td.right { text-align: right; }
 .funnel__bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
 .funnel__bar span { display: block; height: 100%; background: var(--series-1); border-radius: 5px; }
 .funnel__value { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5.5rem; text-align: right; }
+.analytics__filters label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
+.analytics__filters input[type='checkbox'] { width: auto; margin: 0; }
