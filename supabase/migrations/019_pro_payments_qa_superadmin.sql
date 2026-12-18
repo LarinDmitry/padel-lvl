@@ -1,10 +1,10 @@
--- 019: Pro по двум векторам и тестовый вход только для суперадмина.
+-- 019: Pro двома шляхами й тестовий вхід лише для суперадміна.
 --
--- 1) Оплата: вебхук платёжного провайдера (Edge Function с service_role, проверяет подпись провайдера)
---    вызывает pro_apply_payment(...). Платёж записывается в журнал; повтор того же заказа
---    (провайдеры шлют уведомления по нескольку раз) Pro второй раз не продлевает.
--- 2) Промо: суперадмин выдаёт бесплатно — superadmin_grant_pro (миграция 012), без изменений.
--- Оба вектора складываются: новая подписка начинается с конца текущей (pro_add).
+-- 1) Оплата: вебхук платіжного провайдера (Edge Function з service_role, перевіряє підпис провайдера)
+--    викликає pro_apply_payment(...). Платіж записується в журнал; повтор того самого замовлення
+--    (провайдери шлють сповіщення по кілька разів) Pro вдруге не продовжує.
+-- 2) Промо: суперадмін видає безкоштовно — superadmin_grant_pro (міграція 012), без змін.
+-- Обидва шляхи складаються: нова підписка починається з кінця поточної (pro_add).
 
 create table if not exists public.payments (
   id bigint generated always as identity primary key,
@@ -24,7 +24,7 @@ alter table public.payments enable row level security;
 revoke all on public.payments from anon, authenticated;
 grant all on public.payments to service_role;
 
--- Применить оплаченный (или возвращённый) заказ. Только service_role: вызывает вебхук после проверки подписи.
+-- Застосувати оплачене (або повернуте) замовлення. Лише service_role: викликає вебхук після перевірки підпису.
 create or replace function public.pro_apply_payment(
   p_provider text, p_order_id text, p_user uuid, p_amount numeric, p_currency text, p_days integer,
   p_status text default 'paid', p_raw jsonb default null
@@ -45,7 +45,7 @@ begin
     return (select pro_until from profiles where id = p_user);
   end if;
 
-  if found then  -- повторное уведомление о том же заказе
+  if found then  -- повторне сповіщення про те саме замовлення
     return (select pro_until from profiles where id = pay.user_id);
   end if;
 
@@ -58,11 +58,11 @@ end $$;
 revoke all on function public.pro_apply_payment(text, text, uuid, numeric, text, integer, text, jsonb) from public, anon, authenticated;
 grant execute on function public.pro_apply_payment(text, text, uuid, numeric, text, integer, text, jsonb) to service_role;
 
--- Самоактивация тестового Pro больше не нужна.
+-- Самоактивація тестового Pro більше не потрібна.
 drop function if exists public.activate_test_pro();
 delete from public.app_settings where key = 'test_pro_self_serve';
 
--- Тестовый вход: вместо «окна» функция qa-login проверяет, что её вызывает суперадмин.
+-- Тестовий вхід: замість «вікна» функція qa-login перевіряє, що її викликає суперадмін.
 drop function if exists public.qa_login_until();
 drop function if exists public.superadmin_set_qa_login(integer);
 delete from public.app_settings where key = 'qa_login_until';

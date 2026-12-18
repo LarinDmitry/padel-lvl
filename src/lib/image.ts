@@ -1,4 +1,4 @@
-// Сжатие фото в браузере: квадрат 400×400, WebP (или JPEG, если браузер не умеет кодировать WebP).
+// Стиснення фото в браузері: квадрат 400×400, WebP (або JPEG, якщо браузер не вміє кодувати WebP).
 
 export const PHOTO_SIZE = 400;
 
@@ -15,7 +15,7 @@ export function canvasToPhoto(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-/** Перекодировать уже загруженное фото по URL: центр-кроп в квадрат и уменьшение. */
+/** Перекодувати вже завантажене фото за URL: центр-кроп у квадрат і зменшення. */
 export async function recompressPhoto(url: string): Promise<Blob> {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`Фото недоступне (${res.status})`);

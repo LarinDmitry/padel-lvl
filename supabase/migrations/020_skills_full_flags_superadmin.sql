@@ -1,7 +1,7 @@
 -- 020:
---  * навыки оцениваются целиком: все 6 сторон (1–10) или ничего (снять оценку);
---  * скрывать отзывы может только суперадмин; скрытые видят суперадмин и автор;
---  * суперадмин видит, кто из админов поставил отметку, и может её снять (остальным отметки анонимны).
+--  * навички оцінюються повністю: усі 6 сторін (1–10) або нічого (зняти оцінку);
+--  * приховувати відгуки може лише суперадмін; приховані бачать суперадмін і автор;
+--  * суперадмін бачить, хто з адмінів поставив позначку, і може її зняти (решті позначки анонімні).
 
 create or replace function public.skills_complete(a smallint, d smallint, te smallint, ta smallint, s smallint, m smallint)
 returns boolean language sql immutable as $$
@@ -48,7 +48,7 @@ begin
     technique = excluded.technique, tactics = excluded.tactics, speed = excluded.speed, mental = excluded.mental, updated_at = now();
 end $$;
 
--- Отзывы читают Pro и администраторы; скрытые — только суперадмин и автор.
+-- Відгуки читають Pro й адміністратори; приховані — лише суперадмін і автор.
 create or replace function public.player_comments_list(p_player uuid)
 returns table (id bigint, author_name text, author_telegram text, author_player_id uuid, body text,
                created_at timestamptz, updated_at timestamptz, hidden boolean, mine boolean)
@@ -74,7 +74,7 @@ begin
   where id = p_comment;
 end $$;
 
--- Кто поставил отметки (только суперадмин).
+-- Хто поставив позначки (лише суперадмін).
 create or replace function public.superadmin_player_flags(p_player uuid)
 returns table (id bigint, direction text, created_at timestamptz, admin_telegram text, admin_name text, admin_player_id uuid)
 language plpgsql stable security definer set search_path = public as $$

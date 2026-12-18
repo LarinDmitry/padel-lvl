@@ -1,6 +1,6 @@
 import type { PlayerBadges } from '../lib/types';
 
-/** Значки ролей возле имени: «A» в шестиугольнике — администратор, PRO — действующая подписка. */
+/** Значки ролей біля імені: «A» в шестикутнику — адміністратор, PRO — чинна підписка. */
 export function RoleBadges({ badges, size = 18 }: { badges: PlayerBadges; size?: number }) {
   if (!badges.is_admin && !badges.is_pro) return null;
   return (

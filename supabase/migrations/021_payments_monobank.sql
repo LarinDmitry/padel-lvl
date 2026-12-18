@@ -1,13 +1,13 @@
--- 021: подготовка оплаты Pro через интернет-эквайринг monobank.
--- Решения (18.12.2026): разовая покупка без автосписания; 250 грн / 31 день и 2500 грн / 365 дней;
--- новый срок начинается после текущего (pro_add). Данных карт у нас нет: человек платит на странице mono,
--- mono сообщает результат вебхуком; функция pay-webhook перепроверяет статус в API mono и только тогда
--- включает Pro через pro_apply_payment (миграция 019). Цена берётся из pro_plans на сервере, не с клиента.
+-- 021: підготовка оплати Pro через інтернет-еквайринг monobank.
+-- Рішення (18.12.2026): разова покупка без автосписання; 250 грн / 31 день і 2500 грн / 365 днів;
+-- новий строк починається після поточного (pro_add). Даних карток у нас немає: людина платить на сторінці mono,
+-- mono повідомляє результат вебхуком; функція pay-webhook перевіряє статус в API mono й лише тоді
+-- вмикає Pro через pro_apply_payment (міграція 019). Ціна береться з pro_plans на сервері, не з клієнта.
 
 create table if not exists public.pro_plans (
   code text primary key check (code ~ '^[a-z0-9_]{2,20}$'),
   title text not null,
-  amount integer not null check (amount > 0),          -- в копейках
+  amount integer not null check (amount > 0),          -- у копійках
   currency text not null default 'UAH' check (currency ~ '^[A-Z]{3}$'),
   days integer not null check (days between 1 and 3660),
   sort smallint not null default 0,
@@ -26,7 +26,7 @@ insert into public.pro_plans (code, title, amount, currency, days, sort) values
 on conflict (code) do update set title = excluded.title, amount = excluded.amount, currency = excluded.currency,
   days = excluded.days, sort = excluded.sort;
 
--- Заказ: создаётся до перехода на оплату; статусы — как у mono.
+-- Замовлення: створюється до переходу на оплату; статуси — як у mono.
 create table if not exists public.payment_orders (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -52,7 +52,7 @@ revoke all on public.payment_orders from anon, authenticated;
 grant select on public.payment_orders to authenticated;
 grant all on public.payment_orders to service_role;
 
--- Выключатель: пока ФОП/эквайринг не подключены, кнопки оплаты неактивны.
+-- Вимикач: поки ФОП/еквайринг не підключено, кнопки оплати неактивні.
 insert into public.app_settings (key, value) values ('payments_enabled', 'false'::jsonb)
 on conflict (key) do nothing;
 
@@ -74,7 +74,7 @@ end $$;
 revoke all on function public.superadmin_set_payments(boolean) from public;
 grant execute on function public.superadmin_set_payments(boolean) to authenticated;
 
--- Оплаты в суперадминке
+-- Оплати в суперадмінці
 create or replace function public.superadmin_list_orders(p_limit integer default 50)
 returns table (id uuid, telegram text, display_name text, plan text, amount integer, currency text, status text,
                invoice_id text, failure_reason text, created_at timestamptz, updated_at timestamptz)

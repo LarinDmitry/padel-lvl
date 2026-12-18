@@ -1,6 +1,6 @@
 import { href } from '../lib/router';
 
-/** Значение, скрытое для Free: показываем замок и ведём на страницу Pro. */
+/** Значення, приховане для Free: показуємо замок і ведемо на сторінку Pro. */
 export function ProLock({ has = true }: { has?: boolean }) {
   if (!has) return <span className="muted">—</span>;
   return (

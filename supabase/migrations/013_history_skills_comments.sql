@@ -1,12 +1,12 @@
--- История оценок, навыки (радар), отзывы с модерацией.
+-- Історія оцінок, навички (радар), відгуки з модерацією.
 
--- ============ Журнал голосов (для истории уровня) ============
--- votes хранит только текущий голос; журнал хранит каждое изменение, из него восстанавливается уровень на любую дату.
+-- ============ Журнал голосів (для історії рівня) ============
+-- votes зберігає лише поточний голос; журнал зберігає кожну зміну, з нього відновлюється рівень на будь-яку дату.
 create table if not exists public.vote_events (
   id bigint generated always as identity primary key,
   player_id uuid not null references public.players (id) on delete cascade,
   voter_id uuid not null references auth.users (id) on delete cascade,
-  level smallint check (level between 1 and 9), -- null = голос отозван
+  level smallint check (level between 1 and 9), -- null = голос відкликано
   is_admin boolean not null default false,
   at timestamptz not null default now()
 );
@@ -36,7 +36,7 @@ drop trigger if exists votes_log on public.votes;
 create trigger votes_log after insert or update or delete on public.votes
   for each row execute function public.votes_log();
 
--- История для графика (Pro): голосующие обезличены номером.
+-- Історія для графіка (Pro): тих, хто голосує, знеособлено номером.
 create or replace function public.player_level_history(p_player uuid)
 returns table (voter_key integer, level smallint, is_admin boolean, at timestamptz)
 language plpgsql stable security definer set search_path = public as $$
@@ -49,8 +49,8 @@ end $$;
 revoke all on function public.player_level_history(uuid) from public;
 grant execute on function public.player_level_history(uuid) to authenticated;
 
--- ============ Навыки ============
--- 6 параметров 1–10: атака, защита, техника, тактика, скорость, психология.
+-- ============ Навички ============
+-- 6 параметрів 1–10: атака, захист, техніка, тактика, швидкість, психологія.
 create table if not exists public.player_self_skills (
   player_id uuid primary key references public.players (id) on delete cascade,
   attack smallint check (attack between 1 and 10),
@@ -121,7 +121,7 @@ begin
     technique = excluded.technique, tactics = excluded.tactics, speed = excluded.speed, mental = excluded.mental, updated_at = now();
 end $$;
 
--- Радар (Pro): самооценка игрока и средние оценки других.
+-- Радар (Pro): самооцінка гравця й середні оцінки інших.
 create or replace function public.player_skills(p_player uuid)
 returns table (self_attack smallint, self_defense smallint, self_technique smallint, self_tactics smallint, self_speed smallint, self_mental smallint,
                avg_attack numeric, avg_defense numeric, avg_technique numeric, avg_tactics numeric, avg_speed numeric, avg_mental numeric,
@@ -147,8 +147,8 @@ grant execute on function public.set_my_skills(smallint, smallint, smallint, sma
 grant execute on function public.cast_skills(uuid, smallint, smallint, smallint, smallint, smallint, smallint) to authenticated;
 grant execute on function public.player_skills(uuid) to authenticated;
 
--- ============ Отзывы ============
--- Нецензурная лексика: латиница-«двойники» приводятся к кириллице, ищутся корни (укр/рус/англ). Заменено в 014 (список bad_words, размытие).
+-- ============ Відгуки ============
+-- Нецензурна лексика: латиниця-«двійники» зводяться до кирилиці, шукаються корені (укр/рос/англ). Замінено в 014 (список bad_words, розмиття).
 create or replace function public.has_profanity(p text) returns boolean
 language plpgsql immutable as $$
 declare
@@ -200,7 +200,7 @@ begin
   on conflict (player_id, author_id) do update set body = excluded.body, updated_at = now(), hidden_at = null, hidden_by = null;
 end $$;
 
--- Читают Pro и администраторы; скрытые отзывы видят только администраторы.
+-- Читають Pro й адміністратори; приховані відгуки бачать лише адміністратори.
 create or replace function public.player_comments_list(p_player uuid)
 returns table (id bigint, author_name text, author_telegram text, author_player_id uuid, body text,
                created_at timestamptz, updated_at timestamptz, hidden boolean, mine boolean)

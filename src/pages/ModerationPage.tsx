@@ -4,7 +4,7 @@ import { addBadWord, listBadWords, removeBadWord, type BadWord } from '../lib/ap
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
 
-/** Список слов, которые размываются в отзывах. Редактируют администраторы и суперадмин. */
+/** Список слів, які розмиваються у відгуках. Редагують адміністратори й суперадмін. */
 export function ModerationPage() {
   const { isAdmin } = useAuth();
   const [words, setWords] = useState<BadWord[] | null>(null);

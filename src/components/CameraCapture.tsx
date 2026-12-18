@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Съёмка с камеры устройства: фронтальная камера на телефоне, веб-камера на компьютере.
-// Кадр отдаётся как Blob, дальше его можно обрезать в PhotoCropper.
+// Зйомка з камери пристрою: фронтальна камера на телефоні, вебкамера на комп'ютері.
+// Кадр віддається як Blob, далі його можна обрізати в PhotoCropper.
 
 interface Props {
   onCapture: (blob: Blob) => void;
@@ -53,7 +53,7 @@ export function CameraCapture({ onCapture, onCancel }: Props) {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     const ctx = canvas.getContext('2d')!;
-    // Зеркалим, чтобы снимок совпадал с тем, что человек видел в превью.
+    // Віддзеркалюємо, щоб знімок збігався з тим, що людина бачила в прев'ю.
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(video, 0, 0);

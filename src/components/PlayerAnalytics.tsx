@@ -22,7 +22,7 @@ import type { Player, PlayerRow, Voter } from '../lib/types';
 import { BlurText } from './BlurText';
 import { HistoryChart } from './charts/HistoryChart';
 import type { RadarSeries } from './charts/RadarChart';
-// Chart.js (~60 КБ) грузится только когда радар реально нужен
+// Chart.js (~60 КБ) вантажиться лише тоді, коли радар справді потрібен
 const RadarChart = lazy(() => import('./charts/RadarChart').then((m) => ({ default: m.RadarChart })));
 import { StripPlot } from './charts/StripPlot';
 import { SkillsEditor } from './SkillsEditor';
@@ -38,7 +38,7 @@ interface Props {
   isSuperAdmin: boolean;
 }
 
-/** Аналитика на карточке: история уровня, оценки против самооценки, навыки, отзывы. Графики — Pro. */
+/** Аналітика на картці: історія рівня, оцінки проти самооцінки, навички, відгуки. Графіки — Pro. */
 export function PlayerAnalytics(props: Props) {
   const { player, voters, uid, hasOwnProfile, isOwner, isPro, isAdmin, isSuperAdmin } = props;
   const canRate = !!uid && hasOwnProfile && !isOwner;
@@ -108,7 +108,7 @@ function HistoryBlock({ playerId }: { playerId: string }) {
   return <HistoryChart events={events} />;
 }
 
-/** Радар: средние оценки других, самооценка и (по желанию) другой игрок для сравнения. */
+/** Радар: середні оцінки інших, самооцінка й (за бажанням) інший гравець для порівняння. */
 function SkillsBlock({ player }: { player: PlayerRow }) {
   const [summary, setSummary] = useState<SkillsSummary | null>(null);
   const [compare, setCompare] = useState<{ player: Player; skills: SkillsSummary } | null>(null);
@@ -206,7 +206,7 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
   );
 }
 
-/** Оценка навыков другого игрока (доступна всем зарегистрированным). */
+/** Оцінка навичок іншого гравця (доступна всім зареєстрованим). */
 function RateSkills({ playerId, uid }: { playerId: string; uid: string }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState<Skills>(emptySkills());
@@ -311,7 +311,7 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
   };
 
   const count = canRead ? list?.length ?? null : total;
-  // для Free: сколько отзывов оставили другие (свой он и так видит)
+  // для Free: скільки відгуків залишили інші (свій він і так бачить)
   const others = total == null ? 0 : Math.max(0, total - (mine != null ? 1 : 0));
 
   return (
@@ -431,7 +431,7 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
   );
 }
 
-// Размытые «заглушки» вместо текста отзывов: настоящий текст Free-пользователю не передаётся.
+// Розмиті «заглушки» замість тексту відгуків: справжній текст Free-користувачу не передається.
 const FAKE_COMMENTS = [
   'Сильний біля сітки, добре читає гру суперника й рідко помиляється на прийомі.',
   'Стабільний у захисті, але в атаці інколи поспішає з ударом.',

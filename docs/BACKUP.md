@@ -1,48 +1,48 @@
-# Бэкапы базы
+# Резервні копії бази
 
-На Supabase Free своих бэкапов нет, поэтому раз в 3 дня GitHub Actions (`.github/workflows/backup.yml`)
-снимает дамп, шифрует его и присылает файлом в Telegram. Репозиторий публичный, поэтому в GitHub
-дамп не сохраняется; в логе только размер файла.
+На Supabase Free власних резервних копій немає, тому раз на 3 дні GitHub Actions (`.github/workflows/backup.yml`)
+знімає дамп, шифрує його й надсилає файлом у Telegram. Репозиторій публічний, тому в GitHub
+дамп не зберігається; у лозі лише розмір файлу.
 
-## Что в бэкапе
+## Що в копії
 
-`padel-lvl_<дата>.tar.gz.gpg` — зашифрованный (AES-256) архив:
+`padel-lvl_<дата>.tar.gz.gpg` — зашифрований (AES-256) архів:
 
-- `public.dump` — все наши таблицы, функции, политики и данные (схема `public`);
-- `auth_storage.dump` — только данные: пользователи (`auth.users`, `auth.identities`) и список файлов Storage.
+- `public.dump` — усі наші таблиці, функції, політики й дані (схема `public`);
+- `auth_storage.dump` — лише дані: користувачі (`auth.users`, `auth.identities`) і список файлів Storage.
 
-Сами файлы (фото, голос) в бэкап не входят: их немного, и они лежат в Storage отдельно.
+Самі файли (фото, голос) до копії не входять: їх небагато, і вони лежать у Storage окремо.
 
-## Включить
+## Увімкнути
 
-1. Supabase → **Connect** → **Session pooler** → скопировать строку подключения и подставить пароль БД.
-   Direct connection не подойдёт: на Free он только по IPv6, а у раннеров GitHub IPv6 нет.
+1. Supabase → **Connect** → **Session pooler** → скопіювати рядок підключення й підставити пароль БД.
+   Direct connection не підійде: на Free він лише через IPv6, а в раннерів GitHub IPv6 немає.
 2. GitHub → Settings → Secrets and variables → Actions → **Secrets**:
-   - `SUPABASE_DB_URL` — строка подключения из п.1;
-   - `BACKUP_PASSPHRASE` — длинный случайный пароль. **Сохраните его в менеджере паролей**: без него бэкап не открыть;
-   - `BACKUP_TG_BOT_TOKEN` — токен бота (можно того же, что для входа);
-   - `BACKUP_TG_CHAT_ID` — ваш chat id. Напишите боту `/start`, иначе он не сможет вам писать.
-3. Там же → **Variables** → `BACKUP_ENABLED` = `true`. Чтобы выключить, поставьте `false`.
-4. Actions → **Backup DB** → **Run workflow**: в Telegram должен прийти файл.
+   - `SUPABASE_DB_URL` — рядок підключення з п. 1;
+   - `BACKUP_PASSPHRASE` — довгий випадковий пароль. **Збережіть його в менеджері паролів**: без нього копію не відкрити;
+   - `BACKUP_TG_BOT_TOKEN` — токен бота (можна того самого, що для входу);
+   - `BACKUP_TG_CHAT_ID` — ваш chat id. Напишіть боту `/start`, інакше він не зможе вам писати.
+3. Там само → **Variables** → `BACKUP_ENABLED` = `true`. Щоб вимкнути, поставте `false`.
+4. Actions → **Backup DB** → **Run workflow**: у Telegram має прийти файл.
 
-## Восстановить
+## Відновити
 
-Понадобятся `gpg` и `pg_restore` 17-й версии. Например, через Docker:
+Знадобляться `gpg` і `pg_restore` 17-ї версії. Наприклад, через Docker:
 `docker run --rm -it -v "$PWD:/b" -w /b postgres:17 bash`.
 
 ```bash
-# расшифровать и распаковать (спросит BACKUP_PASSPHRASE)
+# розшифрувати й розпакувати (запитає BACKUP_PASSPHRASE)
 gpg -d padel-lvl_2026-12-19_0130.tar.gz.gpg | tar -xz
 cd padel-lvl_2026-12-19_0130
 
-# в ПУСТОЙ проект Supabase (или после очистки схемы public):
+# у ПОРОЖНІЙ проєкт Supabase (або після очищення схеми public):
 pg_restore --no-owner --no-privileges -d "$SUPABASE_DB_URL" auth_storage.dump
 pg_restore --no-owner -d "$SUPABASE_DB_URL" public.dump
 ```
 
-Сначала пользователи, потом `public`: таблицы ссылаются на `auth.users`.
-В новом проекте ещё нужно перенести Edge Functions и их секреты, загрузить файлы Storage и заново
-создать задачу pg_cron из миграции 022 (расписание хранится в схеме `cron`, в дамп не входит).
+Спочатку користувачі, потім `public`: таблиці посилаються на `auth.users`.
+У новому проєкті ще треба перенести Edge Functions і їхні секрети, завантажити файли Storage й заново
+створити задачі pg_cron з міграцій 022 і 023 (розклад зберігається в схемі `cron`, до дампу не входить).
 
-Отдельную таблицу можно достать, не трогая базу:
+Окрему таблицю можна дістати, не чіпаючи бази:
 `pg_restore -f - -t players --data-only public.dump`.

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getAnalytics, type AnalyticsSummary, type AnalyticsDay } from '../lib/api';
 import { href } from '../lib/router';
 
-// Панель аналитики суперадмина: посетители, активность, воронка Pro, популярные страницы и игроки.
+// Панель аналітики суперадміна: відвідувачі, активність, воронка Pro, популярні сторінки й гравці.
 
 const ROUTE_LABELS: Record<string, string> = {
   players: 'Список гравців',
@@ -249,7 +249,7 @@ function CountTable({ rows, a, b }: { rows: Array<{ key: string; label: React.Re
   );
 }
 
-/** Столбики по дням: одна серия, подпись максимума, подсказка на каждом дне. */
+/** Стовпчики по днях: одна серія, підпис максимуму, підказка на кожному дні. */
 function DailyBars({ days, pick, unit, compact = false }: { days: AnalyticsDay[]; pick: (d: AnalyticsDay) => number; unit: string; compact?: boolean }) {
   const W = 640;
   const H = compact ? 70 : 150;
@@ -276,7 +276,7 @@ function DailyBars({ days, pick, unit, compact = false }: { days: AnalyticsDay[]
           const x = i * step + gap / 2;
           const yy = y(v);
           const h = base - yy;
-          // столбик со скруглённым верхом, низ прямой — на базовой линии
+          // стовпчик із заокругленим верхом, низ прямий — на базовій лінії
           const path =
             v > 0
               ? `M${x},${base} V${yy + Math.min(r, h)} Q${x},${yy} ${x + Math.min(r, h)},${yy} H${x + bw - Math.min(r, h)} Q${x + bw},${yy} ${x + bw},${yy + Math.min(r, h)} V${base} Z`

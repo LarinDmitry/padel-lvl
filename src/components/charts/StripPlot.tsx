@@ -2,7 +2,7 @@ import { fmtNum } from '../../lib/format';
 import { LEVELS, levelByValue } from '../../lib/levels';
 
 interface Props {
-  /** Оценки других игроков (1–9). */
+  /** Оцінки інших гравців (1–9). */
   votes: number[];
   self: number | null;
   system: number | null;
@@ -14,8 +14,8 @@ const M = { left: 18, right: 18 };
 const AXIS_Y = 112;
 
 /**
- * Точечная диаграмма: каждая оценка — точка на шкале D…A (одинаковые складываются столбиком),
- * самооценка — оранжевый ромб, уровень системы — вертикальная линия.
+ * Точкова діаграма: кожна оцінка — точка на шкалі D…A (однакові складаються стовпчиком),
+ * самооцінка — помаранчевий ромб, рівень системи — вертикальна лінія.
  */
 export function StripPlot({ votes, self, system }: Props) {
   if (votes.length === 0) return <p className="hint">Поки ніхто, крім самого гравця, рівень не оцінював.</p>;

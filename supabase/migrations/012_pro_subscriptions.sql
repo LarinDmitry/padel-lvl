@@ -1,6 +1,6 @@
--- Pro как подписка: у каждой выдачи есть дата начала и окончания, источник и кто выдал.
--- profiles.pro_until — кэш «до какого числа действует Pro», его поддерживает триггер.
--- Отметки администраторов видят только Pro и администраторы.
+-- Pro як підписка: у кожної видачі є дата початку й кінця, джерело й хто видав.
+-- profiles.pro_until — кеш «до якого числа діє Pro», його підтримує тригер.
+-- Позначки адміністраторів бачать лише Pro й адміністратори.
 
 create table if not exists public.pro_subscriptions (
   id bigint generated always as identity primary key,
@@ -19,7 +19,7 @@ alter table public.pro_subscriptions enable row level security;
 revoke all on public.pro_subscriptions from anon, authenticated;
 grant all on public.pro_subscriptions to service_role;
 
--- уже выданный тестовый Pro переносим в подписки
+-- уже виданий тестовий Pro переносимо в підписки
 insert into public.pro_subscriptions (user_id, source, starts_at, ends_at, note)
 select id, 'test', least(now(), pro_until - interval '30 days'), pro_until, 'перенесено'
 from public.profiles p
@@ -40,7 +40,7 @@ drop trigger if exists pro_sync on public.pro_subscriptions;
 create trigger pro_sync after insert or update or delete on public.pro_subscriptions
   for each row execute function public.pro_sync();
 
--- новая подписка начинается с конца текущей (продление) или с текущего момента
+-- нова підписка починається з кінця поточної (продовження) або з поточного моменту
 create or replace function public.pro_add(p_user uuid, p_source text, p_days integer, p_note text, p_by uuid)
 returns timestamptz language plpgsql security definer set search_path = public as $$
 declare
@@ -108,7 +108,7 @@ grant execute on function public.superadmin_grant_pro(text, integer, text) to au
 grant execute on function public.superadmin_revoke_pro(bigint) to authenticated;
 grant execute on function public.superadmin_list_pro() to authenticated;
 
--- Отметки администраторов: только для Pro и администраторов (остальным — пусто, без намёка на существование).
+-- Позначки адміністраторів: лише для Pro й адміністраторів (решті — порожньо, без натяку на існування).
 drop view if exists public.player_flags_public;
 create view public.player_flags_public as
 select f.player_id,

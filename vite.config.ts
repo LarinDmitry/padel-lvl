@@ -3,8 +3,8 @@ import react from '@vitejs/plugin-react';
 
 const SUPABASE = 'https://ukqflzakelwvxioghlsg.supabase.co';
 
-// Content-Security-Policy только для сборки (dev-сервер Vite использует inline-скрипты и websocket HMR).
-// GitHub Pages не умеет задавать заголовки, поэтому политика — в <meta>.
+// Content-Security-Policy лише для збірки (dev-сервер Vite використовує inline-скрипти й websocket HMR).
+// GitHub Pages не вміє задавати заголовки, тому політика — в <meta>.
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://telegram.org",
@@ -25,14 +25,14 @@ const csp = (): Plugin => ({
     html.replace('<!--CSP-->', `<meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
 });
 
-// GitHub Pages отдаёт сайт из /padel-lvl/, поэтому base относительный.
+// GitHub Pages віддає сайт з /padel-lvl/, тому base відносний.
 export default defineConfig({
   plugins: [react(), csp()],
   base: './',
   build: {
     rollupOptions: {
       output: {
-        // библиотеки отдельно: меняются редко и остаются в кэше браузера между деплоями
+        // бібліотеки окремо: змінюються рідко й лишаються в кеші браузера між деплоями
         manualChunks: {
           react: ['react', 'react-dom'],
           supabase: ['@supabase/supabase-js'],

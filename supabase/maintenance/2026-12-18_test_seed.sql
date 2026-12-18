@@ -1,12 +1,12 @@
--- Тестовые данные (18.12.2026): видят только тестовые аккаунты и суперадмин.
--- 3 ролевых аккаунта (qa_free_1 / qa_pro_1 / qa_admin_1) + 3 вспомогательных игрока qa_fx_1..3 (без входа),
--- аватары-буквы в Storage photos/test/, оценки с историей за 3 недели, навыки, отзывы, отметка, внешние рейтинги.
--- 18.12.2026 после проверки всё это удалено (тестовые аккаунты оставлены чистыми, Pro и права админов сняты).
--- Скрипт — на случай, если снова понадобятся данные для проверки. Повторный запуск безопасен: сначала всё тестовое (кроме самих ролевых аккаунтов) удаляется.
+-- Тестові дані (18.12.2026): бачать лише тестові акаунти й суперадмін.
+-- 3 рольові акаунти (qa_free_1 / qa_pro_1 / qa_admin_1) + 3 допоміжні гравці qa_fx_1..3 (без входу),
+-- аватари-літери в Storage photos/test/, оцінки з історією за 3 тижні, навички, відгуки, позначка, зовнішні рейтинги.
+-- 18.12.2026 після перевірки все це видалено (тестові акаунти залишено чистими, Pro й права адмінів знято).
+-- Скрипт — на випадок, якщо знову знадобляться дані для перевірки. Повторний запуск безпечний: спершу все тестове (крім самих рольових акаунтів) видаляється.
 
 begin;
 
--- ---------- очистка прошлых тестовых данных ----------
+-- ---------- очищення минулих тестових даних ----------
 delete from public.votes where player_id in (select id from public.players where is_test);
 delete from public.vote_events where player_id in (select id from public.players where is_test);
 delete from public.skill_votes where player_id in (select id from public.players where is_test);
@@ -14,7 +14,7 @@ delete from public.player_comments where player_id in (select id from public.pla
 delete from public.player_flags where player_id in (select id from public.players where is_test);
 delete from auth.users where email like 'qa_fx_%@qa.padel-lvl.app';
 
--- ---------- вспомогательные игроки ----------
+-- ---------- допоміжні гравці ----------
 insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
                         confirmation_token, recovery_token, email_change_token_new, email_change, email_change_token_current,
                         phone_change, phone_change_token, reauthentication_token)
@@ -33,12 +33,12 @@ select 'Тест Гравець ' || t.n, 'qa_fx_' || t.n,
        t.city, t.g, t.lvl, ('00000000-0000-4000-c000-00000000001' || t.n)::uuid, ('00000000-0000-4000-c000-00000000001' || t.n)::uuid, true
 from (values (1, 3, 'Київ', 'm'), (2, 6, 'Львів', 'f'), (3, 8, 'Одеса', 'm')) t (n, lvl, city, g);
 
--- аватары ролевых игроков — буквы вместо фото
+-- аватари рольових гравців — літери замість фото
 update public.players set photo_url = 'https://ukqflzakelwvxioghlsg.supabase.co/storage/v1/object/public/photos/test/' || telegram || '.webp'
 where telegram in ('qa_free_1', 'qa_pro_1', 'qa_admin_1');
 
--- ---------- оценки уровня с историей ----------
--- (игрок, кто оценил, уровень 1–9, сколько дней назад); последняя запись пары = текущая оценка
+-- ---------- оцінки рівня з історією ----------
+-- (гравець, хто оцінив, рівень 1–9, скільки днів тому); останній запис пари = поточна оцінка
 create temp table seed_votes (target text, voter text, level smallint, days int) on commit drop;
 insert into seed_votes values
   ('qa_pro_1', 'qa_fx_1', 4, 21), ('qa_pro_1', 'qa_fx_2', 5, 21), ('qa_pro_1', 'qa_admin_1', 6, 14), ('qa_pro_1', 'qa_free_1', 5, 10),
@@ -61,13 +61,13 @@ select distinct on (t.player_id, v.user_id) t.player_id, v.user_id, s.level, v.i
 from seed_votes s join seed_ids t on t.telegram = s.target join seed_ids v on v.telegram = s.voter
 order by t.player_id, v.user_id, s.days asc;
 
--- журнал истории: вместо записей «сейчас» от триггера — даты из сценария
+-- журнал історії: замість записів «зараз» від тригера — дати зі сценарію
 delete from public.vote_events where player_id in (select id from public.players where is_test);
 insert into public.vote_events (player_id, voter_id, level, is_admin, at)
 select t.player_id, v.user_id, s.level, v.is_admin, now() - s.days * interval '1 day' - (random() * interval '6 hours')
 from seed_votes s join seed_ids t on t.telegram = s.target join seed_ids v on v.telegram = s.voter;
 
--- ---------- навыки ----------
+-- ---------- навички ----------
 insert into public.player_self_skills (player_id, attack, defense, technique, tactics, speed, mental)
 select player_id, a, d, te, ta, sp, m
 from seed_ids join (values
@@ -87,7 +87,7 @@ from (values
 ) x (target, voter, a, d, te, ta, sp, m)
 join seed_ids t on t.telegram = x.target join seed_ids v on v.telegram = x.voter;
 
--- ---------- отзывы ----------
+-- ---------- відгуки ----------
 insert into public.player_comments (player_id, author_id, body, created_at, updated_at)
 select t.player_id, v.user_id, x.body, now() - x.days * interval '1 day', now() - x.days * interval '1 day'
 from (values
@@ -102,12 +102,12 @@ from (values
 ) x (target, voter, body, days)
 join seed_ids t on t.telegram = x.target join seed_ids v on v.telegram = x.voter;
 
--- ---------- отметка администратора: завышает уровень ----------
+-- ---------- позначка адміністратора: завищує рівень ----------
 insert into public.player_flags (player_id, severity, direction, admin_id, created_at)
 select t.player_id, 'yellow', 'over', v.user_id, now() - interval '4 days'
 from seed_ids t, seed_ids v where t.telegram = 'qa_fx_3' and v.telegram = 'qa_admin_1';
 
--- ---------- внешние рейтинги (ручные поля) ----------
+-- ---------- зовнішні рейтинги (ручні поля) ----------
 insert into public.player_pro (player_id, racketid_rating, pado_elo)
 select player_id, r, e from seed_ids join (values ('qa_pro_1', 1650.0, 1420), ('qa_free_1', 1210.0, null), ('qa_fx_3', null, 2100))
   x (tg, r, e) on x.tg = seed_ids.telegram

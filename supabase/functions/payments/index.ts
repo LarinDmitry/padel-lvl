@@ -1,8 +1,8 @@
-// Оплата Pro через интернет-эквайринг monobank. Данных карт мы не видим: человек платит на странице mono.
-//  action 'create' {plan}  → заказ в payment_orders + счёт в mono → { pageUrl } (переход на оплату)
-//  action 'check'  {order} → перепроверить статус своего заказа в mono (если вебхук ещё не дошёл)
-// Нужны секреты (кладёт владелец в Supabase → Edge Functions → Secrets): MONO_TOKEN; по желанию PUBLIC_SITE_URL.
-// Вызывается с JWT пользователя (проверяем сами). Цена — из pro_plans, не с клиента.
+// Оплата Pro через інтернет-еквайринг monobank. Даних карток ми не бачимо: людина платить на сторінці mono.
+//  action 'create' {plan}  → замовлення в payment_orders + рахунок у mono → { pageUrl } (перехід на оплату)
+//  action 'check'  {order} → перевірити статус свого замовлення в mono (якщо вебхук ще не дійшов)
+// Потрібні секрети (кладе власник у Supabase → Edge Functions → Secrets): MONO_TOKEN; за бажанням PUBLIC_SITE_URL.
+// Викликається з JWT користувача (перевіряємо самі). Ціна — з pro_plans, не з клієнта.
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 
 const CORS = {
@@ -13,9 +13,9 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-// ---- общая с pay-webhook логика (однофайловая функция для деплоя из Dashboard; меняйте в обеих) ----
-// Общая логика: узнать статус счёта в API mono (источник правды) и применить к заказу.
-// Вебхуку не доверяем: даже поддельное уведомление ничего не даст — статус перепроверяется по нашему токену.
+// ---- спільна з pay-webhook логіка (однофайлова функція для деплою з Dashboard; змінюйте в обох) ----
+// Спільна логіка: дізнатися статус рахунку в API mono (джерело правди) і застосувати до замовлення.
+// Вебхуку не довіряємо: навіть підроблене сповіщення нічого не дасть — статус перевіряється нашим токеном.
 
 const MONO_API = 'https://api.monobank.ua';
 const FINAL = ['success', 'failure', 'reversed', 'expired'];
@@ -32,7 +32,7 @@ async function applyInvoice(admin: SupabaseClient, token: string, invoiceId: str
   const status = String(inv.status ?? '');
   if (!status) return order.status;
 
-  // сумма и валюта должны совпасть с заказом — иначе не включаем Pro
+  // сума й валюта мають збігтися із замовленням — інакше не вмикаємо Pro
   const paidOk = status === 'success' && Number(inv.amount) === order.amount && Number(inv.ccy ?? 980) === 980;
   const patch: Record<string, unknown> = { status: status === 'success' && !paidOk ? 'error' : status, updated_at: new Date().toISOString() };
   if (inv.failureReason) patch.failure_reason = String(inv.failureReason).slice(0, 300);
@@ -51,7 +51,7 @@ async function applyInvoice(admin: SupabaseClient, token: string, invoiceId: str
       p_currency: order.currency, p_days: order.days, p_status: 'refunded', p_raw: inv,
     });
   }
-  // финальные статусы не откатываем на промежуточные (уведомления могут прийти не по порядку)
+  // фінальні статуси не відкочуємо на проміжні (сповіщення можуть прийти не по черзі)
   if (FINAL.includes(order.status) && !FINAL.includes(status)) return order.status;
   await admin.from('payment_orders').update(patch).eq('id', order.id);
   return String(patch.status);
@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     const { data: plan } = await admin.from('pro_plans').select('*').eq('code', String(body?.plan ?? '')).eq('active', true).maybeSingle();
     if (!plan) return json({ error: 'Невідомий тариф' }, 400);
 
-    // не плодим счета: не больше 5 неоплаченных заказов за час
+    // не плодимо рахунків: не більше 5 неоплачених замовлень за годину
     const hourAgo = new Date(Date.now() - 3600_000).toISOString();
     const { count } = await admin.from('payment_orders').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', hourAgo);
     if ((count ?? 0) >= 5) return json({ error: 'Забагато спроб оплати, спробуйте пізніше' }, 429);

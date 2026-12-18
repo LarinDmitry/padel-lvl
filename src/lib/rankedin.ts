@@ -1,5 +1,5 @@
-// Публичный API Rankedin: поиск игрока для привязки профиля (CORS открыт, ключ не нужен).
-// Сами рейтинги и очки УПФ сервер подтягивает функцией sync-player.
+// Публічний API Rankedin: пошук гравця для прив'язки профілю (CORS відкритий, ключ не потрібен).
+// Самі рейтинги й очки УПФ сервер підтягує функцією sync-player.
 
 const API = 'https://api.rankedin.com/v1';
 
@@ -27,7 +27,7 @@ export function rankedinProfileUrl(rankedinId: string): string {
   return `https://www.rankedin.com/en/player/${rankedinId}`;
 }
 
-/** Достаёт R000123456 из ссылки на профиль или из «голого» ID. */
+/** Дістає R000123456 з посилання на профіль або з «голого» ID. */
 export function parseRankedinId(input: string): string | null {
   const m = input.trim().match(/R\d{6,12}/i);
   return m ? m[0].toUpperCase() : null;

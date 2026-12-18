@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { TELEGRAM_BOT, TELEGRAM_BOT_ID } from '../config';
 import { TG_RETURN_KEY, useAuth } from '../lib/auth';
 
-/** Телефон: виджет Telegram — крошечный iframe, который обрезает кнопку. Там входим своей кнопкой через переход. */
+/** Телефон: віджет Telegram — крихітний iframe, який обрізає кнопку. Там входимо своєю кнопкою через перехід. */
 const isTouchDevice = () =>
   typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640);
 
-/** Переход на страницу входа Telegram; обратно он вернёт с #tgAuthResult=… (разбирает AuthProvider). */
+/** Перехід на сторінку входу Telegram; назад він поверне з #tgAuthResult=… (розбирає AuthProvider). */
 function redirectToTelegram() {
   sessionStorage.setItem(TG_RETURN_KEY, location.hash);
   const origin = location.origin;
@@ -19,9 +19,9 @@ function redirectToTelegram() {
 }
 
 /**
- * Официальный Telegram Login Widget (компьютер) или своя кнопка с переходом (телефон). Работает только на домене, указанном боту в @BotFather (/setdomain).
- * По умолчанию сначала показывается лёгкая кнопка: виджет (скрипт, iframe и cookie Telegram) грузится по клику,
- * чтобы не тормозить страницу. eager — грузить сразу (страница входа).
+ * Офіційний Telegram Login Widget (комп'ютер) або своя кнопка з переходом (телефон). Працює лише на домені, вказаному боту в @BotFather (/setdomain).
+ * За замовчуванням спершу показується легка кнопка: віджет (скрипт, iframe і cookie Telegram) вантажиться по кліку,
+ * щоб не гальмувати сторінку. eager — вантажити одразу (сторінка входу).
  */
 export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large' | 'medium' | 'small'; eager?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large
 
   useEffect(() => {
     if (!TELEGRAM_BOT || !ref.current || !load) return;
-    // после входа Telegram вернёт сюда с данными в query; запоминаем, на какой странице был пользователь
+    // після входу Telegram поверне сюди з даними в query; запам'ятовуємо, на якій сторінці був користувач
     sessionStorage.setItem(TG_RETURN_KEY, location.hash);
     const s = document.createElement('script');
     s.src = 'https://telegram.org/js/telegram-widget.js?22';
@@ -44,7 +44,7 @@ export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large
     s.setAttribute('data-auth-url', `${location.origin}${location.pathname}?tg_auth=1`);
     ref.current.innerHTML = '';
     ref.current.appendChild(s);
-    // у iframe виджета нет title — добавляем для доступности
+    // в iframe віджета немає title — додаємо для доступності
     const box = ref.current;
     const mo = new MutationObserver(() => {
       const f = box.querySelector('iframe');

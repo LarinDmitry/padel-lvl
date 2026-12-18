@@ -1,8 +1,8 @@
--- Аналитика (свои события без cookie), лимиты частоты действий и мониторинг для отчёта в Telegram.
+-- Аналітика (власні події без cookie), ліміти частоти дій і моніторинг для звіту в Telegram.
 
--- ============ Лимиты частоты ============
--- Не больше N действий в минуту с одного аккаунта: оценка уровня, оценка навыков, отзыв.
--- Администраторы не ограничены (модерация). Вызовы без auth.uid() (сервис, SQL editor) не ограничены.
+-- ============ Ліміти частоти ============
+-- Не більше N дій за хвилину з одного акаунта: оцінка рівня, оцінка навичок, відгук.
+-- Адміністратори не обмежені (модерація). Виклики без auth.uid() (сервіс, SQL editor) не обмежені.
 create table if not exists public.rate_hits (
   user_id uuid not null,
   action text not null,
@@ -39,8 +39,8 @@ drop trigger if exists rate_limit_comments on public.player_comments;
 create trigger rate_limit_comments before insert or update on public.player_comments
   for each row execute function public.rate_limit_guard('comment', '10');
 
--- ============ События ============
--- sid — случайный id браузера из localStorage (не cookie, не связан с личностью). role вычисляется на сервере.
+-- ============ Події ============
+-- sid — випадковий id браузера з localStorage (не cookie, не пов'язаний з особою). role обчислюється на сервері.
 create table if not exists public.events (
   id bigint generated always as identity primary key,
   at timestamptz not null default now(),
@@ -62,12 +62,12 @@ declare
   uid uuid := auth.uid();
   r text;
 begin
-  -- мусор молча отбрасываем: клиенту отвечать нечего
+  -- сміття мовчки відкидаємо: клієнту відповідати нічого
   if p_sid is null or p_sid !~ '^[A-Za-z0-9_-]{8,40}$' then return; end if;
   if p_name is null or p_name !~ '^[a-z][a-z_]{1,39}$' then return; end if;
   if p_path is not null and char_length(p_path) > 200 then p_path := left(p_path, 200); end if;
   if p_props is not null and (jsonb_typeof(p_props) <> 'object' or char_length(p_props::text) > 1000) then p_props := null; end if;
-  -- не больше 60 событий в минуту с одного браузера и 3000 в минуту всего (защита от флуда)
+  -- не більше 60 подій за хвилину з одного браузера й 3000 за хвилину загалом (захист від флуду)
   if (select count(*) from events where sid = p_sid and at > now() - interval '1 minute') >= 60 then return; end if;
   if (select count(*) from events where at > now() - interval '1 minute') >= 3000 then return; end if;
   if uid is null then
@@ -86,10 +86,10 @@ end $$;
 revoke all on function public.track(text, text, text, jsonb) from public;
 grant execute on function public.track(text, text, text, jsonb) to anon, authenticated;
 
--- Дневные сводки: сырые события храним 60 дней, сводки по дням (несколько строк в день) — всегда.
+-- Денні зведення: сирі події зберігаємо 60 днів, зведення по днях (кілька рядків на день) — завжди.
 create table if not exists public.events_daily (
   day date not null,
-  name text not null, -- '*' = все события (для уникальных посетителей за день)
+  name text not null, -- '*' = усі події (для унікальних відвідувачів за день)
   role text not null,
   events integer not null,
   sessions integer not null,
@@ -99,8 +99,8 @@ create table if not exists public.events_daily (
 alter table public.events_daily enable row level security;
 revoke all on public.events_daily from anon, authenticated;
 
--- ============ Снимки нагрузки ============
--- Каждый час: сколько SQL-запросов выполнили роли API (anon, authenticated) по данным pg_stat_statements.
+-- ============ Знімки навантаження ============
+-- Щогодини: скільки SQL-запитів виконали ролі API (anon, authenticated) за даними pg_stat_statements.
 create table if not exists public.load_snapshots (
   at timestamptz primary key default now(),
   api_calls bigint not null,
@@ -126,7 +126,7 @@ begin
          pg_database_size(current_database())
   on conflict (at) do nothing;
 
-  -- сводки за последние 3 дня (по киевскому времени), сегодняшний день тоже — перезапишется
+  -- зведення за останні 3 дні (за київським часом), сьогоднішній день теж — перезапишеться
   insert into events_daily (day, name, role, events, sessions, users)
   select d, n, role, count(*), count(distinct sid), count(distinct user_id)
   from (
@@ -149,7 +149,7 @@ revoke all on function public.analytics_hourly() from public, anon, authenticate
 select cron.unschedule(jobid) from cron.job where jobname = 'analytics-hourly';
 select cron.schedule('analytics-hourly', '0 * * * *', 'select public.analytics_hourly()');
 
--- Запросов API между двумя моментами по снимкам (счётчик pg_stat_statements может сброситься — тогда берём значение как есть).
+-- Запитів API між двома моментами за знімками (лічильник pg_stat_statements може скинутися — тоді беремо значення як є).
 create or replace function public.api_calls_between(p_from timestamptz, p_to timestamptz) returns bigint
 language sql stable security definer set search_path = public as $$
   select coalesce(sum(case when d < 0 then api_calls else d end), 0)::bigint
@@ -161,8 +161,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.api_calls_between(timestamptz, timestamptz) from public, anon, authenticated;
 
--- ============ Отчёт для Telegram ============
--- p_daily = true: полный отчёт за сутки. false: только предупреждения (пусто, если всё спокойно).
+-- ============ Звіт для Telegram ============
+-- p_daily = true: повний звіт за добу. false: лише попередження (порожньо, якщо все спокійно).
 create or replace function public.monitor_report(p_daily boolean) returns text
 language plpgsql security definer set search_path = public as $$
 declare
@@ -186,7 +186,7 @@ declare
   alerts text[] := '{}';
   msg text;
 begin
-  -- база: среднее за час по предыдущим 7 суткам
+  -- база: середнє за годину за попередні 7 діб
   req_base_hour := public.api_calls_between(now_h - interval '8 days', now_h - interval '1 day') / 168.0;
   select count(*) filter (where at > now() - interval '24 hours'),
          count(*) filter (where at > now_h - interval '1 hour' and at <= now_h),
@@ -209,7 +209,7 @@ begin
   select count(*) into new_players from players where created_at > now() - interval '24 hours' and not is_test;
   select count(*) into paid from payments where created_at > now() - interval '24 hours' and status = 'paid';
 
-  -- предупреждения: всплеск за последний час в 10 раз выше обычного (и выше порога), рост базы к лимиту Free (500 МБ)
+  -- попередження: сплеск за останню годину в 10 разів вищий за звичайний (і вищий за поріг), ріст бази до ліміту Free (500 МБ)
   if req_hour > greatest(2000, req_base_hour * 10) then
     alerts := alerts || format('Запитів API за годину: %s (зазвичай ~%s)', req_hour, round(req_base_hour));
   end if;
@@ -223,7 +223,7 @@ begin
     alerts := alerts || format('База %s — ліміт Free 500 MB', pg_size_pretty(db_bytes));
   end if;
 
-  -- одно и то же предупреждение не чаще раза в 6 часов
+  -- те саме попередження не частіше разу на 6 годин
   if not p_daily then
     alerts := array(
       select a from unnest(alerts) a
@@ -252,7 +252,7 @@ begin
 end $$;
 revoke all on function public.monitor_report(boolean) from public, anon, authenticated;
 
--- ============ Панель аналитики (суперадмин) ============
+-- ============ Панель аналітики (суперадмін) ============
 create or replace function public.analytics_summary(p_days integer default 30, p_internal boolean default false)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
@@ -318,5 +318,5 @@ end $$;
 revoke all on function public.analytics_summary(integer, boolean) from public, anon;
 grant execute on function public.analytics_summary(integer, boolean) to authenticated;
 
--- Функции триггеров не вызываются напрямую.
+-- Функції тригерів не викликаються напряму.
 revoke all on function public.rate_limit_guard() from public, anon, authenticated;

@@ -1,8 +1,8 @@
 import { getSupabase } from './supabase';
 import type { Route } from './router';
 
-// Своя аналитика без cookie: случайный id браузера в localStorage + имя события.
-// Роль (гость / Free / Pro / админ) сервер определяет сам по токену. Ошибки молча игнорируются.
+// Власна аналітика без cookie: випадковий id браузера в localStorage + назва події.
+// Роль (гість / Free / Pro / адмін) сервер визначає сам за токеном. Помилки мовчки ігноруються.
 
 const SID_KEY = 'padel-lvl:sid';
 
@@ -22,14 +22,14 @@ function sid(): string {
 
 export type EventName =
   | 'page_view'
-  | 'pro_cta' // клик по любой ссылке на страницу Pro
-  | 'pay_start' // нажали «Оплатить» на странице Pro
-  | 'login' // успешный вход через Telegram
-  | 'invite_open' // пришли по ссылке-приглашению
-  | 'invite_share' // скопировали приглашение
-  | 'check_run' // проверили список заявок
-  | 'skills_compare' // сравнили навыки с другим игроком
-  | 'search'; // искали игрока в списке
+  | 'pro_cta' // клік на будь-яке посилання на сторінку Pro
+  | 'pay_start' // натиснули «Оплатити» на сторінці Pro
+  | 'login' // успішний вхід через Telegram
+  | 'invite_open' // прийшли за посиланням-запрошенням
+  | 'invite_share' // скопіювали запрошення
+  | 'check_run' // перевірили список заявок
+  | 'skills_compare' // порівняли навички з іншим гравцем
+  | 'search'; // шукали гравця в списку
 
 export function track(name: EventName, props?: Record<string, string | number | boolean | null>) {
   if (typeof window === 'undefined') return;
@@ -44,7 +44,7 @@ export function track(name: EventName, props?: Record<string, string | number | 
 let lastView = '';
 let lastRoute: Route['name'] | null = null;
 
-/** Просмотр страницы: одно событие на смену маршрута (повторный рендер того же адреса не считается). */
+/** Перегляд сторінки: одна подія на зміну маршруту (повторний рендер тієї самої адреси не рахується). */
 export function trackPageView(route: Route) {
   const key = route.name === 'player' ? `player:${route.id}` : route.name;
   if (key === lastView) return;
@@ -55,7 +55,7 @@ export function trackPageView(route: Route) {
   track('page_view', props);
 }
 
-/** Один слушатель на весь сайт: любой клик по ссылке на #/pro — это «интерес к Pro», с указанием, откуда. */
+/** Один слухач на весь сайт: будь-який клік на посилання #/pro — це «інтерес до Pro», із зазначенням, звідки. */
 export function installProClickTracking() {
   document.addEventListener(
     'click',

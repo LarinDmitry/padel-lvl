@@ -12,7 +12,7 @@ import { href } from '../lib/router';
 import { isConfident } from '../lib/score';
 import type { PlayerRow } from '../lib/types';
 
-// Проверка заявок на турнир: организатор выбирает категорию и вставляет список (игрок или пара в строке).
+// Перевірка заявок на турнір: організатор вибирає категорію й вставляє список (гравець або пара в рядку).
 
 type Verdict = 'ok' | 'above' | 'below' | 'unknown';
 
@@ -127,7 +127,7 @@ function CheckTool() {
       .map((line) => line.split(/\s+(?:\/|\+|—|–|-|&)\s+|\s*;\s*/).filter(Boolean).slice(0, 2).map((q) => findOne(q, players)));
   }, [text, players]);
 
-  // аналитика: одна «проверка» после паузы в наборе текста
+  // аналітика: одна «перевірка» після паузи в наборі тексту
   useEffect(() => {
     if (!rows.length) return;
     const t = setTimeout(() => track('check_run', { lines: rows.length, category }), 2500);

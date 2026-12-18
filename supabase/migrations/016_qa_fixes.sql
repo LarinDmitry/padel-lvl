@@ -1,4 +1,4 @@
--- Скрытый модератором отзыв остаётся скрытым, даже если автор его отредактирует (QA E-13).
+-- Прихований модератором відгук лишається прихованим, навіть якщо автор його відредагує (QA E-13).
 create or replace function public.save_comment(p_player uuid, p_body text)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -20,7 +20,7 @@ begin
   on conflict (player_id, author_id) do update set body = excluded.body, updated_at = now();
 end $$;
 
--- Голос вне 1..9: понятное сообщение вместо ошибки ограничения таблицы (замечание QA к C-07).
+-- Голос поза 1..9: зрозуміле повідомлення замість помилки обмеження таблиці (зауваження QA до C-07).
 create or replace function public.cast_vote(p_player uuid, p_level smallint)
 returns void
 language plpgsql security definer set search_path = public as $$
@@ -45,8 +45,8 @@ end $$;
 revoke all on function public.cast_vote(uuid, smallint) from public;
 grant execute on function public.cast_vote(uuid, smallint) to authenticated;
 
--- Удаление игрока или пользователя с голосами падало: каскадное удаление votes запускало журнал,
--- который писал событие со ссылкой на уже удалённую запись (QA X-01).
+-- Видалення гравця або користувача з голосами падало: каскадне видалення votes запускало журнал,
+-- який писав подію з посиланням на вже видалений запис (QA X-01).
 create or replace function public.votes_log() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -63,8 +63,8 @@ begin
   return new;
 end $$;
 
--- save_player_links: проверка прав была не null-safe (игрок без владельца и автора открывался всем),
--- и админ без Pro не мог править ссылки после отделения админства от Pro (QA admin_1, E-10).
+-- save_player_links: перевірка прав була не null-safe (гравець без власника й автора відкривався всім),
+-- і адмін без Pro не міг правити посилання після відокремлення адмінства від Pro (QA admin_1, E-10).
 create or replace function public.save_player_links(
   p_player uuid, p_rankedin_id text, p_dropball_url text, p_racketid numeric, p_pado_elo integer
 ) returns void
@@ -87,7 +87,7 @@ begin
   end if;
   select * into cur from player_pro where player_id = p_player;
   if not admin then
-    -- уже заполненное не меняется и не удаляется
+    -- уже заповнене не змінюється й не видаляється
     v_rankedin := coalesce(cur.rankedin_id, p_rankedin_id);
     v_dropball := coalesce(cur.dropball_url, p_dropball_url);
     v_racketid := coalesce(cur.racketid_rating, p_racketid);

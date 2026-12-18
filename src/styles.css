@@ -2,7 +2,7 @@
   --bg: #f4f6f2;
   --card: #ffffff;
   --text: #14202b;
-  --muted: #5c6873; /* контраст ≥ 4.5:1 и на светлом фоне таблицы */
+  --muted: #5c6873; /* контраст ≥ 4.5:1 і на світлому тлі таблиці */
   --line: #e3e7e1;
   --navy: #0f2a3f;
   --accent: #c8f031;
@@ -19,7 +19,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
 #root { flex: 1; display: flex; flex-direction: column; }
-main { flex: 1; min-height: 100vh; } /* футер не прыгает, пока грузятся данные */
+main { flex: 1; min-height: 100vh; } /* футер не стрибає, поки вантажаться дані */
 a { color: #1d5f8a; text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
@@ -57,14 +57,14 @@ h3 { font-size: 1rem; margin-top: 1.2em; }
 .demo-banner { background: #fff6d6; color: #6b5200; text-align: center; padding: .45rem 1rem; font-size: .85rem; border-bottom: 1px solid #f0e2a8; }
 .footer { text-align: center; padding: 1.5rem; }
 
-/* ---------- Страницы ---------- */
+/* ---------- Сторінки ---------- */
 .page { padding: 1.5rem clamp(1rem, 4vw, 2.5rem); max-width: 1280px; width: 100%; margin: 0 auto; }
 .page.narrow { max-width: 860px; }
 .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.25rem; }
 .empty { text-align: center; padding: 3rem 1rem; }
 .back { display: inline-block; margin-bottom: 1rem; }
 
-/* ---------- Кнопки и поля ---------- */
+/* ---------- Кнопки й поля ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
   padding: .55rem 1rem; border-radius: 10px; border: 1px solid var(--line);
@@ -86,7 +86,7 @@ input, select {
 input::placeholder { color: #a9b2ba; }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: #a5c91c; }
 
-/* ---------- Таблица игроков ---------- */
+/* ---------- Таблиця гравців ---------- */
 .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .toolbar .search { flex: 1 1 260px; }
 .toolbar select { flex: 0 1 220px; width: auto; }
@@ -107,20 +107,20 @@ table.players { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; overflow: hidden; background: #dfe6dc; color: var(--muted); font-weight: 700; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ---------- Бейдж уровня ---------- */
+/* ---------- Бейдж рівня ---------- */
 .badge {
   display: inline-flex; align-items: baseline; gap: .3rem; padding: .2rem .55rem; border-radius: 8px;
-  /* цвет уровня — на фоне и рамке; текст тёмный с оттенком уровня (контраст ≥ 4.5:1) */
+  /* колір рівня — на тлі й рамці; текст темний з відтінком рівня (контраст ≥ 4.5:1) */
   background: color-mix(in srgb, var(--badge) 16%, white); color: color-mix(in srgb, var(--badge) 40%, #14202b);
   border: 1px solid color-mix(in srgb, var(--badge) 60%, white); font-weight: 700; font-size: .9rem; min-width: 2.2rem; justify-content: center;
 }
 .badge small { font-weight: 500; font-size: .75em; color: var(--muted); }
 .badge--sm { font-size: .8rem; padding: .1rem .45rem; }
 .badge--lg { font-size: 1.5rem; padding: .3rem .8rem; border-radius: 12px; }
-.badge--muted { border-style: dashed; background: #fff; } /* мало оценок: пунктир вместо полупрозрачности — текст остаётся читаемым */
+.badge--muted { border-style: dashed; background: #fff; } /* мало оцінок: пунктир замість напівпрозорості — текст лишається читабельним */
 .badge--empty { color: var(--muted); }
 
-/* ---------- Карточка игрока ---------- */
+/* ---------- Картка гравця ---------- */
 .hero { display: flex; gap: 1.5rem; align-items: flex-start; position: relative; flex-wrap: wrap; }
 .hero__info { flex: 1; min-width: 240px; }
 .hero__info h1 { margin-bottom: .2rem; }
@@ -155,7 +155,7 @@ table.players { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .rating dd b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .tag { font-size: .65rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; background: #e9f6c4; color: #4b6410; padding: .1rem .35rem; border-radius: 5px; }
 
-/* ---------- Модалка и форма ---------- */
+/* ---------- Модалка й форма ---------- */
 .modal-backdrop { position: fixed; inset: 0; background: rgb(10 20 30 / 45%); display: flex; align-items: flex-start; justify-content: center; padding: 4vh 1rem; overflow-y: auto; z-index: 50; }
 .modal { background: var(--card); border-radius: var(--radius); width: 100%; max-width: 480px; box-shadow: 0 20px 60px rgb(0 0 0 / 25%); }
 .modal--wide { max-width: 720px; }
@@ -189,7 +189,7 @@ table.players { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .cropper__zoom { display: flex; align-items: center; gap: .6rem; font-size: .85rem; width: 280px; }
 .cropper__zoom input { padding: 0; }
 
-/* ---------- Уровни / о проекте ---------- */
+/* ---------- Рівні / про проєкт ---------- */
 .levels { display: grid; gap: .6rem; margin: 1rem 0 2rem; }
 .level-card { display: flex; gap: 1rem; align-items: flex-start; padding: 1rem 1.25rem; }
 .level-card .badge { min-width: 3.4rem; }
@@ -214,7 +214,7 @@ table.sources { width: 100%; border-collapse: collapse; background: var(--card);
 .camera__frame video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .camera__mask { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 58%, rgb(0 0 0 / 45%) 59%); pointer-events: none; }
 
-/* ---------- Этап 2: вход, Pro, отметки, голос ---------- */
+/* ---------- Етап 2: вхід, Pro, позначки, голос ---------- */
 .topbar { flex-wrap: wrap; }
 .userbox { display: flex; align-items: center; gap: .6rem; }
 .userbox__me { display: flex; align-items: center; gap: .45rem; color: #fff; font-size: .9rem; }
@@ -288,7 +288,7 @@ td.right { text-align: right; }
 .superadmin-section { margin-top: 2.2rem; }
 .add-admin select { width: auto; }
 
-/* ---------- Графики (палитра: series-1 синий, series-2 оранжевый, series-3 бирюзовый) ---------- */
+/* ---------- Графіки (палітра: series-1 синій, series-2 помаранчевий, series-3 бірюзовий) ---------- */
 .chart { margin: 0; --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; }
 .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
 .chart__grid { stroke: #e3e7e1; stroke-width: 1; fill: none; }
@@ -355,7 +355,7 @@ td.right { text-align: right; }
 .invite-banner { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #eef6ff; border: 1px solid #b9d6f5; border-radius: 14px; padding: .9rem 1.1rem; margin-bottom: 1rem; }
 .invite-banner p { margin: .2rem 0 0; }
 
-/* Кнопка-заглушка входа через Telegram (виджет грузится по клику) */
+/* Кнопка-заглушка входу через Telegram (віджет вантажиться по кліку) */
 .tg-facade { display: inline-flex; align-items: center; gap: .5rem; border: 0; border-radius: 10px; background: #1f74b5; color: #fff; font: inherit; font-weight: 600; cursor: pointer; padding: .45rem .9rem; }
 .tg-facade--large { padding: .6rem 1.1rem; font-size: 1rem; }
 .tg-facade:hover { background: #185f95; }
@@ -370,8 +370,8 @@ td.right { text-align: right; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--navy); text-decoration: underline; cursor: pointer; }
 
-/* ---------- 18.12: подсветка строк с отметками, радар Chart.js, отступы навыков ---------- */
-.players tbody tr.row--flagged, .players tbody tr.row--flagged .player-cell { background: #fcf1f1; } /* ≈ 6% красного на белом, непрозрачно — для sticky-колонки */
+/* ---------- 18.12: підсвічування рядків з позначками, радар Chart.js, відступи навичок ---------- */
+.players tbody tr.row--flagged, .players tbody tr.row--flagged .player-cell { background: #fcf1f1; } /* ≈ 6% червоного на білому, непрозоро — для sticky-колонки */
 .players tbody tr.row--flagged:hover, .players tbody tr.row--flagged:hover .player-cell { background: #f9e7e7; }
 .radar-canvas { position: relative; width: 100%; max-width: 440px; margin: 0 auto; }
 .skills-rate { margin-top: 1.1rem; padding-top: .9rem; border-top: 1px solid var(--line); }
@@ -410,7 +410,7 @@ td.right { text-align: right; }
 .ri-label:focus-visible text { fill: var(--series-1); text-decoration: underline; }
 .radar-input__reset { align-self: flex-end; }
 
-/* ---------- 18.12: визуальный проход (десктоп) ---------- */
+/* ---------- 18.12: візуальний прохід (десктоп) ---------- */
 .players th:first-child { position: sticky; left: 0; z-index: 2; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .moderation__words-head { margin-bottom: .6rem; }
@@ -426,9 +426,9 @@ td.right { text-align: right; }
 .hero__info { padding-right: 0; }
 @media (min-width: 641px) { .hero__info { padding-right: 14rem; } }
 
-/* ---------- 18.12: мобильная версия (≤ 640 px) ---------- */
+/* ---------- 18.12: мобільна версія (≤ 640 px) ---------- */
 @media (max-width: 640px) {
-  /* шапка: логотип и профиль в одну строку, меню — одной прокручиваемой строкой, без sticky */
+  /* шапка: логотип і профіль в один рядок, меню — одним прокручуваним рядком, без sticky */
   .topbar { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; padding: .6rem .9rem; }
   .topbar nav { order: 3; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -.9rem; padding: 0 .9rem .1rem; }
   .topbar nav::-webkit-scrollbar { display: none; }
@@ -440,7 +440,7 @@ td.right { text-align: right; }
   .page { padding: 1rem .9rem; }
   .card { padding: 1rem; }
 
-  /* касания: минимум ~40 px */
+  /* дотики: мінімум ~40 px */
   .btn, .btn--sm { min-height: 40px; }
   .icon-btn { min-width: 36px; min-height: 36px; }
   .pager button { min-width: 40px; height: 40px; }
@@ -448,17 +448,17 @@ td.right { text-align: right; }
   input[type='checkbox'] { width: 20px; height: 20px; }
   .linklike { padding: .35rem .2rem; }
 
-  /* список игроков */
+  /* список гравців */
   .toolbar select { flex: 1 1 100%; width: 100%; }
   .toolbar > label, .toolbar > .btn { flex: 1 1 auto; justify-content: center; }
   .players th, .players td { padding: .55rem .6rem; }
 
-  /* модалки и формы: меньше вложенных отступов */
+  /* модалки й форми: менше вкладених відступів */
   .modal-backdrop { padding: .5rem; }
   .modal__body { padding: 1rem .9rem; }
   .form fieldset { padding: .7rem .7rem .9rem; }
 
-  /* графики: подписи крупнее, т.к. viewBox ужимается */
+  /* графіки: підписи більші, бо viewBox стискається */
   .chart__axis, .chart__label { font-size: 17px; }
 
   /* перевірка заявок: таблица прокручивается, # прячем */
@@ -472,12 +472,12 @@ td.right { text-align: right; }
   .add-admin .btn { flex: 1 1 auto; }
 }
 
-/* липкий низ формы в модалке: «Зберегти» всегда под рукой */
+/* липкий низ форми в модалці: «Зберегти» завжди під рукою */
 .form__footer { position: sticky; bottom: 0; background: var(--card); padding: .7rem 0 .2rem; margin-top: .2rem; border-top: 1px solid var(--line); z-index: 2; }
 .tg-login { align-items: flex-start; }
 .card.add-admin { padding: 1rem 1.25rem; }
 
-/* Виджет Telegram сам задаёт ширину iframe и иногда занижает её («Увійти через Telegram» обрезается) */
+/* Віджет Telegram сам задає ширину iframe й іноді занижує її («Увійти через Telegram» обрізається) */
 .tg-login iframe { min-width: 240px; }
 
 /* «Про проєкт»: три тези */
@@ -492,13 +492,13 @@ td.right { text-align: right; }
 .comments-teaser__cta { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; justify-content: space-between; }
 .comments-count { font-weight: 400; color: var(--muted); font-size: .9rem; margin-left: .3rem; }
 
-/* История уровня: плавная линия по дням */
+/* Історія рівня: плавна лінія по днях */
 .chart__area { fill: var(--series-1); opacity: .08; stroke: none; }
 .chart__line--tail { stroke-dasharray: 4 4; opacity: .55; }
 .chart__hit { fill: transparent; cursor: pointer; }
 .chart__point:hover .chart__dot { r: 7; }
 
-/* ===== Аналитика (суперадмин) ===== */
+/* ===== Аналітика (суперадмін) ===== */
 .analytics__filters { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
 .analytics__filters select { width: auto; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: inherit; }
 .stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; margin: .8rem 0 .4rem; }

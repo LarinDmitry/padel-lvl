@@ -1,9 +1,9 @@
-// Вход через Telegram Login Widget.
-// 1) проверяем подпись данных от Telegram токеном бота (секрет TELEGRAM_BOT_TOKEN);
-// 2) создаём или находим пользователя Supabase и его профиль;
-// 3) привязываем к нему игрока с тем же @username, если его раньше внёс кто-то другой;
-// 4) отдаём одноразовый token_hash, клиент обменивает его на сессию через auth.verifyOtp.
-// Verify JWT у функции выключен: вызывается до входа.
+// Вхід через Telegram Login Widget.
+// 1) перевіряємо підпис даних від Telegram токеном бота (секрет TELEGRAM_BOT_TOKEN);
+// 2) створюємо або знаходимо користувача Supabase та його профіль;
+// 3) прив'язуємо до нього гравця з тим самим @username, якщо його раніше вніс хтось інший;
+// 4) віддаємо одноразовий token_hash, клієнт обмінює його на сесію через auth.verifyOtp.
+// Verify JWT у функції вимкнено: викликається до входу.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const CORS = {
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     for (const [k, v] of Object.entries(raw)) if (v !== undefined && v !== null) data[k] = String(v);
 
     if (!(await verifyTelegram(data, botToken))) return json({ error: 'Підпис Telegram не сходиться' }, 401);
-    // данные входа одноразовые по смыслу: принимаем только свежие (час), чтобы перехваченную ссылку нельзя было использовать потом
+    // дані входу за змістом одноразові: приймаємо лише свіжі (година), щоб перехоплене посилання не можна було використати потім
     if (Date.now() / 1000 - Number(data.auth_date) > 3600) return json({ error: 'Дані входу застаріли, спробуйте ще раз' }, 401);
 
     const username = (data.username ?? '').toLowerCase();
@@ -70,14 +70,14 @@ Deno.serve(async (req) => {
       if (error && !/already/i.test(error.message)) throw error;
       userId = created?.user?.id;
       if (!userId) {
-        // Пользователь уже есть в auth, но профиля нет (например, прервался прошлый вход).
+        // Користувач уже є в auth, але профілю немає (наприклад, перервався минулий вхід).
         const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
         userId = list.users.find((u) => u.email === email)?.id;
       }
       if (!userId) throw new Error('Не вдалося створити користувача');
     }
 
-    // Ник в Telegram мог смениться: освобождаем его у другого профиля, если он там завис.
+    // Нік у Telegram міг змінитися: звільняємо його в іншого профілю, якщо він там завис.
     await admin.from('profiles').update({ telegram: `old_${tgId}` }).eq('telegram', username).neq('id', userId);
     const { error: upErr } = await admin.from('profiles').upsert(
       { id: userId, telegram_id: tgId, telegram: username, display_name: displayName, updated_at: new Date().toISOString() },
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     );
     if (upErr) throw upErr;
 
-    // Профиль игрока с этим @username, внесённый кем-то ранее, переходит к владельцу.
+    // Профіль гравця з цим @username, внесений кимось раніше, переходить до власника.
     const { data: own } = await admin.from('players').select('id').eq('owner_id', userId).maybeSingle();
     if (!own) {
       await admin.from('players').update({ owner_id: userId }).eq('telegram', username).is('owner_id', null);

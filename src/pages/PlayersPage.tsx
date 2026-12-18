@@ -55,7 +55,7 @@ export function PlayersPage() {
 
   const visible = useMemo(() => {
     if (!players) return [];
-    // каждое слово запроса — в имени, нике или городе, в любом порядке («ларін дмитро» = «Дмитро Ларін»)
+    // кожне слово запиту — в імені, ніку або місті, у будь-якому порядку («ларін дмитро» = «Дмитро Ларін»)
     const tokens = query.toLowerCase().split(/\s+/).map((t) => t.replace(/^@/, '')).filter(Boolean);
     const filtered = players.filter((p) => {
       const hay = `${p.full_name} ${p.telegram} ${p.city ?? ''}`.toLowerCase();
@@ -72,15 +72,15 @@ export function PlayersPage() {
       if (va == null) return 1;
       if (vb == null) return -1;
       const cmp = typeof va === 'string' && typeof vb === 'string' ? va.localeCompare(vb, 'uk') : va < vb ? -1 : va > vb ? 1 : 0;
-      // При равенстве — по имени, чтобы порядок был стабильным.
+      // За рівності — за ім'ям, щоб порядок був стабільним.
       return cmp * sort.dir || a.full_name.localeCompare(b.full_name, 'uk');
     });
   }, [players, query, levelFilter, flaggedOnly, sort]);
 
-  // Фильтр или сортировка поменялись — возвращаемся на первую страницу.
+  // Фільтр або сортування змінилися — повертаємося на першу сторінку.
   useEffect(() => setPage(1), [query, levelFilter, flaggedOnly, sort]);
 
-  // аналитика: сам текст поиска не отправляем, только факт и число найденных
+  // аналітика: сам текст пошуку не надсилаємо, лише факт і кількість знайдених
   useEffect(() => {
     if (query.trim().length < 2) return;
     const t = setTimeout(() => track('search', { found: visible.length }), 2000);
@@ -267,7 +267,7 @@ export function PlayersPage() {
           onClose={() => setAdding(false)}
           onSaved={(p) => {
             setAdding(false);
-            // после добавления другого игрока карточка сразу предложит пригласить его
+            // після додавання іншого гравця картка одразу запропонує запросити його
             if (!p.owner_id) sessionStorage.setItem('padel-lvl:invite', p.id);
             location.hash = href.player(p.id);
           }}

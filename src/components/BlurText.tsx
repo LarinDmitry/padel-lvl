@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getBadWordPatterns } from '../lib/api';
 import { compilePatterns, splitProfanity } from '../lib/profanity';
 
-/** Текст, в котором слова из списка модерации размыты; клик по слову проявляет его. */
+/** Текст, у якому слова зі списку модерації розмиті; клік по слову проявляє його. */
 export function BlurText({ text }: { text: string }) {
   const [patterns, setPatterns] = useState<string[]>([]);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());

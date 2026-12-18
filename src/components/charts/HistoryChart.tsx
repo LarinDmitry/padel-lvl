@@ -6,12 +6,12 @@ import type { VoteEvent } from '../../lib/api';
 
 interface Point {
   at: Date;
-  /** null — голосов не осталось (линия прерывается). */
+  /** null — голосів не залишилося (лінія переривається). */
   score: number | null;
   votes: number;
 }
 
-/** Восстанавливает оценку системы после каждого события журнала (последний голос каждого голосующего). */
+/** Відновлює оцінку системи після кожної події журналу (останній голос кожного, хто голосує). */
 export function replayHistory(events: VoteEvent[]): Point[] {
   const current = new Map<number, { level: number; admin: boolean }>();
   const points: Point[] = [];
@@ -24,7 +24,7 @@ export function replayHistory(events: VoteEvent[]): Point[] {
     const avg = (xs: typeof all) => (xs.length ? xs.reduce((s, v) => s + v.level, 0) / xs.length : null);
     const stats = { ...emptyStats(''), community_count: com.length, community_avg: avg(com), admin_count: adm.length, admin_avg: avg(adm), votes_count: all.length };
     const score = systemScore(stats);
-    // первая точка — с первой оценки; дальше пишем и «пусто», чтобы отзыв всех голосов был виден
+    // перша точка — з першої оцінки; далі пишемо й «порожньо», щоб відкликання всіх голосів було видно
     if (score != null || points.length) points.push({ at: new Date(e.at), score, votes: all.length });
   }
   return points;
@@ -36,9 +36,9 @@ const M = { top: 14, right: 16, bottom: 28, left: 34 };
 const DAY = 86_400_000;
 
 interface DayPoint {
-  /** Полночь дня (локальное время). */
+  /** Північ дня (місцевий час). */
   day: number;
-  /** Уровень системы на конец дня; null — к концу дня оценок не осталось. */
+  /** Рівень системи на кінець дня; null — до кінця дня оцінок не залишилося. */
   score: number | null;
   votes: number;
 }
@@ -49,7 +49,7 @@ const startOfDay = (t: number) => {
   return d.getTime();
 };
 
-/** Одна точка на день: значение на конец дня (последнее изменение за день). */
+/** Одна точка на день: значення на кінець дня (остання зміна за день). */
 export function dailyHistory(points: Point[]): DayPoint[] {
   const out: DayPoint[] = [];
   for (const p of points) {
@@ -64,8 +64,8 @@ export function dailyHistory(points: Point[]): DayPoint[] {
 }
 
 /**
- * Плавная кривая через точки без «перелётов» (монотонная кубическая интерполяция, как d3.curveMonotoneX):
- * между двумя днями линия не уходит выше большего и ниже меньшего значения.
+ * Плавна крива через точки без «перельотів» (монотонна кубічна інтерполяція, як d3.curveMonotoneX):
+ * між двома днями лінія не йде вище більшого й нижче меншого значення.
  */
 function smoothPath(pts: Array<[number, number]>): string {
   const n = pts.length;
@@ -97,7 +97,7 @@ function smoothPath(pts: Array<[number, number]>): string {
   return d;
 }
 
-/** Уровень системы по дням: плавная линия между днями, когда менялись оценки. Ось Y — категории D…A. */
+/** Рівень системи по днях: плавна лінія між днями, коли змінювались оцінки. Вісь Y — категорії D…A. */
 export function HistoryChart({ events }: { events: VoteEvent[] }) {
   const days = dailyHistory(replayHistory(events));
   if (days.length === 0) return <p className="hint">Поки немає оцінок для графіка.</p>;
@@ -105,8 +105,8 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
   const today = startOfDay(Date.now());
   const first = days[0].day;
   const lastDay = days[days.length - 1].day;
-  // ось — до сегодня, но если после последнего изменения прошло намного больше, чем длилась история,
-  // обрезаем хвост, иначе все точки сжимаются у левого края
+  // вісь — до сьогодні, але якщо після останньої зміни минуло набагато більше, ніж тривала історія,
+  // обрізаємо хвіст, інакше всі точки стискаються біля лівого краю
   const tail = Math.max((lastDay - first) * 0.25, DAY);
   const end = Math.max(Math.min(today, lastDay + tail), lastDay);
   const t0 = first - DAY / 2;
@@ -114,7 +114,7 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
   const x = (t: number) => M.left + ((t - t0) / (t1 - t0)) * (W - M.left - M.right);
   const y = (v: number) => M.top + ((9 - v) / 8) * (H - M.top - M.bottom);
 
-  // отрезки без разрывов: день без оценок (null) прерывает линию
+  // відрізки без розривів: день без оцінок (null) перериває лінію
   const segments: Array<Array<[number, number]>> = [];
   let cur: Array<[number, number]> = [];
   for (const p of days) {
@@ -129,7 +129,7 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
   const shown = days.filter((p): p is DayPoint & { score: number } => p.score != null);
   const bottom = H - M.bottom;
 
-  // подписи дат: до 4 штук, без повторов
+  // підписи дат: до 4 штук, без повторів
   const span = Math.round((end - first) / DAY);
   const steps = Math.min(3, span);
   const ticks = steps === 0 ? [first] : Array.from({ length: steps + 1 }, (_, i) => startOfDay(first + Math.round((span * i) / steps) * DAY));
@@ -167,7 +167,7 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
             </g>
           );
         })}
-        {/* уровень держится до сегодня: пунктир от последнего дня */}
+        {/* рівень тримається до сьогодні: пунктир від останнього дня */}
         {last.score != null && end > last.day && (
           <line className="chart__line chart__line--tail" x1={x(last.day)} x2={x(end)} y1={y(last.score)} y2={y(last.score)} />
         )}

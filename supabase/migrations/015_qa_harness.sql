@@ -1,10 +1,10 @@
--- QA: тестовые аккаунты по ролям и инструменты для проверки прав в SQL Editor.
--- Вход на сайт возможен только через Telegram, поэтому роли проверяются на уровне базы:
--- qa.login('<ник>') выполняет следующие запросы так, как их выполнил бы этот пользователь через API
--- (роль authenticated + JWT с его id), RLS и функции видят его auth.uid().
--- Перед запуском продакшена: drop schema qa cascade; удалить пользователей qa_* (см. qa.purge()).
+-- QA: тестові акаунти за ролями й інструменти для перевірки прав у SQL Editor.
+-- Вхід на сайт можливий лише через Telegram, тому ролі перевіряються на рівні бази:
+-- qa.login('<нік>') виконує наступні запити так, як їх виконав би цей користувач через API
+-- (роль authenticated + JWT з його id), RLS і функції бачать його auth.uid().
+-- Перед запуском продакшену: drop schema qa cascade; видалити користувачів qa_* (див. qa.purge()).
 
--- ============ Аккаунты ============
+-- ============ Акаунти ============
 insert into public.admin_grants (telegram) values ('qa_admin_1'), ('qa_admin_2') on conflict do nothing;
 
 with src as (select photo_url from public.players where telegram = 'larin_dmytro'),
@@ -33,14 +33,14 @@ select t.name, t.tg, src.photo_url, 'Київ', 'm', t.lvl, ('00000000-0000-4000
 from t cross join src
 on conflict (telegram) do nothing;
 
--- Pro на год для двух Pro-тестировщиков
+-- Pro на рік для двох Pro-тестувальників
 insert into public.pro_subscriptions (user_id, source, ends_at, note)
 select id, 'test', now() + interval '365 days', 'QA'
 from public.profiles p
 where telegram in ('qa_pro_1', 'qa_pro_2')
   and not exists (select 1 from public.pro_subscriptions s where s.user_id = p.id and s.revoked_at is null and s.ends_at > now());
 
--- ============ Инструменты ============
+-- ============ Інструменти ============
 create schema if not exists qa;
 revoke all on schema qa from public;
 grant usage on schema qa to anon, authenticated;
@@ -59,7 +59,7 @@ language sql stable security definer set search_path = public as $$
   select id from public.profiles where telegram = lower(p_tg)
 $$;
 
-/** Следующие запросы — от имени пользователя (как через API с его JWT). */
+/** Наступні запити — від імені користувача (як через API з його JWT). */
 create or replace function qa.login(p_tg text) returns uuid
 language plpgsql as $$
 declare
@@ -73,7 +73,7 @@ begin
   return u;
 end $$;
 
-/** Гость без входа (роль anon). */
+/** Гість без входу (роль anon). */
 create or replace function qa.anon() returns void
 language plpgsql as $$
 begin
@@ -83,7 +83,7 @@ begin
   perform set_config('role', 'anon', true);
 end $$;
 
-/** Вернуться в postgres (SQL Editor). */
+/** Повернутися в postgres (SQL Editor). */
 create or replace function qa.logout() returns void
 language plpgsql as $$
 begin
@@ -92,7 +92,7 @@ begin
   perform set_config('role', 'none', true);
 end $$;
 
-/** Записать результат проверки (работает под любой ролью). */
+/** Записати результат перевірки (працює під будь-якою роллю). */
 create or replace function qa.ok(p_tester text, p_case text, p_cond boolean, p_note text default null) returns boolean
 language plpgsql security definer set search_path = public as $$
 begin
@@ -101,7 +101,7 @@ begin
   return coalesce(p_cond, false);
 end $$;
 
-/** Запрос должен упасть с ошибкой (по желанию — совпадающей с шаблоном regex, без учёта регистра). */
+/** Запит має впасти з помилкою (за бажанням — що збігається із шаблоном regex, без урахування регістру). */
 create or replace function qa.expect_error(p_tester text, p_case text, p_sql text, p_pattern text default null) returns boolean
 language plpgsql as $$
 begin
@@ -113,7 +113,7 @@ begin
   return qa.ok(p_tester, p_case, false, 'очікували помилку, але запит пройшов: ' || left(p_sql, 120));
 end $$;
 
-/** Запрос должен пройти без ошибки. */
+/** Запит має пройти без помилки. */
 create or replace function qa.expect_ok(p_tester text, p_case text, p_sql text) returns boolean
 language plpgsql as $$
 begin
@@ -123,7 +123,7 @@ exception when others then
   return qa.ok(p_tester, p_case, false, 'помилка: ' || sqlerrm);
 end $$;
 
-/** Значение первого столбца первой строки как текст (null, если строк нет); ошибка → 'ERROR: …'. */
+/** Значення першого стовпця першого рядка як текст (null, якщо рядків немає); помилка → 'ERROR: …'. */
 create or replace function qa.val(p_sql text) returns text
 language plpgsql as $$
 declare
@@ -135,7 +135,7 @@ exception when others then
   return 'ERROR: ' || sqlerrm;
 end $$;
 
-/** Сколько строк возвращает запрос; ошибка → -1. */
+/** Скільки рядків повертає запит; помилка → -1. */
 create or replace function qa.cnt(p_sql text) returns bigint
 language plpgsql as $$
 declare
@@ -147,11 +147,11 @@ exception when others then
   return -1;
 end $$;
 
-/** Очистить результаты тестировщика перед прогоном. */
+/** Очистити результати тестувальника перед прогоном. */
 create or replace function qa.reset(p_tester text) returns void
 language sql security definer as $$ delete from qa.results where tester = p_tester $$;
 
-/** Итог прогона одной строкой. */
+/** Підсумок прогону одним рядком. */
 create or replace function qa.report(p_tester text) returns text
 language sql stable security definer as $$
   select format('%s: PASS %s / FAIL %s', p_tester, count(*) filter (where ok), count(*) filter (where not ok)) || E'\n' ||
@@ -159,7 +159,7 @@ language sql stable security definer as $$
   from qa.results where tester = p_tester
 $$;
 
-/** «Новый пользователь входит через Telegram» — то же, что делает функция telegram-auth. */
+/** «Новий користувач входить через Telegram» — те саме, що робить функція telegram-auth. */
 create or replace function qa.register(p_tg text, p_name text) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -179,7 +179,7 @@ begin
   return u;
 end $$;
 
-/** Удалить пользователя QA и всё, что он создал (кроме сторонних игроков). */
+/** Видалити користувача QA і все, що він створив (крім сторонніх гравців). */
 create or replace function qa.drop_user(p_tg text) returns void
 language plpgsql security definer set search_path = public as $$
 declare
@@ -191,7 +191,7 @@ begin
   delete from auth.users where id = u;
 end $$;
 
-/** Тестовый игрок-«мишень» с чистыми данными. p_owned: true — у игрока есть свой аккаунт, false — внесён кем-то другим. */
+/** Тестовий гравець-«мішень» з чистими даними. p_owned: true — у гравця є свій акаунт, false — внесений кимось іншим. */
 create or replace function qa.fixture(p_tg text, p_name text, p_self smallint default null, p_owned boolean default true) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -213,7 +213,7 @@ begin
   return pid;
 end $$;
 
-/** Перед продакшеном: удалить всех qa_* и схему. */
+/** Перед продакшеном: видалити всіх qa_* і схему. */
 create or replace function qa.purge() returns void
 language plpgsql security definer set search_path = public as $$
 begin

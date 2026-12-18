@@ -1,8 +1,8 @@
--- Отметки складываются: каждый администратор ставит игроку одну отметку (занижает/завышает).
--- Цвет считается сам: 1–2 администратора — жёлтая («буває»), от 3 — красная («систематично»).
--- Публично видно только направление, число администраторов и дату первой отметки, без имён.
+-- Позначки складаються: кожен адміністратор ставить гравцю одну позначку (занижує/завищує).
+-- Колір рахується сам: 1–2 адміністратори — жовта («буває»), від 3 — червона («систематично»).
+-- Публічно видно лише напрямок, кількість адміністраторів і дату першої позначки, без імен.
 
--- одна активная отметка от администратора на игрока
+-- одна активна позначка від адміністратора на гравця
 update public.player_flags f set removed_at = now()
 where removed_at is null and exists (
   select 1 from public.player_flags g
@@ -29,7 +29,7 @@ grant all on public.player_flags_public to service_role;
 drop function if exists public.add_flag(uuid, text, text, text);
 drop function if exists public.remove_flag(bigint);
 
--- поставить (или поменять направление) своей отметки
+-- поставити (або змінити напрямок) своєї позначки
 create or replace function public.add_flag(p_player uuid, p_direction text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -40,7 +40,7 @@ begin
   insert into player_flags (player_id, direction, admin_id) values (p_player, p_direction, auth.uid());
 end $$;
 
--- снять свою отметку
+-- зняти свою позначку
 create or replace function public.remove_my_flag(p_player uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin

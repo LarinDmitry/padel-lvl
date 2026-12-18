@@ -1,17 +1,17 @@
 name: Backup DB
 
-# Ежедневный бэкап базы Supabase (на Free-плане своих бэкапов нет).
-# Дамп шифруется (AES-256, gpg) и отправляется файлом в Telegram. В GitHub ничего не сохраняется:
-# репозиторий публичный, поэтому никаких артефактов и вывода данных в лог.
+# Резервна копія бази Supabase раз на 3 дні (на Free-плані власних копій немає).
+# Дамп шифрується (AES-256, gpg) і надсилається файлом у Telegram. У GitHub нічого не зберігається:
+# репозиторій публічний, тому жодних артефактів і виводу даних у лог.
 #
-# Включение: Settings → Secrets and variables → Actions → Variables → BACKUP_ENABLED = true
-# (пока переменной нет или там не true — бэкап не запускается).
-# Секреты (Settings → Secrets and variables → Actions → Secrets):
-#   SUPABASE_DB_URL        строка подключения Session pooler (Dashboard → Connect → Session pooler), с паролем БД
-#   BACKUP_PASSPHRASE      длинный пароль шифрования; без него бэкап не расшифровать — храните отдельно
-#   BACKUP_TG_BOT_TOKEN    токен бота, который пришлёт файл (можно того же @padel_lvl_bot)
-#   BACKUP_TG_CHAT_ID      ваш chat id (напишите боту /start; id можно узнать у @userinfobot)
-# Восстановление — docs/BACKUP.md.
+# Увімкнення: Settings → Secrets and variables → Actions → Variables → BACKUP_ENABLED = true
+# (поки змінної немає або там не true — копія не запускається).
+# Секрети (Settings → Secrets and variables → Actions → Secrets):
+#   SUPABASE_DB_URL        рядок підключення Session pooler (Dashboard → Connect → Session pooler), з паролем БД
+#   BACKUP_PASSPHRASE      довгий пароль шифрування; без нього копію не розшифрувати — зберігайте окремо
+#   BACKUP_TG_BOT_TOKEN    токен бота, який надішле файл (можна того самого @padel_lvl_bot)
+#   BACKUP_TG_CHAT_ID      ваш chat id (напишіть боту /start; id можна дізнатися в @userinfobot)
+# Відновлення — docs/BACKUP.md.
 
 on:
   schedule:
@@ -39,7 +39,7 @@ jobs:
       - name: Check secrets
         run: |
           for v in DB_URL PASSPHRASE TG_TOKEN TG_CHAT; do
-            if [ -z "${!v}" ]; then echo "::error::Не задан секрет для $v"; exit 1; fi
+            if [ -z "${!v}" ]; then echo "::error::Не задано секрет $v"; exit 1; fi
           done
 
       - name: Install pg_dump 17
@@ -60,9 +60,9 @@ jobs:
           STAMP=$(date -u +%Y-%m-%d_%H%M)
           DIR="padel-lvl_$STAMP"
           mkdir "$DIR"
-          # наши данные: схема public целиком (структура, права anon/authenticated, данные)
+          # наші дані: схема public повністю (структура, права anon/authenticated, дані)
           $PG/pg_dump "$DB_URL" --format=custom --no-owner --schema=public -f "$DIR/public.dump"
-          # пользователи и список файлов Storage — только данные (структуру этих схем создаёт сам Supabase)
+          # користувачі й список файлів Storage — лише дані (структуру цих схем створює сам Supabase)
           $PG/pg_dump "$DB_URL" --format=custom --data-only \
             -t auth.users -t auth.identities -t storage.buckets -t storage.objects -f "$DIR/auth_storage.dump"
           tar -czf "$DIR.tar.gz" "$DIR"
@@ -76,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           SIZE=$(stat -c %s "$FILE")
-          # бот может отправить файл до 50 МБ; больше — режем на части
+          # бот може надіслати файл до 50 МБ; більший — ріжемо на частини
           if [ "$SIZE" -le 47000000 ]; then
             PARTS=("$FILE")
           else

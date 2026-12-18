@@ -1,15 +1,15 @@
 export type Gender = 'm' | 'f';
 
-/** Открытые данные игрока: видят все. */
+/** Відкриті дані гравця: бачать усі. */
 export interface Player {
   id: string;
   full_name: string;
-  /** Telegram username без @, в нижнем регистре. */
+  /** Telegram username без @, у нижньому регістрі. */
   telegram: string;
   photo_url: string;
   city: string | null;
   gender: Gender | null;
-  /** Самооценка (индекс уровня, см. levels.ts). Ставит только сам игрок. */
+  /** Самооцінка (індекс рівня, див. levels.ts). Ставить лише сам гравець. */
   self_level: number | null;
   owner_id: string | null;
   created_by: string | null;
@@ -19,7 +19,7 @@ export interface Player {
 
 export type PlayerInput = Pick<Player, 'full_name' | 'telegram' | 'photo_url' | 'city' | 'gender' | 'self_level'>;
 
-/** Данные Pro: внешние рейтинги и голос. Сервер отдаёт их только Pro, админам и самому игроку. */
+/** Дані Pro: зовнішні рейтинги й голос. Сервер віддає їх лише Pro, адмінам і самому гравцю. */
 export interface PlayerPro {
   player_id: string;
   rankedin_id: string | null;
@@ -46,7 +46,7 @@ export interface PlayerLinks {
   pado_elo: number | null;
 }
 
-/** Какие источники привязаны (без значений) — видно всем. */
+/** Які джерела прив'язано (без значень) — видно всім. */
 export interface PlayerSources {
   player_id: string;
   has_rankedin: boolean;
@@ -64,21 +64,21 @@ export interface PlayerStats {
   admin_count: number;
   community_avg: number | null;
   admin_avg: number | null;
-  /** Количество голосов по уровням 1..9 (индекс 0 = уровень 1). */
+  /** Кількість голосів за рівнями 1..9 (індекс 0 = рівень 1). */
   distribution: number[];
 }
 
-/** Сводная отметка администраторов по одному направлению (без имён). */
+/** Зведена позначка адміністраторів за одним напрямком (без імен). */
 export interface PlayerFlag {
   player_id: string;
   direction: 'under' | 'over';
-  /** Сколько администраторов поставили отметку. */
+  /** Скільки адміністраторів поставили позначку. */
   admins: number;
   first_at: string;
   last_at: string;
-  /** 1–2 администратора — yellow, от 3 — red. */
+  /** 1–2 адміністратори — yellow, від 3 — red. */
   severity: 'yellow' | 'red';
-  /** Текущий администратор тоже поставил эту отметку. */
+  /** Поточний адміністратор теж поставив цю позначку. */
   mine: boolean;
 }
 
@@ -98,23 +98,23 @@ export interface Profile {
   display_name: string;
   pro_until: string | null;
   is_admin: boolean;
-  /** Владелец проекта: назначает администраторов. */
+  /** Власник проєкту: призначає адміністраторів. */
   is_superadmin: boolean;
-  /** Тестовый аккаунт. */
+  /** Тестовий акаунт. */
   is_test: boolean;
   created_at: string;
 }
 
 export interface PlayerRow extends Player {
   stats: PlayerStats;
-  /** Итоговая оценка системы (дробный индекс уровня) или null. */
+  /** Підсумкова оцінка системи (дробовий індекс рівня) або null. */
   system: number | null;
   flags: PlayerFlag[];
   sources: PlayerSources | null;
   pro: PlayerPro | null;
-  /** Значки владельца профиля: администратор и/или действующий Pro. */
+  /** Значки власника профілю: адміністратор і/або чинний Pro. */
   badges: PlayerBadges;
-  /** Самооценка сильно расходится с системой (оранжевая отметка, видна всем). */
+  /** Самооцінка сильно розходиться із системою (помаранчева позначка, видно всім). */
   mismatch: { self: number; system: number } | null;
 }
 
@@ -137,6 +137,6 @@ export function emptyStats(playerId: string): PlayerStats {
 
 export function isProActive(p: Profile | null): boolean {
   if (!p) return false;
-  // Pro — только действующая подписка; администраторство Pro не даёт.
+  // Pro — лише чинна підписка; адміністраторство Pro не дає.
   return p.pro_until != null && new Date(p.pro_until) > new Date();
 }

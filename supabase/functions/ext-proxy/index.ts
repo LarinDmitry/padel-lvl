@@ -1,6 +1,6 @@
-// Supabase Edge Function: забирает рейтинг с DropBall (сайт не разрешает запросы из браузера).
-// Работает только по белому списку адресов: страница игрока https://dropball.app/player/<key>.
-// Деплой: Dashboard → Edge Functions → ext-proxy (Verify JWT выключен) или
+// Supabase Edge Function: забирає рейтинг з DropBall (сайт не дозволяє запити з браузера).
+// Працює лише за білим списком адрес: сторінка гравця https://dropball.app/player/<key>.
+// Деплой: Dashboard → Edge Functions → ext-proxy (Verify JWT вимкнено) або
 //   npx supabase functions deploy ext-proxy --no-verify-jwt --project-ref <ref>
 
 const CORS = {

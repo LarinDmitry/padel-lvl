@@ -1,10 +1,10 @@
-// Уведомление monobank об изменении статуса счёта (POST, JSON с invoiceId). Verify JWT — ВЫКЛ (зовёт mono).
-// Тело уведомления не используем как факт оплаты: статус перепроверяется запросом в API mono (applyInvoice).
+// Сповіщення monobank про зміну статусу рахунку (POST, JSON з invoiceId). Verify JWT — ВИМК (викликає mono).
+// Тіло сповіщення не використовуємо як факт оплати: статус перевіряється запитом в API mono (applyInvoice).
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 
-// ---- общая с payments логика (однофайловая функция для деплоя из Dashboard; меняйте в обеих) ----
-// Общая логика: узнать статус счёта в API mono (источник правды) и применить к заказу.
-// Вебхуку не доверяем: даже поддельное уведомление ничего не даст — статус перепроверяется по нашему токену.
+// ---- спільна з payments логіка (однофайлова функція для деплою з Dashboard; змінюйте в обох) ----
+// Спільна логіка: дізнатися статус рахунку в API mono (джерело правди) і застосувати до замовлення.
+// Вебхуку не довіряємо: навіть підроблене сповіщення нічого не дасть — статус перевіряється нашим токеном.
 
 const MONO_API = 'https://api.monobank.ua';
 const FINAL = ['success', 'failure', 'reversed', 'expired'];
@@ -21,7 +21,7 @@ async function applyInvoice(admin: SupabaseClient, token: string, invoiceId: str
   const status = String(inv.status ?? '');
   if (!status) return order.status;
 
-  // сумма и валюта должны совпасть с заказом — иначе не включаем Pro
+  // сума й валюта мають збігтися із замовленням — інакше не вмикаємо Pro
   const paidOk = status === 'success' && Number(inv.amount) === order.amount && Number(inv.ccy ?? 980) === 980;
   const patch: Record<string, unknown> = { status: status === 'success' && !paidOk ? 'error' : status, updated_at: new Date().toISOString() };
   if (inv.failureReason) patch.failure_reason = String(inv.failureReason).slice(0, 300);
@@ -40,7 +40,7 @@ async function applyInvoice(admin: SupabaseClient, token: string, invoiceId: str
       p_currency: order.currency, p_days: order.days, p_status: 'refunded', p_raw: inv,
     });
   }
-  // финальные статусы не откатываем на промежуточные (уведомления могут прийти не по порядку)
+  // фінальні статуси не відкочуємо на проміжні (сповіщення можуть прийти не по черзі)
   if (FINAL.includes(order.status) && !FINAL.includes(status)) return order.status;
   await admin.from('payment_orders').update(patch).eq('id', order.id);
   return String(patch.status);
@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     const status = await applyInvoice(admin, token, invoiceId);
     return new Response(status ?? 'unknown invoice', { status: 200 });
   } catch (e) {
-    // 5xx — mono повторит уведомление позже
+    // 5xx — mono повторить сповіщення пізніше
     return new Response((e as Error).message, { status: 500 });
   }
 });

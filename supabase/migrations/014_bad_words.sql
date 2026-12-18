@@ -1,5 +1,5 @@
--- Нецензурные слова больше не блокируют отзыв: они размываются при показе (как спойлер в Telegram).
--- Список шаблонов редактируют администраторы. Шаблон без «*» — «слово начинается с», «*» — любые символы.
+-- Нецензурні слова більше не блокують відгук: вони розмиваються під час показу (як спойлер у Telegram).
+-- Список шаблонів редагують адміністратори. Шаблон без «*» — «слово починається з», «*» — будь-які символи.
 
 create table if not exists public.bad_words (
   pattern text primary key check (pattern = lower(pattern) and char_length(pattern) between 2 and 40),
@@ -45,7 +45,7 @@ revoke all on function public.remove_bad_word(text) from public;
 grant execute on function public.add_bad_word(text) to authenticated;
 grant execute on function public.remove_bad_word(text) to authenticated;
 
--- отзыв больше не отклоняется из-за мата
+-- відгук більше не відхиляється через лайку
 create or replace function public.save_comment(p_player uuid, p_body text)
 returns void language plpgsql security definer set search_path = public as $$
 declare

@@ -1,13 +1,13 @@
--- Безопасность после QA и тестовый вход по флагу.
+-- Безпека після QA і тестовий вхід за прапорцем.
 
--- ============ Игроки: дубль ника, лимит, фото только из нашего хранилища ============
+-- ============ Гравці: дубль ніка, ліміт, фото лише з нашого сховища ============
 create or replace function public.players_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   uid uuid := auth.uid();
   my_tg text;
 begin
-  -- один игрок на Telegram-ник: понятная ошибка вместо нарушения уникальности
+  -- один гравець на Telegram-нік: зрозуміла помилка замість порушення унікальності
   if new.telegram is not null and (tg_op = 'INSERT' or new.telegram is distinct from old.telegram)
      and exists (select 1 from players where telegram = new.telegram and id <> new.id) then
     raise exception 'Гравець @% уже є в базі', new.telegram using errcode = 'unique_violation';
@@ -24,9 +24,9 @@ begin
     new.created_by := uid;
     new.owner_id := null;
     if my_tg is not null and new.telegram = my_tg and not exists (select 1 from players where owner_id = uid) then
-      new.owner_id := uid; -- саморегистрация
+      new.owner_id := uid; -- самореєстрація
     elsif new.self_level is not null then
-      new.self_level := null; -- самооценку ставит только сам игрок
+      new.self_level := null; -- самооцінку ставить лише сам гравець
     end if;
     return new;
   end if;
@@ -44,13 +44,13 @@ begin
   return new;
 end $$;
 
--- Фото — только из публичного бакета photos этого проекта (не внешние ссылки и не javascript:/data:).
+-- Фото — лише з публічного бакета photos цього проєкту (не зовнішні посилання й не javascript:/data:).
 alter table public.players drop constraint if exists players_photo_url_storage;
 alter table public.players add constraint players_photo_url_storage
   check (photo_url like 'https://ukqflzakelwvxioghlsg.supabase.co/storage/v1/object/public/photos/%') not valid;
 
--- ============ Ссылки на рейтинги: владелец, автор невладельческого профиля или админ ============
--- (раньше мог любой Pro — убрано: чужие ссылки правит только админ)
+-- ============ Посилання на рейтинги: власник, автор профілю без власника або адмін ============
+-- (раніше міг будь-який Pro — прибрано: чужі посилання править лише адмін)
 create or replace function public.save_player_links(
   p_player uuid, p_rankedin_id text, p_dropball_url text, p_racketid numeric, p_pado_elo integer
 ) returns void
@@ -95,7 +95,7 @@ begin
   end if;
 end $$;
 
--- Ссылки для формы редактирования администратора (без самих рейтингов): админ правит, не видя Pro-данных.
+-- Посилання для форми редагування адміністратора (без самих рейтингів): адмін править, не бачачи Pro-даних.
 create or replace function public.admin_player_links(p_player uuid)
 returns table (rankedin_id text, dropball_url text, racketid_rating numeric, pado_elo integer)
 language plpgsql stable security definer set search_path = public as $$
@@ -106,8 +106,8 @@ end $$;
 revoke all on function public.admin_player_links(uuid) from public;
 grant execute on function public.admin_player_links(uuid) to authenticated;
 
--- ============ Хранилище ============
--- Фото: только картинки до 512 КБ, каждый пишет в свою папку <uid>/ и может удалить свои файлы.
+-- ============ Сховище ============
+-- Фото: лише картинки до 512 КБ, кожен пише у свою теку <uid>/ і може видалити свої файли.
 update storage.buckets set file_size_limit = 524288, allowed_mime_types = array['image/webp', 'image/jpeg', 'image/png']
 where id = 'photos';
 drop policy if exists "photos: upload" on storage.objects;
@@ -116,15 +116,15 @@ create policy "photos: upload" on storage.objects for insert to authenticated
 drop policy if exists "photos: delete own" on storage.objects;
 create policy "photos: delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
--- Голос: до 1 МБ (20 секунд с запасом).
+-- Голос: до 1 МБ (20 секунд із запасом).
 update storage.buckets set file_size_limit = 1048576 where id = 'voices';
 
--- ============ Тестовый Pro по кнопке выключен: Pro — только подписка или промо от суперадмина ============
+-- ============ Тестовий Pro по кнопці вимкнено: Pro — лише підписка або промо від суперадміна ============
 update public.app_settings set value = 'false' where key = 'test_pro_self_serve';
 
--- ============ Тестовый вход (QA) по флагу ============
--- Суперадмин открывает окно на N минут; пока оно открыто, функция qa-login выдаёт вход
--- в тестовые аккаунты qa_free_*, qa_pro_*, qa_admin_* и новые qa_ui_* (суперадминов — никогда).
+-- ============ Тестовий вхід (QA) за прапорцем ============
+-- Суперадмін відкриває вікно на N хвилин; поки воно відкрите, функція qa-login видає вхід
+-- у тестові акаунти qa_free_*, qa_pro_*, qa_admin_* і нові qa_ui_* (суперадмінів — ніколи).
 insert into public.app_settings (key, value) values ('qa_login_until', 'null') on conflict (key) do nothing;
 
 create or replace function public.qa_login_until() returns timestamptz
@@ -152,7 +152,7 @@ end $$;
 revoke all on function public.superadmin_set_qa_login(integer) from public;
 grant execute on function public.superadmin_set_qa_login(integer) to authenticated;
 
--- Тестовым аккаунтам нужна identity, иначе GoTrue не принимает magic link.
+-- Тестовим акаунтам потрібна identity, інакше GoTrue не приймає magic link.
 insert into auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
 select gen_random_uuid(), u.id, jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true), 'email', u.id::text, now(), now(), now()
 from auth.users u join public.profiles p on p.id = u.id

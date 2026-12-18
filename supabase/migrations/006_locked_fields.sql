@@ -1,8 +1,8 @@
--- Что можно менять после создания профиля (кроме администратора):
---   имя, город, пол, самооценку (только владелец);
---   Telegram и фото — нельзя;
---   Rankedin, Racket ID, PADO, DropBall — можно только заполнить пустое, но не изменить и не удалить;
---   голос — записать один раз, перезаписать нельзя.
+-- Що можна змінювати після створення профілю (крім адміністратора):
+--   ім'я, місто, стать, самооцінку (лише власник);
+--   Telegram і фото — не можна;
+--   Rankedin, Racket ID, PADO, DropBall — можна лише заповнити порожнє, але не змінити й не видалити;
+--   голос — записати один раз, перезаписати не можна.
 
 create or replace function public.players_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -18,9 +18,9 @@ begin
     new.created_by := uid;
     new.owner_id := null;
     if my_tg is not null and new.telegram = my_tg and not exists (select 1 from players where owner_id = uid) then
-      new.owner_id := uid; -- саморегистрация
+      new.owner_id := uid; -- самореєстрація
     elsif new.self_level is not null then
-      new.self_level := null; -- самооценку ставит только сам игрок
+      new.self_level := null; -- самооцінку ставить лише сам гравець
     end if;
     return new;
   end if;
@@ -63,7 +63,7 @@ begin
   end if;
   select * into cur from player_pro where player_id = p_player;
   if not admin then
-    -- уже заполненное не меняется и не удаляется
+    -- уже заповнене не змінюється й не видаляється
     v_rankedin := coalesce(cur.rankedin_id, p_rankedin_id);
     v_dropball := coalesce(cur.dropball_url, p_dropball_url);
     v_racketid := coalesce(cur.racketid_rating, p_racketid);
@@ -86,7 +86,7 @@ begin
   end if;
 end $$;
 
--- Голос записывается один раз.
+-- Голос записується один раз.
 drop policy if exists "voices: owner upload" on storage.objects;
 create policy "voices: owner upload" on storage.objects for insert to authenticated
   with check (

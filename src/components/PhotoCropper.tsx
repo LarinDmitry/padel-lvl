@@ -1,10 +1,10 @@
 import { canvasToPhoto, PHOTO_SIZE } from '../lib/image';
 import { useEffect, useRef, useState } from 'react';
 
-// Квадратная обрезка фото: перетаскивание + масштаб. На выходе JPEG 512×512.
+// Квадратне обрізання фото: перетягування + масштаб. На виході JPEG 512×512.
 
 const VIEW = 280;
-const OUT = PHOTO_SIZE; // аватар показывается максимум 132px, 400px хватает с запасом для ретины
+const OUT = PHOTO_SIZE; // аватар показується максимум 132px, 400px вистачає із запасом для ретини
 
 interface Props {
   source: Blob;
@@ -31,7 +31,7 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
     return () => URL.revokeObjectURL(url);
   }, [source]);
 
-  // Базовый масштаб: короткая сторона изображения заполняет квадрат.
+  // Базовий масштаб: коротка сторона зображення заповнює квадрат.
   const base = img ? VIEW / Math.min(img.naturalWidth, img.naturalHeight) : 1;
   const scale = base * zoom;
 

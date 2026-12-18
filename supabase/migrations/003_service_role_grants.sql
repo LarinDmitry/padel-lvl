@@ -1,5 +1,5 @@
--- Проект создан без «Grant API access to new tables automatically», поэтому серверной роли
--- (Edge Functions telegram-auth и sync-player) нужны явные права. RLS она обходит, но права на таблицы требуются.
+-- Проєкт створено без «Grant API access to new tables automatically», тому серверній ролі
+-- (Edge Functions telegram-auth і sync-player) потрібні явні права. RLS вона обходить, але права на таблиці потрібні.
 grant usage on schema public to service_role;
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;

@@ -1,5 +1,5 @@
--- Суперадмин (владелец проекта) назначает администраторов по Telegram-нику.
--- Администратор: голос с повышенным весом и отметки игрокам. Доступ к данным Pro — только по подписке.
+-- Суперадмін (власник проєкту) призначає адміністраторів за Telegram-ніком.
+-- Адміністратор: голос з підвищеною вагою й позначки гравцям. Доступ до даних Pro — лише за підпискою.
 
 alter table public.profiles add column if not exists is_superadmin boolean not null default false;
 update public.profiles set is_superadmin = true where telegram = 'larin_dmytro' and not is_test;
@@ -9,13 +9,13 @@ language sql stable security definer set search_path = public as $$
   select coalesce((select is_superadmin from profiles where id = auth.uid()), false)
 $$;
 
--- Pro = только действующая подписка (администраторство больше не даёт Pro).
+-- Pro = лише чинна підписка (адміністраторство більше не дає Pro).
 create or replace function public.is_pro() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((select coalesce(pro_until > now(), false) from profiles where id = auth.uid()), false)
 $$;
 
--- Назначенные администраторы по нику: работает и для тех, кто ещё ни разу не входил.
+-- Призначені адміністратори за ніком: працює й для тих, хто ще жодного разу не входив.
 create table if not exists public.admin_grants (
   telegram text primary key check (telegram ~ '^[a-z0-9_]{4,32}$'),
   created_at timestamptz not null default now(),
@@ -29,7 +29,7 @@ insert into public.admin_grants (telegram)
 select telegram from public.profiles where is_admin and not is_superadmin
 on conflict do nothing;
 
--- is_admin профиля всегда следует из admin_grants (и суперадмин — тоже администратор).
+-- is_admin профілю завжди випливає з admin_grants (і суперадмін — теж адміністратор).
 create or replace function public.profiles_admin_sync() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -39,9 +39,9 @@ end $$;
 drop trigger if exists profiles_admin_sync on public.profiles;
 create trigger profiles_admin_sync before insert or update of telegram, is_superadmin, is_admin on public.profiles
   for each row execute function public.profiles_admin_sync();
-update public.profiles set is_admin = is_admin; -- пересчитать по триггеру
+update public.profiles set is_admin = is_admin; -- перерахувати тригером
 
--- Профиль видит только сам пользователь.
+-- Профіль бачить лише сам користувач.
 drop policy if exists "profiles: own or admin" on public.profiles;
 drop policy if exists "profiles: own" on public.profiles;
 create policy "profiles: own" on public.profiles for select to authenticated using (id = auth.uid());
@@ -92,7 +92,7 @@ grant execute on function public.superadmin_list_admins() to authenticated;
 grant execute on function public.superadmin_add_admin(text) to authenticated;
 grant execute on function public.superadmin_remove_admin(text) to authenticated;
 
--- Отметку нельзя поставить самому себе.
+-- Позначку не можна поставити самому собі.
 create or replace function public.add_flag(p_player uuid, p_direction text)
 returns void language plpgsql security definer set search_path = public as $$
 begin

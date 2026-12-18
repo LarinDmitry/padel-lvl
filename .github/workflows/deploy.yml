@@ -1,8 +1,8 @@
 name: Deploy to GitHub Pages
 
-# Pages отдаёт сайт из ветки gh-pages. Собираем main и кладём dist в gh-pages.
-# Адрес и публичный ключ Supabase берутся из src/config.ts; переменные SUPABASE_URL / SUPABASE_ANON_KEY
-# (Settings → Secrets and variables → Actions → Variables) нужны только чтобы их переопределить.
+# Pages віддає сайт з гілки gh-pages. Збираємо main і кладемо dist у gh-pages.
+# Адреса й публічний ключ Supabase беруться з src/config.ts; змінні SUPABASE_URL / SUPABASE_ANON_KEY
+# (Settings → Secrets and variables → Actions → Variables) потрібні лише, щоб їх перевизначити.
 on:
   push:
     branches: [main]

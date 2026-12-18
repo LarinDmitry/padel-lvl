@@ -1,4 +1,4 @@
-/** Номера страниц: первые 3, соседние с текущей, последние 3; разрывы — «…». */
+/** Номери сторінок: перші 3, сусідні з поточною, останні 3; розриви — «…». */
 export function pageItems(current: number, total: number): Array<number | 'gap'> {
   const keep = new Set<number>();
   for (const n of [1, 2, 3, current - 1, current, current + 1, total - 2, total - 1, total]) {

@@ -1,8 +1,8 @@
 import { SENTRY_DSN } from '../config';
 
-// Sentry ловит ошибки JavaScript у пользователей. SDK грузится отдельным чанком после первого рендера,
-// чтобы не замедлять открытие сайта. Личные данные не отправляются (dataCollection),
-// данные входа через Telegram вырезаются из адресов.
+// Sentry ловить помилки JavaScript у користувачів. SDK вантажиться окремим чанком після першого рендера,
+// щоб не сповільнювати відкриття сайту. Особисті дані не надсилаються (dataCollection),
+// дані входу через Telegram вирізаються з адрес.
 
 type SentryModule = typeof import('@sentry/react');
 let sentry: SentryModule | null = null;
@@ -13,7 +13,7 @@ const scrub = (s?: string) => s?.replace(/(tgAuthResult|tg_auth|hash|auth_date|a
 
 export function initSentry() {
   if (!SENTRY_DSN || import.meta.env.DEV) return;
-  // ошибки до загрузки SDK складываем в очередь
+  // помилки до завантаження SDK складаємо в чергу
   const onError = (e: ErrorEvent) => reportError(e.error ?? e.message);
   const onRejection = (e: PromiseRejectionEvent) => reportError(e.reason);
   window.addEventListener('error', onError);
@@ -23,9 +23,9 @@ export function initSentry() {
       S.init({
         dsn: SENTRY_DSN,
         environment: location.hostname === 'larindmitry.github.io' ? 'production' : location.hostname,
-        // никаких личных данных: ни пользователя/IP, ни cookie, ни заголовков, ни тел запросов, ни query-параметров
+        // жодних особистих даних: ні користувача/IP, ні cookie, ні заголовків, ні тіл запитів, ні query-параметрів
         dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
-        // старые вкладки после деплоя и шум браузерных расширений
+        // старі вкладки після деплою й шум браузерних розширень
         ignoreErrors: [
           'ResizeObserver loop',
           /dynamically imported module/i,
@@ -55,13 +55,13 @@ export function initSentry() {
   else setTimeout(() => void start(), 1500);
 }
 
-/** Сообщить об ошибке вручную (например, из ErrorBoundary). До загрузки SDK ошибки копятся в очереди. */
+/** Повідомити про помилку вручну (наприклад, з ErrorBoundary). До завантаження SDK помилки накопичуються в черзі. */
 export function reportError(e: unknown) {
   if (sentry) sentry.captureException(e);
   else if (early.length < 20) early.push(e);
 }
 
-/** Привязать ошибки к роли пользователя (без имени и Telegram). */
+/** Прив'язати помилки до ролі користувача (без імені й Telegram). */
 export function setSentryRole(r: string) {
   role = r;
   if (sentry) sentry.setTag('role', r);

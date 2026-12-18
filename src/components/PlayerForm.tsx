@@ -29,11 +29,11 @@ import { RankedinPicker } from './RankedinPicker';
 import { VoiceRecorder } from './VoiceRecorder';
 
 interface Props {
-  /** Редактируемый игрок; без него — создание. */
+  /** Гравець, якого редагують; без нього — створення. */
   player?: Player;
-  /** Pro-данные редактируемого игрока, если пользователю их видно. */
+  /** Pro-дані гравця, якого редагують, якщо користувачу їх видно. */
   pro?: PlayerPro | null;
-  /** Саморегистрация: Telegram берётся из входа, доступны самооценка и голос. */
+  /** Самореєстрація: Telegram береться зі входу, доступні самооцінка й голос. */
   self?: boolean;
   onClose: () => void;
   onSaved: (player: Player) => void;
@@ -43,13 +43,13 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const { profile, session, refresh, isAdmin } = useAuth();
   const isOwner = !!player && player.owner_id === session?.user.id;
   const selfMode = self || isOwner;
-  // Без Pro текущие ссылки берём отдельно: админ — через RPC, владелец — из своей строки player_pro,
-  // автор невостребованного профиля их не видит (null): база всё равно дописывает только пустые поля.
+  // Без Pro поточні посилання беремо окремо: адмін — через RPC, власник — зі свого рядка player_pro,
+  // автор незатребуваного профілю їх не бачить (null): база однаково дописує лише порожні поля.
   const [adminLinks, setAdminLinks] = useState<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null | undefined>(
     undefined,
   );
   const linksBase = pro ?? adminLinks ?? null;
-  // Ссылки можно задать при создании; при правке — только если текущие значения известны (иначе затрём их пустыми).
+  // Посилання можна задати під час створення; під час правки — лише якщо поточні значення відомі (інакше затремо їх порожніми).
   const canEditLinks = !player || pro != null || adminLinks !== undefined;
 
   const [form, setForm] = useState({
@@ -104,7 +104,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
       .catch(() => setAdminLinks(undefined));
   }, [player, pro, isAdmin, isOwner, session]);
 
-  // Один игрок на Telegram-ник: проверяем, пока вводят ник нового игрока.
+  // Один гравець на Telegram-нік: перевіряємо, поки вводять нік нового гравця.
   const [dupe, setDupe] = useState<{ id: string; full_name: string } | null>(null);
   const tgNick = normalizeTelegram(form.telegram);
   useEffect(() => {
@@ -128,9 +128,9 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   );
 
   const tg = normalizeTelegram(form.telegram);
-  // После создания меняются только имя, город, пол и самооценка. Фото и Telegram — нет,
-  // внешние рейтинги можно только дописать (заполненные не меняются), голос пишется один раз.
-  // Администратор может править всё. Те же правила проверяет база.
+  // Після створення змінюються лише ім'я, місто, стать і самооцінка. Фото й Telegram — ні,
+  // зовнішні рейтинги можна лише дописати (заповнені не змінюються), голос записується один раз.
+  // Адміністратор може правити все. Ті самі правила перевіряє база.
   const editing = !!player && !isAdmin;
   const telegramLocked = selfMode || editing;
   const voiceLocked = !!pro?.voice_path;
@@ -142,7 +142,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   };
   const lockTitle = 'Уже вказано, змінити не можна';
 
-  // подсказка об ошибке устаревает, как только пользователь что-то исправил
+  // підказка про помилку застаріває, щойно користувач щось виправив
   useEffect(() => setError(null), [form, skills, photoBlob]);
 
   const submit = async (e: React.FormEvent) => {
@@ -170,7 +170,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
         self_level: selfMode && form.self_level ? Number(form.self_level) : selfMode ? null : (player?.self_level ?? null),
       };
       const saved = player ? await updatePlayer(player.id, data) : await createPlayer(data);
-      if (photoBlob && player?.photo_url && player.photo_url !== photo_url) await deleteOwnPhoto(player.photo_url).catch((e) => console.warn(e)); // не блокируем сохранение
+      if (photoBlob && player?.photo_url && player.photo_url !== photo_url) await deleteOwnPhoto(player.photo_url).catch((e) => console.warn(e)); // не блокуємо збереження
 
       if (canEditLinks) {
         const links = {

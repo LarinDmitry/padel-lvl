@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { href } from '../lib/router';
 
-// Тестовые аккаунты для проверки интерфейса по ролям. Входит только суперадмин (функция qa-login проверяет его JWT);
-// обычным пользователям эти аккаунты и их профили не видны.
+// Тестові акаунти для перевірки інтерфейсу за ролями. Входить лише суперадмін (функція qa-login перевіряє його JWT);
+// звичайним користувачам ці акаунти та їхні профілі не видно.
 export const TEST_ROLES: Array<{ tg: string; label: string; note: string }> = [
   { tg: 'qa_free_1', label: 'Тест Free', note: 'чистий акаунт' },
   { tg: 'qa_pro_1', label: 'Тест Pro', note: 'чистий; Pro видайте в розділі Pro' },
   { tg: 'qa_admin_1', label: 'Тест Admin', note: 'чистий; права видайте вище' },
 ];
 
-/** Кнопки «Увійти як …». compact — для жёлтой полосы вверху, когда уже открыт тестовый аккаунт. */
+/** Кнопки «Увійти як …». compact — для жовтої смуги вгорі, коли вже відкрито тестовий акаунт. */
 export function TestAccounts({ compact = false }: { compact?: boolean }) {
   const { profile, loginAsQa, qaOrigin, returnFromQa } = useAuth();
   const [busy, setBusy] = useState(false);

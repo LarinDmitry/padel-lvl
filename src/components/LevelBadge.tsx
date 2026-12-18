@@ -2,7 +2,7 @@ import { levelByValue, levelColor } from '../lib/levels';
 
 interface Props {
   value: number | null | undefined;
-  /** Показывать дробное значение рядом с буквой (для средней оценки). */
+  /** Показувати дробове значення поруч із літерою (для середньої оцінки). */
   showExact?: boolean;
   size?: 'sm' | 'md' | 'lg';
   muted?: boolean;

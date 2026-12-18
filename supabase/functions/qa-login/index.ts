@@ -1,8 +1,8 @@
-// Тестовый вход (QA) для проверки интерфейса по ролям. Только для суперадмина:
-// вызов должен нести JWT суперадмина (Authorization: Bearer …), иначе 403.
-// Пускает лишь в тестовые аккаунты: qa_free_N, qa_pro_N, qa_admin_N и новые qa_ui_* (суперадминов — никогда).
-// Для qa_ui_* без аккаунта создаёт нового пользователя — как первый вход через Telegram.
-// Перед продакшеном функцию удалить.
+// Тестовий вхід (QA) для перевірки інтерфейсу за ролями. Лише для суперадміна:
+// виклик має нести JWT суперадміна (Authorization: Bearer …), інакше 403.
+// Пускає лише в тестові акаунти: qa_free_N, qa_pro_N, qa_admin_N і нові qa_ui_* (суперадмінів — ніколи).
+// Для qa_ui_* без акаунта створює нового користувача — як перший вхід через Telegram.
+// Перед продакшеном функцію видалити.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const CORS = {
@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
       auth: { persistSession: false },
     });
 
-    // кто вызывает: только суперадмин
+    // хто викликає: лише суперадмін
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const { data: caller } = jwt ? await admin.auth.getUser(jwt) : { data: { user: null } };
     if (!caller?.user) return json({ error: 'Тестовий вхід доступний лише суперадміністратору' }, 403);
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
         is_test: true,
       });
       if (pErr) throw pErr;
-      // как в telegram-auth: внесённый раньше профиль с этим ником переходит к новому пользователю
+      // як у telegram-auth: внесений раніше профіль з цим ніком переходить до нового користувача
       await admin.from('players').update({ owner_id: id }).eq('telegram', nick).is('owner_id', null);
       profile = { id, is_test: true, is_superadmin: false };
     }

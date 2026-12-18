@@ -1,7 +1,7 @@
--- Padel LVL — схема базы, этап 1 (открытая таблица без регистрации).
--- Выполнить один раз: Supabase Dashboard → SQL Editor → вставить файл целиком → Run.
+-- Padel LVL — схема бази, етап 1 (відкрита таблиця без реєстрації).
+-- Виконати один раз: Supabase Dashboard → SQL Editor → вставити файл повністю → Run.
 
--- ============ Игроки ============
+-- ============ Гравці ============
 create table if not exists public.players (
   id uuid primary key default gen_random_uuid(),
   full_name text not null check (char_length(full_name) between 2 and 120),
@@ -47,9 +47,9 @@ drop trigger if exists players_touch on public.players;
 create trigger players_touch before update on public.players
   for each row execute function public.touch_updated_at();
 
--- ============ Оценки ============
--- Таблица закрыта от прямого чтения: наружу отдаются только агрегаты (view player_stats).
--- role = 'admin' появится на 2-м этапе вместе с регистрацией; admin_name — публичная подпись администратора.
+-- ============ Оцінки ============
+-- Таблиця закрита від прямого читання: назовні віддаються лише агрегати (view player_stats).
+-- role = 'admin' з'явиться на 2-му етапі разом з реєстрацією; admin_name — публічний підпис адміністратора.
 create table if not exists public.votes (
   id bigint generated always as identity primary key,
   player_id uuid not null references public.players (id) on delete cascade,
@@ -64,7 +64,7 @@ create table if not exists public.votes (
 
 create index if not exists votes_player_idx on public.votes (player_id);
 
--- ============ Агрегаты ============
+-- ============ Агрегати ============
 create or replace view public.player_stats as
 select
   p.id as player_id,
@@ -84,9 +84,9 @@ from public.players p
 left join public.votes v on v.player_id = p.id
 group by p.id;
 
--- ============ Голосование ============
--- Единственный способ записать голос: функция с security definer.
--- Один voter_key = один голос за игрока; повторный вызов меняет оценку, p_level = null удаляет её.
+-- ============ Голосування ============
+-- Єдиний спосіб записати голос: функція з security definer.
+-- Один voter_key = один голос за гравця; повторний виклик змінює оцінку, p_level = null видаляє її.
 create or replace function public.cast_vote(p_player uuid, p_level smallint, p_voter_key text)
 returns void
 language plpgsql
@@ -115,7 +115,7 @@ grant execute on function public.cast_vote(uuid, smallint, text) to anon, authen
 alter table public.players enable row level security;
 alter table public.votes enable row level security;
 
--- Этап 1: таблица открыта всем на чтение, добавление и правку. Удалять можно только из Dashboard.
+-- Етап 1: таблиця відкрита всім на читання, додавання й правку. Видаляти можна лише з Dashboard.
 drop policy if exists "players: read all" on public.players;
 create policy "players: read all" on public.players for select to anon, authenticated using (true);
 drop policy if exists "players: insert all" on public.players;
@@ -123,11 +123,11 @@ create policy "players: insert all" on public.players for insert to anon, authen
 drop policy if exists "players: update all" on public.players;
 create policy "players: update all" on public.players for update to anon, authenticated using (true) with check (true);
 
--- Явные права для Data API (в новых проектах автогрант таблиц может быть выключен).
+-- Явні права для Data API (у нових проєктах автогрант таблиць може бути вимкнено).
 grant usage on schema public to anon, authenticated;
 grant select, insert, update on public.players to anon, authenticated;
 
--- votes: политик нет, значит прямой доступ закрыт (работает только через cast_vote и player_stats).
+-- votes: політик немає, отже прямий доступ закритий (працює лише через cast_vote і player_stats).
 revoke all on public.votes from anon, authenticated;
 grant select on public.player_stats to anon, authenticated;
 

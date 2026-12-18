@@ -3,7 +3,7 @@ import { parseRankedinId, rankedinProfileUrl, searchRankedin, type RankedinCandi
 
 interface Props {
   value: string | null;
-  /** Уже сохранённый профиль: отвязать нельзя. */
+  /** Уже збережений профіль: відв'язати не можна. */
   locked?: boolean;
   defaultQuery: string;
   onChange: (rankedinId: string | null) => void;

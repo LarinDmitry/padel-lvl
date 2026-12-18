@@ -7,7 +7,7 @@ import { setSentryRole } from './lib/sentry';
 import { href, useRoute } from './lib/router';
 import { PlayersPage } from './pages/PlayersPage';
 
-// Главная (список) — в основном бандле, остальные страницы грузятся по требованию.
+// Головна (список) — в основному бандлі, решта сторінок вантажиться на вимогу.
 const PlayerPage = lazy(() => import('./pages/PlayerPage').then((m) => ({ default: m.PlayerPage })));
 const AboutPage = lazy(() => import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })));
 const LevelsPage = lazy(() => import('./pages/LevelsPage').then((m) => ({ default: m.LevelsPage })));

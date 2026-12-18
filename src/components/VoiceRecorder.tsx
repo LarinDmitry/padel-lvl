@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Запись короткой фразы с микрофона (MediaRecorder). Голос потом слушают пользователи Pro.
+// Запис короткої фрази з мікрофона (MediaRecorder). Голос потім слухають користувачі Pro.
 
 const MAX_SECONDS = 20;
 

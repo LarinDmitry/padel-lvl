@@ -1,5 +1,5 @@
-// Все обращения к Supabase. Права проверяет база (RLS и security definer функции),
-// поэтому клиент просто вызывает нужное и показывает понятную ошибку.
+// Усі звернення до Supabase. Права перевіряє база (RLS і security definer функції),
+// тому клієнт просто викликає потрібне й показує зрозумілу помилку.
 import { getSupabase } from './supabase';
 import { selfMismatch, systemScore } from './score';
 import { emptySkills, SKILLS, skillArgs, type Skills } from './skills';
@@ -58,7 +58,7 @@ function assemble(
   };
 }
 
-/** Список игроков. Pro-данные приходят только тем, кому их можно видеть (иначе пустая выборка). */
+/** Список гравців. Pro-дані приходять лише тим, кому їх можна бачити (інакше порожня вибірка). */
 function badgeIndex(data: unknown): Map<string, PlayerBadges> {
   return new Map(
     ((data ?? []) as Array<PlayerBadges & { player_id: string }>).map((b) => [b.player_id, { is_admin: b.is_admin, is_pro: b.is_pro }]),
@@ -138,14 +138,14 @@ export async function saveLinks(playerId: string, links: PlayerLinks): Promise<v
   fail(error);
 }
 
-/** Просит сервер подтянуть Rankedin, УПФ и DropBall. */
+/** Просить сервер підтягнути Rankedin, УПФ і DropBall. */
 export async function syncPlayer(playerId: string, force = false): Promise<string[]> {
   const { data, error } = await db().functions.invoke('sync-player', { body: { player_id: playerId, force } });
   if (error) throw new Error('Не вдалося оновити рейтинги');
   return (data?.errors as string[]) ?? [];
 }
 
-/** Фото кладётся в папку пользователя <uid>/ (так требует политика хранилища); WebP, если браузер умеет. */
+/** Фото кладеться в теку користувача <uid>/ (так вимагає політика сховища); WebP, якщо браузер уміє. */
 export async function uploadPhoto(blob: Blob): Promise<string> {
   const { data } = await db().auth.getUser();
   if (!data.user) throw new Error('Потрібно увійти');
@@ -156,7 +156,7 @@ export async function uploadPhoto(blob: Blob): Promise<string> {
   return db().storage.from('photos').getPublicUrl(path).data.publicUrl;
 }
 
-/** Удалить своё старое фото после замены (чужие и старые общие файлы не трогаем). */
+/** Видалити своє старе фото після заміни (чужі й старі спільні файли не чіпаємо). */
 export async function deleteOwnPhoto(url: string | null | undefined): Promise<void> {
   if (!url) return;
   const { data } = await db().auth.getUser();
@@ -183,7 +183,7 @@ export async function voiceUrl(path: string): Promise<string> {
   return data!.signedUrl;
 }
 
-// ---------- Голоса ----------
+// ---------- Голоси ----------
 
 export async function castVote(playerId: string, level: number | null): Promise<void> {
   const { error } = await db().rpc('cast_vote', { p_player: playerId, p_level: level });
@@ -201,7 +201,7 @@ export async function getVoters(playerId: string): Promise<Voter[]> {
   return (data ?? []) as Voter[];
 }
 
-// ---------- Отметки администраторов ----------
+// ---------- Позначки адміністраторів ----------
 
 export async function addFlag(playerId: string, direction: 'under' | 'over') {
   const { error } = await db().rpc('add_flag', { p_player: playerId, p_direction: direction });
@@ -213,7 +213,7 @@ export async function removeMyFlag(playerId: string) {
   fail(error);
 }
 
-// ---------- Профиль, подписка, админка ----------
+// ---------- Профіль, підписка, адмінка ----------
 
 export async function getProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await db().from('profiles').select('*').eq('id', userId).maybeSingle();
@@ -227,7 +227,7 @@ export interface AdminEntry {
   display_name: string | null;
   player_id: string | null;
   is_superadmin: boolean;
-  /** Уже входил на сайт (иначе права включатся при первом входе). */
+  /** Уже входив на сайт (інакше права ввімкнуться під час першого входу). */
   has_profile: boolean;
   created_at: string;
 }
@@ -259,14 +259,14 @@ export interface ProEntry {
   note: string | null;
 }
 
-/** Активные подписки Pro (для суперадмина). */
+/** Активні підписки Pro (для суперадміна). */
 export async function listPro(): Promise<ProEntry[]> {
   const { data, error } = await db().rpc('superadmin_list_pro');
   fail(error);
   return (data ?? []) as ProEntry[];
 }
 
-/** Бесплатный Pro (промо) по Telegram-нику; продлевает текущую подписку. */
+/** Безкоштовний Pro (промо) за Telegram-ніком; продовжує поточну підписку. */
 export async function grantPro(telegram: string, days: number, note: string): Promise<void> {
   const { error } = await db().rpc('superadmin_grant_pro', { p_telegram: telegram, p_days: days, p_note: note });
   fail(error);
@@ -277,7 +277,7 @@ export async function revokePro(subscriptionId: number): Promise<void> {
   fail(error);
 }
 
-// ---------- История уровня ----------
+// ---------- Історія рівня ----------
 
 export interface VoteEvent {
   voter_key: number;
@@ -286,14 +286,14 @@ export interface VoteEvent {
   at: string;
 }
 
-/** Журнал голосов игрока (Pro); голосующие обезличены номерами. */
+/** Журнал голосів гравця (Pro); тих, хто голосує, знеособлено номерами. */
 export async function getLevelHistory(playerId: string): Promise<VoteEvent[]> {
   const { data, error } = await db().rpc('player_level_history', { p_player: playerId });
   fail(error);
   return (data ?? []) as VoteEvent[];
 }
 
-// ---------- Навыки ----------
+// ---------- Навички ----------
 
 export interface SkillsSummary {
   self: Skills;
@@ -313,7 +313,7 @@ export async function getSkills(playerId: string): Promise<SkillsSummary> {
   return { self: pick('self'), others: pick('avg'), votes: Number(r.votes ?? 0) };
 }
 
-/** Свои навыки (самооценка), читает только владелец. */
+/** Свої навички (самооцінка), читає лише власник. */
 export async function getMySelfSkills(playerId: string): Promise<Skills | null> {
   const { data } = await db().from('player_self_skills').select('*').eq('player_id', playerId).maybeSingle();
   return (data as Skills) ?? null;
@@ -334,13 +334,13 @@ export async function castSkills(playerId: string, skills: Skills): Promise<void
   fail(error);
 }
 
-/** Поиск игрока для сравнения: по Telegram-нику или части имени. */
+/** Пошук гравця для порівняння: за Telegram-ніком або частиною імені. */
 export async function findPlayer(query: string): Promise<Player[]> {
-  // каждое слово должно встретиться в нике или имени: «Ларін Дмитро», «дмитро ларін», «@larin» — всё находит
+  // кожне слово має трапитися в ніку або імені: «Ларін Дмитро», «дмитро ларін», «@larin» — усе знаходить
   const tokens = query
     .toLowerCase()
     .split(/\s+/)
-    // только буквы, цифры, _ ' - : остальное могло бы сломать синтаксис фильтра PostgREST в .or()
+    // лише літери, цифри, _ ' - : решта могла б зламати синтаксис фільтра PostgREST у .or()
     .map((t) => t.replace(/^@/, '').replace(/[^\p{L}\p{N}_'’-]/gu, ''))
     .filter(Boolean);
   if (tokens.join('').length < 2) return [];
@@ -351,7 +351,7 @@ export async function findPlayer(query: string): Promise<Player[]> {
   return (data ?? []) as Player[];
 }
 
-// ---------- Отметки: кто поставил (суперадмин) ----------
+// ---------- Позначки: хто поставив (суперадмін) ----------
 
 export interface AdminFlagEntry {
   id: number;
@@ -373,7 +373,7 @@ export async function superadminRemoveFlag(flagId: number): Promise<void> {
   fail(error);
 }
 
-// ---------- Отзывы ----------
+// ---------- Відгуки ----------
 
 export interface PlayerComment {
   id: number;
@@ -393,20 +393,20 @@ export async function listComments(playerId: string): Promise<PlayerComment[]> {
   return (data ?? []) as PlayerComment[];
 }
 
-/** Сколько видимых отзывов о гравці (доступно всем: тизер для Free). */
+/** Скільки видимих відгуків про гравця (доступно всім: тизер для Free). */
 export async function countComments(playerId: string): Promise<number> {
   const { data, error } = await db().rpc('player_comments_count', { p_player: playerId });
   fail(error);
   return Number(data ?? 0);
 }
 
-/** Свой отзыв (читает автор, даже без Pro). */
+/** Свій відгук (читає автор, навіть без Pro). */
 export async function getMyComment(playerId: string, userId: string): Promise<string | null> {
   const { data } = await db().from('player_comments').select('body').eq('player_id', playerId).eq('author_id', userId).maybeSingle();
   return (data?.body as string) ?? null;
 }
 
-/** Пустой текст удаляет отзыв. */
+/** Порожній текст видаляє відгук. */
 export async function saveComment(playerId: string, body: string): Promise<void> {
   const { error } = await db().rpc('save_comment', { p_player: playerId, p_body: body });
   fail(error);
@@ -417,7 +417,7 @@ export async function hideComment(commentId: number, hidden: boolean): Promise<v
   fail(error);
 }
 
-// ---------- Модерация: список нецензурных слов ----------
+// ---------- Модерація: список нецензурних слів ----------
 
 export interface BadWord {
   pattern: string;
@@ -426,7 +426,7 @@ export interface BadWord {
 
 let badWordsCache: Promise<string[]> | null = null;
 
-/** Список шаблонов (кэшируется на время сессии страницы). */
+/** Список шаблонів (кешується на час сесії сторінки). */
 export function getBadWordPatterns(force = false): Promise<string[]> {
   if (!badWordsCache || force) {
     badWordsCache = (async () => {
@@ -455,7 +455,7 @@ export async function removeBadWord(pattern: string): Promise<void> {
   void getBadWordPatterns(true);
 }
 
-// ---------- Ссылки для админа (без самих рейтингов) ----------
+// ---------- Посилання для адміна (без самих рейтингів) ----------
 
 export async function adminPlayerLinks(playerId: string): Promise<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null> {
   const { data, error } = await db().rpc('admin_player_links', { p_player: playerId });
@@ -463,20 +463,20 @@ export async function adminPlayerLinks(playerId: string): Promise<Pick<PlayerPro
   return ((data ?? [])[0] as never) ?? null;
 }
 
-/** Ссылки своего профиля: владельцу строка player_pro видна по RLS и без Pro. */
+/** Посилання свого профілю: власнику рядок player_pro видно за RLS і без Pro. */
 export async function ownPlayerLinks(playerId: string): Promise<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null> {
   const { data, error } = await db().from('player_pro').select('rankedin_id, dropball_url, racketid_rating, pado_elo').eq('player_id', playerId).maybeSingle();
   fail(error);
   return (data as never) ?? null;
 }
 
-/** Есть ли уже игрок с таким ником (список игроков публичный). */
+/** Чи є вже гравець з таким ніком (список гравців публічний). */
 export async function playerByTelegram(telegram: string): Promise<Pick<Player, 'id' | 'full_name'> | null> {
   const { data } = await db().from('players').select('id, full_name').eq('telegram', telegram).maybeSingle();
   return (data as Pick<Player, 'id' | 'full_name'>) ?? null;
 }
 
-// ---------- Тестовый вход (QA) ----------
+// ---------- Тестовий вхід (QA) ----------
 
 
 
@@ -485,7 +485,7 @@ export async function playerByTelegram(telegram: string): Promise<Pick<Player, '
 export interface ProPlan {
   code: string;
   title: string;
-  amount: number; // копейки
+  amount: number; // копійки
   currency: string;
   days: number;
 }
@@ -516,7 +516,7 @@ async function payments<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-/** Создать счёт и получить ссылку на страницу оплаты mono. */
+/** Створити рахунок і отримати посилання на сторінку оплати mono. */
 export const startPayment = (plan: string) => payments<{ pageUrl: string; order: string }>({ action: 'create', plan });
 
 export interface OrderStatus {
@@ -554,7 +554,7 @@ export async function setPaymentsEnabled(enabled: boolean): Promise<boolean> {
   return data === true;
 }
 
-// ============ Аналитика (суперадмин) ============
+// ============ Аналітика (суперадмін) ============
 export interface AnalyticsDay {
   d: string;
   visitors: number;

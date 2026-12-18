@@ -50,7 +50,7 @@ export function ProPage({ order }: { order?: string }) {
     paymentsEnabled().then(setEnabled);
   }, []);
 
-  // возврат со страницы оплаты: перепроверяем статус, пока он не финальный (вебхук может прийти чуть позже)
+  // повернення зі сторінки оплати: перевіряємо статус, поки він не фінальний (вебхук може прийти трохи пізніше)
   useEffect(() => {
     if (!order || !session) return;
     let stop = false;
@@ -80,7 +80,7 @@ export function ProPage({ order }: { order?: string }) {
     try {
       track('pay_start', { plan });
       const { pageUrl } = await startPayment(plan);
-      location.href = pageUrl; // страница оплаты monobank; данные карты вводятся только там
+      location.href = pageUrl; // сторінка оплати monobank; дані картки вводяться лише там
     } catch (e) {
       setError((e as Error).message);
       setBusy(null);

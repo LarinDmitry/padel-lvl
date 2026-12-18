@@ -1,4 +1,4 @@
--- Фото снова можно менять при редактировании (Telegram по-прежнему нет).
+-- Фото знову можна змінювати під час редагування (Telegram, як і раніше, ні).
 create or replace function public.players_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -13,9 +13,9 @@ begin
     new.created_by := uid;
     new.owner_id := null;
     if my_tg is not null and new.telegram = my_tg and not exists (select 1 from players where owner_id = uid) then
-      new.owner_id := uid; -- саморегистрация
+      new.owner_id := uid; -- самореєстрація
     elsif new.self_level is not null then
-      new.self_level := null; -- самооценку ставит только сам игрок
+      new.self_level := null; -- самооцінку ставить лише сам гравець
     end if;
     return new;
   end if;

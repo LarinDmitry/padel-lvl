@@ -16,7 +16,7 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
   const [head, arg, arg2] = path.split('/');
   if (head === 'player' && arg) return { name: 'player', id: decodeURIComponent(arg) };
-  // возврат со страницы оплаты: #/pro/order/<id>
+  // повернення зі сторінки оплати: #/pro/order/<id>
   if (head === 'pro' && arg === 'order' && arg2) return { name: 'pro', order: decodeURIComponent(arg2) };
   if (head === 'me' || head === 'levels' || head === 'pro' || head === 'superadmin' || head === 'moderation' || head === 'check' || head === 'about') return { name: head };
   return { name: 'players' };

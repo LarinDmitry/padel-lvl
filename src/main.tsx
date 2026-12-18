@@ -6,13 +6,13 @@ import { AuthProvider } from './lib/auth';
 import { initSentry } from './lib/sentry';
 import './styles.css';
 
-// Защита от clickjacking: страницу нельзя встроить в чужой iframe (frame-ancestors в <meta> не работает,
-// а заголовки GitHub Pages задать нельзя). Inline-скрипт запрещён CSP, поэтому проверка здесь.
+// Захист від clickjacking: сторінку не можна вбудувати в чужий iframe (frame-ancestors у <meta> не працює,
+// а заголовки GitHub Pages задати не можна). Inline-скрипт заборонено CSP, тому перевірка тут.
 if (window.top !== window.self) {
   window.top!.location.href = window.self.location.href;
 }
 
-// После деплоя старая вкладка может просить уже удалённые чанки страниц → один раз перезагружаемся.
+// Після деплою стара вкладка може просити вже видалені чанки сторінок → один раз перезавантажуємося.
 const RELOAD_KEY = 'padel-lvl:chunk-reload';
 const reloadOnce = () => {
   if (sessionStorage.getItem(RELOAD_KEY)) return;

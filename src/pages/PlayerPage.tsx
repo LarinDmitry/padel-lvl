@@ -76,7 +76,7 @@ export function PlayerPage({ id }: { id: string }) {
   const isOwner = !!uid && player.owner_id === uid;
   const canEdit = !!uid && (isOwner || isAdmin || (!player.owner_id && player.created_by === uid));
   const pro = player.pro;
-  // замки — по статусу зрителя: у Pro-зрителя player.pro бывает null просто потому, что данных ещё нет
+  // замки — за статусом глядача: у Pro-глядача player.pro буває null просто тому, що даних ще немає
   const locked = !isPro;
   const src = player.sources;
 

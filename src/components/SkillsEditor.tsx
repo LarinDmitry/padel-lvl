@@ -11,21 +11,21 @@ const pt = (i: number, v: number): [number, number] => [C + Math.cos(angle(i)) *
 type Key = (typeof SKILLS)[number]['key'];
 
 /**
- * Оценка навыков кликом по радару: луч — навык, расстояние от центра — уровень 1–10.
- * Мышь показывает, что будет выбрано; на телефоне — просто тап. С клавиатуры: Tab по навыкам, стрелки ±1, Delete — убрать.
+ * Оцінка навичок кліком по радару: промінь — навичка, відстань від центру — рівень 1–10.
+ * Миша показує, що буде вибрано; на телефоні — просто тап. З клавіатури: Tab по навичках, стрілки ±1, Delete — прибрати.
  */
 export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v: Skills) => void }) {
   const svg = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<{ i: number; level: number } | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
 
-  // координаты указателя → (навык, уровень)
+  // координати вказівника → (навичка, рівень)
   const locate = (clientX: number, clientY: number) => {
     const box = svg.current!.getBoundingClientRect();
     const x = ((clientX - box.left) / box.width) * SIZE - C;
     const y = ((clientY - box.top) / box.height) * SIZE - C;
     const dist = Math.hypot(x, y);
-    if (dist > R * 1.12) return null; // за пределами радара (подписи) — не выбираем
+    if (dist > R * 1.12) return null; // за межами радара (підписи) — не вибираємо
     let a = Math.atan2(y, x) + Math.PI / 2;
     if (a < 0) a += 2 * Math.PI;
     const i = Math.round(a / ((2 * Math.PI) / N)) % N;
@@ -54,7 +54,7 @@ export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v:
           if (hit) set(SKILLS[hit.i].key, hit.level);
         }}
       >
-        {/* сетка: 10 колец, каждое второе темнее */}
+        {/* сітка: 10 кілець, кожне друге темніше */}
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => (
           <polygon
             key={v}
@@ -72,7 +72,7 @@ export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v:
           </text>
         ))}
 
-        {/* текущая оценка */}
+        {/* поточна оцінка */}
         {allSet && <polygon className="ri-shape" points={filled.map((p) => p!.join(',')).join(' ')} />}
         {!allSet &&
           filled.map((p, i) => {
@@ -81,7 +81,7 @@ export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v:
           })}
         {filled.map((p, i) => (p ? <circle key={i} className="ri-dot" cx={p[0]} cy={p[1]} r={6} /> : null))}
 
-        {/* подсказка под курсором */}
+        {/* підказка під курсором */}
         {hover && (
           <g className="ri-ghost" pointerEvents="none">
             <circle cx={pt(hover.i, hover.level)[0]} cy={pt(hover.i, hover.level)[1]} r={8} />
@@ -91,7 +91,7 @@ export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v:
           </g>
         )}
 
-        {/* подписи навыков с текущим значением; каждая — слайдер для клавиатуры */}
+        {/* підписи навичок з поточним значенням; кожна — слайдер для клавіатури */}
         {SKILLS.map(({ key, label }, i) => {
           const [lx, ly] = pt(i, 12.6);
           const v = value[key];

@@ -3,17 +3,17 @@ import { Radar } from 'react-chartjs-2';
 import { fmtNum } from '../../lib/format';
 import { SKILLS, type Skills } from '../../lib/skills';
 
-// Регистрируем только то, что нужно радару (tree-shaking Chart.js).
+// Реєструємо лише те, що потрібно радару (tree-shaking Chart.js).
 ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
 export interface RadarSeries {
   name: string;
-  /** Роль цвета: series-1 / series-2 / series-3. */
+  /** Роль кольору: series-1 / series-2 / series-3. */
   slot: 1 | 2 | 3;
   values: Skills;
 }
 
-// Порядок категориальных цветов фиксирован (dataviz): синий, оранжевый, зелёный.
+// Порядок категоріальних кольорів фіксований (dataviz): синій, помаранчевий, зелений.
 const COLORS: Record<RadarSeries['slot'], string> = { 1: '37 125 224', 2: '244 114 48', 3: '0 184 148' };
 
 const OPTIONS: ChartOptions<'radar'> = {
@@ -38,7 +38,7 @@ const OPTIONS: ChartOptions<'radar'> = {
   elements: { line: { borderWidth: 2 }, point: { radius: 3.5, hoverRadius: 6 } },
 };
 
-/** Лепестковая диаграмма навыков 1–10 (Chart.js) + таблица значений для доступности. */
+/** Пелюсткова діаграма навичок 1–10 (Chart.js) + таблиця значень для доступності. */
 export function RadarChart({ series }: { series: RadarSeries[] }) {
   const shown = series.filter((s) => SKILLS.some(({ key }) => s.values[key] != null));
 

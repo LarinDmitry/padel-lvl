@@ -1,4 +1,4 @@
-/** Приводит «@Name», «t.me/Name», «https://t.me/Name» к «name». */
+/** Приводить «@Name», «t.me/Name», «https://t.me/Name» до «name». */
 export function normalizeTelegram(input: string | null | undefined): string | null {
   if (!input) return null;
   let s = input.trim();

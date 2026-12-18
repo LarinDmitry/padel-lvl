@@ -10,7 +10,7 @@ import { href } from '../lib/router';
 import { reportError } from '../lib/sentry';
 import { normalizeTelegram } from '../lib/telegram';
 
-/** Суперадмин назначает и снимает администраторов по Telegram-нику. */
+/** Суперадмін призначає й знімає адміністраторів за Telegram-ніком. */
 export function SuperAdminPage() {
   const { isSuperAdmin, refresh } = useAuth();
   const [admins, setAdmins] = useState<AdminEntry[] | null>(null);
@@ -178,7 +178,7 @@ const DURATIONS = [
   { days: 365, label: '12 місяців' },
 ];
 
-/** Бесплатная выдача Pro (промо, реклама) и список активных подписок. */
+/** Безкоштовна видача Pro (промо, реклама) і список активних підписок. */
 function ProSection() {
   const { refresh } = useAuth();
   const [subs, setSubs] = useState<ProEntry[] | null>(null);
@@ -299,7 +299,7 @@ function ProSection() {
   );
 }
 
-/** Пережать старые фото (JPEG/PNG любого размера) в WebP 400×400, чтобы не раздувать хранилище и трафик. */
+/** Перетиснути старі фото (JPEG/PNG будь-якого розміру) у WebP 400×400, щоб не роздувати сховище й трафік. */
 function PhotosSection() {
   const [todo, setTodo] = useState<Array<{ id: string; full_name: string; photo_url: string }> | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -315,7 +315,7 @@ function PhotosSection() {
     if (!todo) return;
     setBusy(true);
     setLog([]);
-    const done = new Map<string, string>(); // одно и то же старое фото у нескольких гравців — пережимаем один раз
+    const done = new Map<string, string>(); // те саме старе фото в кількох гравців — перетискаємо один раз
     for (const p of todo) {
       try {
         let url = done.get(p.photo_url);
@@ -363,7 +363,7 @@ const ORDER_STATUS: Record<string, string> = {
   expired: 'прострочено', reversed: 'повернуто', error: 'помилка',
 };
 
-/** Оплаты: включатель кнопок и последние заказы. */
+/** Оплати: вмикач кнопок і останні замовлення. */
 function PaymentsSection() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [orders, setOrders] = useState<OrderEntry[] | null>(null);

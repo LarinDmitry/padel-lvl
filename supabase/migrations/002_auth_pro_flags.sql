@@ -1,8 +1,8 @@
--- Padel LVL — этап 2: вход через Telegram, профили, Free/Pro, закрытые Pro-данные, голос,
--- отметки администраторов, голосование только для зарегистрированных.
--- Выполняется один раз после 001_init.sql.
+-- Padel LVL — етап 2: вхід через Telegram, профілі, Free/Pro, закриті Pro-дані, голос,
+-- позначки адміністраторів, голосування лише для зареєстрованих.
+-- Виконується один раз після 001_init.sql.
 
--- ============ Профили пользователей ============
+-- ============ Профілі користувачів ============
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   telegram_id bigint not null unique,
@@ -19,7 +19,7 @@ language sql stable security definer set search_path = public as $$
   select coalesce((select is_admin from profiles where id = auth.uid()), false)
 $$;
 
--- Pro = активна подписка или администратор.
+-- Pro = активна підписка або адміністратор.
 create or replace function public.is_pro() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((select is_admin or coalesce(pro_until > now(), false) from profiles where id = auth.uid()), false)
@@ -32,14 +32,14 @@ create policy "profiles: own or admin" on public.profiles for select to authenti
 revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles to authenticated;
 
--- ============ Игроки: владелец и автор ============
+-- ============ Гравці: власник і автор ============
 alter table public.players
   add column if not exists owner_id uuid references auth.users (id) on delete set null,
   add column if not exists created_by uuid references auth.users (id) on delete set null;
 create unique index if not exists players_owner_uidx on public.players (owner_id) where owner_id is not null;
 alter table public.players alter column telegram set not null;
 
--- ============ Pro-данные: внешние рейтинги и голос (отдельная таблица = закрыта правами) ============
+-- ============ Pro-дані: зовнішні рейтинги й голос (окрема таблиця = закрита правами) ============
 create table if not exists public.player_pro (
   player_id uuid primary key references public.players (id) on delete cascade,
   rankedin_id text check (rankedin_id ~ '^R[0-9]{6,12}$'),
@@ -60,7 +60,7 @@ create table if not exists public.player_pro (
   updated_at timestamptz not null default now()
 );
 
--- Переносим то, что уже было в players (если колонки ещё существуют).
+-- Переносимо те, що вже було в players (якщо колонки ще існують).
 do $$
 begin
   if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'players' and column_name = 'rankedin_id') then
@@ -90,7 +90,7 @@ create policy "player_pro: pro or owner" on public.player_pro for select to auth
 revoke all on public.player_pro from anon, authenticated;
 grant select on public.player_pro to authenticated;
 
--- Какие источники привязаны (без значений) — видно всем, чтобы Free видел, что данные есть.
+-- Які джерела прив'язано (без значень) — видно всім, щоб Free бачив, що дані є.
 create or replace view public.player_sources as
 select player_id,
   rankedin_id is not null as has_rankedin,
@@ -102,9 +102,9 @@ select player_id,
 from public.player_pro;
 grant select on public.player_sources to anon, authenticated;
 
--- ============ Права на игроков ============
--- Читать могут все; добавлять — вошедшие; менять — владелец, автор (пока профиль не занят) или админ.
--- Самооценку меняет только владелец; owner_id/created_by выставляются сервером.
+-- ============ Права на гравців ============
+-- Читати можуть усі; додавати — ті, хто увійшов; змінювати — власник, автор (поки профіль не зайнятий) або адмін.
+-- Самооцінку змінює лише власник; owner_id/created_by виставляє сервер.
 create or replace function public.players_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -119,9 +119,9 @@ begin
     new.created_by := uid;
     new.owner_id := null;
     if my_tg is not null and new.telegram = my_tg and not exists (select 1 from players where owner_id = uid) then
-      new.owner_id := uid; -- саморегистрация
+      new.owner_id := uid; -- самореєстрація
     elsif new.self_level is not null then
-      new.self_level := null; -- самооценку ставит только сам игрок
+      new.self_level := null; -- самооцінку ставить лише сам гравець
     end if;
     return new;
   end if;
@@ -153,7 +153,7 @@ revoke insert, update, delete on public.players from anon;
 grant select on public.players to anon;
 grant select, insert, update on public.players to authenticated;
 
--- Сохранение ссылок и ручных значений (Pro-таблица). Автополя заполняет функция sync-player.
+-- Збереження посилань і ручних значень (Pro-таблиця). Автополя заповнює функція sync-player.
 create or replace function public.save_player_links(
   p_player uuid, p_rankedin_id text, p_dropball_url text, p_racketid numeric, p_pado_elo integer
 ) returns void
@@ -177,7 +177,7 @@ begin
     dropball_url = excluded.dropball_url,
     racketid_rating = excluded.racketid_rating,
     pado_elo = excluded.pado_elo;
-  -- Сменился профиль Rankedin — старые автоданные больше не относятся к игроку.
+  -- Змінився профіль Rankedin — старі автодані більше не стосуються гравця.
   if cur.player_id is not null and cur.rankedin_id is distinct from p_rankedin_id then
     update player_pro set rankedin_name = null, rankedin_player_id = null, rankedin_skill = null,
       rankedin_fed_skill = null, rankedin_fed_name = null, upf_points = null, upf_place = null, upf_category = null
@@ -190,7 +190,7 @@ end $$;
 revoke all on function public.save_player_links(uuid, text, text, numeric, integer) from public;
 grant execute on function public.save_player_links(uuid, text, text, numeric, integer) to authenticated;
 
--- ============ Голосование (только зарегистрированные игроки) ============
+-- ============ Голосування (лише зареєстровані гравці) ============
 drop view if exists public.player_stats;
 drop function if exists public.cast_vote(uuid, smallint, text);
 drop table if exists public.votes;
@@ -229,7 +229,7 @@ left join public.votes v on v.player_id = p.id
 group by p.id;
 grant select on public.player_stats to anon, authenticated;
 
--- Оценки администраторов открыты всем: администратор отвечает за свою оценку.
+-- Оцінки адміністраторів відкриті всім: адміністратор відповідає за свою оцінку.
 create view public.admin_votes as
 select v.player_id, pr.display_name as admin_name, v.level, v.updated_at
 from public.votes v join public.profiles pr on pr.id = v.voter_id
@@ -259,7 +259,7 @@ end $$;
 revoke all on function public.cast_vote(uuid, smallint) from public;
 grant execute on function public.cast_vote(uuid, smallint) to authenticated;
 
--- Кто и как голосовал — только для Pro.
+-- Хто й як голосував — лише для Pro.
 create or replace function public.player_voters(p_player uuid)
 returns table (voter_name text, voter_telegram text, voter_player_id uuid, level smallint, is_admin boolean, updated_at timestamptz)
 language plpgsql stable security definer set search_path = public as $$
@@ -276,7 +276,7 @@ end $$;
 revoke all on function public.player_voters(uuid) from public;
 grant execute on function public.player_voters(uuid) to authenticated;
 
--- ============ Отметки администраторов ============
+-- ============ Позначки адміністраторів ============
 create table if not exists public.player_flags (
   id bigint generated always as identity primary key,
   player_id uuid not null references public.players (id) on delete cascade,
@@ -316,13 +316,13 @@ revoke all on function public.remove_flag(bigint) from public;
 grant execute on function public.add_flag(uuid, text, text, text) to authenticated;
 grant execute on function public.remove_flag(bigint) to authenticated;
 
--- ============ Подписка (тестовый режим) и управление ролями ============
+-- ============ Підписка (тестовий режим) і керування ролями ============
 create table if not exists public.app_settings (key text primary key, value jsonb not null);
 alter table public.app_settings enable row level security;
 revoke all on public.app_settings from anon, authenticated;
 insert into public.app_settings (key, value) values ('test_pro_self_serve', 'true') on conflict (key) do nothing;
 
--- Пока нет оплаты: Pro на 30 дней по кнопке (выключается настройкой test_pro_self_serve).
+-- Поки немає оплати: Pro на 30 днів по кнопці (вимикається налаштуванням test_pro_self_serve).
 create or replace function public.activate_test_pro()
 returns timestamptz language plpgsql security definer set search_path = public as $$
 declare
@@ -356,13 +356,13 @@ revoke all on function public.admin_set_user(uuid, integer, boolean) from public
 grant execute on function public.activate_test_pro() to authenticated;
 grant execute on function public.admin_set_user(uuid, integer, boolean) to authenticated;
 
--- ============ Хранилище ============
--- Фото загружают только вошедшие.
+-- ============ Сховище ============
+-- Фото завантажують лише ті, хто увійшов.
 drop policy if exists "photos: upload" on storage.objects;
 create policy "photos: upload" on storage.objects for insert to authenticated
   with check (bucket_id = 'photos');
 
--- Голос: приватный бакет. Пишет владелец профиля в папку <player_id>/, слушают Pro и сам владелец.
+-- Голос: приватний бакет. Пише власник профілю в теку <player_id>/, слухають Pro і сам власник.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('voices', 'voices', false, 5242880, array['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav'])
 on conflict (id) do nothing;
