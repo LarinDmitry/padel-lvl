@@ -1,0 +1,99 @@
+name: Backup DB
+
+# Ежедневный бэкап базы Supabase (на Free-плане своих бэкапов нет).
+# Дамп шифруется (AES-256, gpg) и отправляется файлом в Telegram. В GitHub ничего не сохраняется:
+# репозиторий публичный, поэтому никаких артефактов и вывода данных в лог.
+#
+# Включение: Settings → Secrets and variables → Actions → Variables → BACKUP_ENABLED = true
+# (пока переменной нет или там не true — бэкап не запускается).
+# Секреты (Settings → Secrets and variables → Actions → Secrets):
+#   SUPABASE_DB_URL        строка подключения Session pooler (Dashboard → Connect → Session pooler), с паролем БД
+#   BACKUP_PASSPHRASE      длинный пароль шифрования; без него бэкап не расшифровать — храните отдельно
+#   BACKUP_TG_BOT_TOKEN    токен бота, который пришлёт файл (можно того же @padel_lvl_bot)
+#   BACKUP_TG_CHAT_ID      ваш chat id (напишите боту /start; id можно узнать у @userinfobot)
+# Восстановление — docs/BACKUP.md.
+
+on:
+  schedule:
+    - cron: '30 1 * * *' # каждый день 01:30 UTC (03:30 / 04:30 по Києву)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: ${{ vars.BACKUP_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      TG_TOKEN: ${{ secrets.BACKUP_TG_BOT_TOKEN }}
+      TG_CHAT: ${{ secrets.BACKUP_TG_CHAT_ID }}
+    steps:
+      - name: Check secrets
+        run: |
+          for v in DB_URL PASSPHRASE TG_TOKEN TG_CHAT; do
+            if [ -z "${!v}" ]; then echo "::error::Не задан секрет для $v"; exit 1; fi
+          done
+
+      - name: Install pg_dump 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump
+        run: |
+          set -euo pipefail
+          umask 077
+          PG=/usr/lib/postgresql/17/bin
+          STAMP=$(date -u +%Y-%m-%d_%H%M)
+          DIR="padel-lvl_$STAMP"
+          mkdir "$DIR"
+          # наши данные: схема public целиком (структура, права anon/authenticated, данные)
+          $PG/pg_dump "$DB_URL" --format=custom --no-owner --schema=public -f "$DIR/public.dump"
+          # пользователи и список файлов Storage — только данные (структуру этих схем создаёт сам Supabase)
+          $PG/pg_dump "$DB_URL" --format=custom --data-only \
+            -t auth.users -t auth.identities -t storage.buckets -t storage.objects -f "$DIR/auth_storage.dump"
+          tar -czf "$DIR.tar.gz" "$DIR"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+            -o "$DIR.tar.gz.gpg" "$DIR.tar.gz" 3<<< "$PASSPHRASE"
+          rm -rf "$DIR" "$DIR.tar.gz"
+          echo "FILE=$DIR.tar.gz.gpg" >> "$GITHUB_ENV"
+          echo "Розмір: $(du -h "$DIR.tar.gz.gpg" | cut -f1)"
+
+      - name: Send to Telegram
+        run: |
+          set -euo pipefail
+          SIZE=$(stat -c %s "$FILE")
+          # бот может отправить файл до 50 МБ; больше — режем на части
+          if [ "$SIZE" -le 47000000 ]; then
+            PARTS=("$FILE")
+          else
+            split -b 45M -d "$FILE" "$FILE.part"
+            PARTS=("$FILE".part*)
+          fi
+          for P in "${PARTS[@]}"; do
+            curl -fsS -o /dev/null "https://api.telegram.org/bot${TG_TOKEN}/sendDocument" \
+              --form-string "chat_id=${TG_CHAT}" \
+              --form-string "caption=Padel LVL backup $(date -u +%d.%m.%Y) · $(basename "$P")" \
+              -F "document=@${P}"
+          done
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ] || exit 0
+          curl -fsS -o /dev/null "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+            --form-string "chat_id=${TG_CHAT}" \
+            --form-string "text=⚠️ Padel LVL: бекап $(date -u +%d.%m.%Y) не вдався. Деталі: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
