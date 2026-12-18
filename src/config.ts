@@ -7,3 +7,5 @@ export const SUPABASE_ANON_KEY: string =
 
 /** Username бота для входа через Telegram (без @). Домен сайта задаётся боту через @BotFather → /setdomain. */
 export const TELEGRAM_BOT: string = import.meta.env.VITE_TELEGRAM_BOT || 'padel_lvl_bot';
+/** Числовой id того же бота (публичный, первая часть токена) — для входа без виджета на телефоне. */
+export const TELEGRAM_BOT_ID: string = import.meta.env.VITE_TELEGRAM_BOT_ID || '9153254179';

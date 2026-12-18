@@ -57,24 +57,43 @@ const readOrigin = (): QaOrigin | null => {
 };
 
 /**
- * Виджет Telegram с data-onauth выполняет строку через eval — это запрещено нашей CSP.
- * Поэтому используем data-auth-url: Telegram возвращает на сайт с данными в query (?tg_auth=1&id=…&hash=…).
- * Забираем их и сразу убираем из адресной строки, возвращая пользователя на страницу, откуда он входил.
+ * Возврат после входа через Telegram. Два варианта:
+ * - виджет (компьютер): data-onauth выполняет строку через eval — это запрещено нашей CSP, поэтому data-auth-url:
+ *   Telegram возвращает на сайт с данными в query (?tg_auth=1&id=…&hash=…);
+ * - своя кнопка (телефон): переход на oauth.telegram.org/auth, Telegram возвращает с #tgAuthResult=<base64 JSON>.
+ * Забираем данные и сразу убираем их из адресной строки, возвращая пользователя на страницу, откуда он входил.
+ * Вызывается при загрузке модуля — до первого рендера, чтобы роутер сразу увидел правильный #/маршрут.
  */
 function takeTelegramRedirect(): TelegramAuthData | null {
   const q = new URLSearchParams(location.search);
-  if (!q.has('tg_auth')) return null;
+  const hashMatch = location.hash.match(/[#?&]tgAuthResult=([A-Za-z0-9\-_=]*)$/);
+  if (!q.has('tg_auth') && !hashMatch) return null;
   const back = sessionStorage.getItem(TG_RETURN_KEY) ?? '';
   sessionStorage.removeItem(TG_RETURN_KEY);
   history.replaceState(null, '', location.pathname + (back.startsWith('#/') ? back : ''));
-  if (!q.get('hash') || !q.get('id') || !q.get('auth_date')) return null;
+
+  let raw: Record<string, unknown> = {};
+  if (hashMatch) {
+    try {
+      let b64 = hashMatch[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      const json = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+      raw = JSON.parse(json);
+    } catch {
+      return null;
+    }
+  } else {
+    for (const k of TG_FIELDS) if (q.get(k) != null) raw[k] = q.get(k);
+  }
+  if (!raw.hash || !raw.id || !raw.auth_date) return null;
   const data: Record<string, string | number> = {};
   for (const k of TG_FIELDS) {
-    const v = q.get(k);
-    if (v != null) data[k] = k === 'id' || k === 'auth_date' ? Number(v) : v;
+    const v = raw[k];
+    if (v != null) data[k] = k === 'id' || k === 'auth_date' ? Number(v) : String(v);
   }
   return data as unknown as TelegramAuthData;
 }
+let pendingTelegram: TelegramAuthData | null = typeof window === 'undefined' ? null : takeTelegramRedirect();
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
@@ -103,7 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const sb = getSupabase();
-    const tg = takeTelegramRedirect();
+    const tg = pendingTelegram;
+    pendingTelegram = null;
     const start = tg ? exchange('telegram-auth', { ...tg }).catch((e) => setAuthError((e as Error).message)) : Promise.resolve();
     void start.then(() => sb.auth.getSession()).then(({ data }) => loadUser(data.session).finally(() => setLoading(false)));
     const { data: sub } = sb.auth.onAuthStateChange((_event, s) => {

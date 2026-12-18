@@ -1,15 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
-import { TELEGRAM_BOT } from '../config';
+import { TELEGRAM_BOT, TELEGRAM_BOT_ID } from '../config';
 import { TG_RETURN_KEY, useAuth } from '../lib/auth';
 
+/** Телефон: виджет Telegram — крошечный iframe, который обрезает кнопку. Там входим своей кнопкой через переход. */
+const isTouchDevice = () =>
+  typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 640);
+
+/** Переход на страницу входа Telegram; обратно он вернёт с #tgAuthResult=… (разбирает AuthProvider). */
+function redirectToTelegram() {
+  sessionStorage.setItem(TG_RETURN_KEY, location.hash);
+  const origin = location.origin;
+  const url =
+    'https://oauth.telegram.org/auth?bot_id=' + encodeURIComponent(TELEGRAM_BOT_ID) +
+    '&origin=' + encodeURIComponent(origin) +
+    '&request_access=write&lang=uk' +
+    '&return_to=' + encodeURIComponent(origin + location.pathname);
+  location.assign(url);
+}
+
 /**
- * Официальный Telegram Login Widget. Работает только на домене, указанном боту в @BotFather (/setdomain).
+ * Официальный Telegram Login Widget (компьютер) или своя кнопка с переходом (телефон). Работает только на домене, указанном боту в @BotFather (/setdomain).
  * По умолчанию сначала показывается лёгкая кнопка: виджет (скрипт, iframe и cookie Telegram) грузится по клику,
  * чтобы не тормозить страницу. eager — грузить сразу (страница входа).
  */
 export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large' | 'medium' | 'small'; eager?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [load, setLoad] = useState(eager);
+  const [redirect] = useState(isTouchDevice);
+  const [load, setLoad] = useState(eager && !redirect);
   const { authError } = useAuth();
 
   useEffect(() => {
@@ -43,7 +60,11 @@ export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large
   return (
     <div className="tg-login">
       {!load && (
-        <button type="button" className={`tg-facade tg-facade--${size}`} onClick={() => setLoad(true)}>
+        <button
+          type="button"
+          className={`tg-facade tg-facade--${redirect ? 'large' : size}`}
+          onClick={() => (redirect ? redirectToTelegram() : setLoad(true))}
+        >
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
             <path fill="currentColor" d="M9.8 15.2 9.6 19c.4 0 .6-.2.8-.4l2-1.9 4.1 3c.8.4 1.3.2 1.5-.7l2.7-12.8c.3-1.1-.4-1.6-1.2-1.3L3.7 10.6c-1.1.4-1.1 1.1-.2 1.4l4.1 1.3 9.6-6c.5-.3.9-.1.5.2" />
           </svg>
