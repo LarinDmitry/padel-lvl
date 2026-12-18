@@ -142,6 +142,9 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   };
   const lockTitle = 'Уже вказано, змінити не можна';
 
+  // подсказка об ошибке устаревает, как только пользователь что-то исправил
+  useEffect(() => setError(null), [form, skills, photoBlob]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);

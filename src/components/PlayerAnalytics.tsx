@@ -344,9 +344,7 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
                 <button className="btn btn--sm" onClick={() => setEditing(true)}>
                   Редагувати
                 </button>
-                <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => save('')}>
-                  Видалити
-                </button>
+                <ConfirmDelete disabled={busy} onConfirm={() => save('')} />
               </div>
             </div>
           )
@@ -371,9 +369,7 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
                     <button className="btn btn--sm btn--ghost" onClick={() => setEditing(true)}>
                       Редагувати
                     </button>
-                    <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => save('')}>
-                      Видалити
-                    </button>
+                    <ConfirmDelete disabled={busy} onConfirm={() => save('')} />
                   </>
                 )}
                 {canHide && !c.mine && (
@@ -396,5 +392,27 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
           </div>
         ))}
     </>
+  );
+}
+
+/** «Видалити» в два кроки: щоб відгук не зник від випадкового кліку. */
+function ConfirmDelete({ disabled, onConfirm }: { disabled: boolean; onConfirm: () => void }) {
+  const [ask, setAsk] = useState(false);
+  if (!ask)
+    return (
+      <button className="btn btn--sm btn--ghost" disabled={disabled} onClick={() => setAsk(true)}>
+        Видалити
+      </button>
+    );
+  return (
+    <span className="row gap confirm-inline">
+      <span className="small">Видалити відгук?</span>
+      <button className="btn btn--sm btn--danger" disabled={disabled} onClick={onConfirm}>
+        Так
+      </button>
+      <button className="btn btn--sm" onClick={() => setAsk(false)}>
+        Ні
+      </button>
+    </span>
   );
 }

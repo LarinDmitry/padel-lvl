@@ -1,5 +1,6 @@
 import { Chart as ChartJS, Filler, Legend, LineElement, PointElement, RadialLinearScale, Tooltip, type ChartOptions } from 'chart.js';
 import { Radar } from 'react-chartjs-2';
+import { fmtNum } from '../../lib/format';
 import { SKILLS, type Skills } from '../../lib/skills';
 
 // Регистрируем только то, что нужно радару (tree-shaking Chart.js).
@@ -75,7 +76,7 @@ export function RadarChart({ series }: { series: RadarSeries[] }) {
               <td>{label}</td>
               {shown.map((s) => (
                 <td key={s.name} className="num">
-                  {s.values[key] ?? '—'}
+                  {fmtNum(s.values[key], 1)}
                 </td>
               ))}
             </tr>

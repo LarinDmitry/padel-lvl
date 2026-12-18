@@ -91,7 +91,7 @@ export function ModerationPage() {
       {!words && !error && <p className="muted">Завантаження…</p>}
       {words && (
         <>
-          <div className="row between">
+          <div className="row between moderation__words-head">
             <h2>Слова ({words.length})</h2>
             <input className="small-input" value={filter} placeholder="Пошук" onChange={(e) => setFilter(e.target.value)} />
           </div>
