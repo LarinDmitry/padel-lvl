@@ -500,7 +500,7 @@ td.right { text-align: right; }
 
 /* ===== Аналитика (суперадмин) ===== */
 .analytics__filters { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
-.analytics__filters select { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: inherit; }
+.analytics__filters select { width: auto; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: inherit; }
 .stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; margin: .8rem 0 .4rem; }
 .stat-tile { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: .7rem .9rem; }
 .stat-tile__value { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }

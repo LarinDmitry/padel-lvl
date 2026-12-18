@@ -60,7 +60,7 @@ export function AnalyticsPanel() {
   }, [days, internal]);
 
   return (
-    <section className="superadmin-section analytics">
+    <section className="superadmin-section stats-panel">
       <div className="row between wrap">
         <h2>Аналітика</h2>
         <div className="analytics__filters">
