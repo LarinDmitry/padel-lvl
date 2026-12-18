@@ -1,6 +1,7 @@
 name: Supabase keep-alive
 
 # Бесплатный проект Supabase засыпает после 7 дней без запросов. Раз в 3 дня делаем лёгкий запрос.
+# Адрес и публичный ключ те же, что в src/config.ts; переменные репозитория SUPABASE_URL / SUPABASE_ANON_KEY их переопределяют.
 on:
   schedule:
     - cron: '17 6 */3 * *'
@@ -9,9 +10,9 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    env:
-      # Те же публичные значения, что в src/config.ts; переменные репозитория их переопределяют.
-      URL: ${{ vars.SUPABASE_URL || 'https://ukqflzakelwvxioghlsg.supabase.co' }}
-      KEY: ${{ vars.SUPABASE_ANON_KEY || 'sb_publishable_r6Lcd4BcGiMO-1xwMqkuWg_jRNUajST' }}
     steps:
-      - run: curl -fsS "$URL/rest/v1/players?select=id&limit=1" -H "apikey: $KEY" > /dev/null
+      - name: Ping Supabase
+        env:
+          SB_URL: ${{ vars.SUPABASE_URL || 'https://ukqflzakelwvxioghlsg.supabase.co' }}
+          SB_KEY: ${{ vars.SUPABASE_ANON_KEY || 'sb_publishable_r6Lcd4BcGiMO-1xwMqkuWg_jRNUajST' }}
+        run: curl -fsS "$SB_URL/rest/v1/players?select=id&limit=1" -H "apikey: $SB_KEY" > /dev/null
