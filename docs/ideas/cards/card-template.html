@@ -54,7 +54,12 @@
     photo: 'cutout.png', // вирізане фото гравця (у прототипі — локальний файл)
     skills: [['АТК', 84], ['ЗАХ', 78], ['ТЕХ', 81], ['ТАК', 86], ['ШВД', 79], ['ПСХ', 88]],
   };
-  const overall = Math.round(P.skills.reduce((s, [, v]) => s + v, 0) / P.skills.length);
+  const q = new URLSearchParams(location.search);
+  if (q.get('cat')) P.category = q.get('cat');
+  const skillsAvg = P.skills.reduce((s, [, v]) => s + v, 0) / P.skills.length;
+  // загальний = 0.6 × бали рівня + 0.4 × середнє навичок (див. docs/IDEAS.md, ідея 7)
+  const levelPts = q.get('lvl') ? 40 + (Number(q.get('lvl')) - 1) * 7 : skillsAvg;
+  const overall = Math.round(0.6 * levelPts + 0.4 * skillsAvg);
 
   // Розмітка кожної рамки (px на картинці 1061×1482) і кольори тексту.
   const STYLES = {
@@ -67,6 +72,9 @@
     court:   { frame: '../../../src/assets/cards/frames/court.png', band: [763, 889], stats: [894, 1255], left: [100, 335, 135],
                ink: '#ffffff', accent: 'linear-gradient(180deg,#ffffff 0%,#e9ff8a 60%,#c6f03a 100%)',
                glow: '0 0 20px rgb(198 240 58 / 60%)', label: '#bfe3ff' },
+    diamond: { frame: '../../../src/assets/cards/frames/diamond.png', band: [776, 884], stats: [889, 1265], left: [100, 335, 135],
+               ink: '#ffffff', accent: 'linear-gradient(180deg,#ffffff 0%,#e6f1ff 50%,#9cc4ff 100%)',
+               glow: '0 0 20px rgb(170 210 255 / 70%)', label: '#cfe3ff' }
   };
   const badge = new URLSearchParams(location.search).get('badge') || 'circle';
   const st = STYLES[new URLSearchParams(location.search).get('style') || 'crystal'];
