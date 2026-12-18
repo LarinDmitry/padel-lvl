@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { addFlag, removeMyFlag } from '../lib/api';
+import { useEffect, useState } from 'react';
+import { addFlag, removeMyFlag, superadminPlayerFlags, superadminRemoveFlag, type AdminFlagEntry } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import { levelByValue } from '../lib/levels';
 import { href } from '../lib/router';
@@ -83,6 +83,8 @@ interface Props {
   playerId: string;
   flags: PlayerFlag[];
   isAdmin: boolean;
+  /** Суперадмин видит, кто из админов поставил отметку, и может её снять. */
+  isSuperAdmin?: boolean;
   /** Своя карточка: себе отметку не ставят. */
   isOwner: boolean;
   /** Видит ли пользователь отметки администраторов (Pro или администратор). */
@@ -92,13 +94,18 @@ interface Props {
 }
 
 /** Блок позначок на картці гравця + дії адміністратора. */
-export function FlagsPanel({ playerId, flags, isAdmin, isOwner, seesAdminFlags, mismatch, onChange }: Props) {
+export function FlagsPanel({ playerId, flags, isAdmin, isSuperAdmin = false, isOwner, seesAdminFlags, mismatch, onChange }: Props) {
   const canFlag = isAdmin && !isOwner;
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState<PlayerFlag['direction']>('under');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mine = flags.find((f) => f.mine) ?? null;
+  const [who, setWho] = useState<AdminFlagEntry[]>([]);
+  useEffect(() => {
+    if (isSuperAdmin && flags.length) superadminPlayerFlags(playerId).then(setWho).catch(() => setWho([]));
+    else setWho([]);
+  }, [isSuperAdmin, playerId, flags]);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -126,6 +133,26 @@ export function FlagsPanel({ playerId, flags, isAdmin, isOwner, seesAdminFlags, 
               {DIRECTION_LABEL[f.direction]} · {SEVERITY_LABEL[f.severity].toLowerCase()}
             </b>
             <div className="small">{whoMarked(f)}</div>
+            {isSuperAdmin && (
+              <ul className="flag-admins">
+                {who
+                  .filter((w) => w.direction === f.direction)
+                  .map((w) => (
+                    <li key={w.id}>
+                      {w.admin_player_id ? (
+                        <a href={href.player(w.admin_player_id)}>{w.admin_name ?? w.admin_telegram}</a>
+                      ) : (
+                        <span>{w.admin_name ?? 'видалений акаунт'}</span>
+                      )}
+                      {w.admin_telegram && <span className="muted"> @{w.admin_telegram}</span>}
+                      <span className="muted"> · {fmtDate(w.created_at, false)}</span>
+                      <button className="linklike" disabled={busy} onClick={() => run(() => superadminRemoveFlag(w.id))}>
+                        зняти
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )}
           </div>
           {isAdmin && f.mine && (
             <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => run(() => removeMyFlag(playerId))}>

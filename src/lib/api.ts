@@ -336,15 +336,40 @@ export async function castSkills(playerId: string, skills: Skills): Promise<void
 
 /** Поиск игрока для сравнения: по Telegram-нику или части имени. */
 export async function findPlayer(query: string): Promise<Player[]> {
-  const q = query.trim().replace(/^@/, '').toLowerCase();
-  if (q.length < 2) return [];
-  const { data, error } = await db()
-    .from('players')
-    .select('*')
-    .or(`telegram.ilike.%${q.replace(/[%,()]/g, '')}%,full_name.ilike.%${q.replace(/[%,()]/g, '')}%`)
-    .limit(8);
+  // каждое слово должно встретиться в нике или имени: «Ларін Дмитро», «дмитро ларін», «@larin» — всё находит
+  const tokens = query
+    .toLowerCase()
+    .split(/\s+/)
+    .map((t) => t.replace(/^@/, '').replace(/[%,()"*\\]/g, ''))
+    .filter(Boolean);
+  if (tokens.join('').length < 2) return [];
+  let req = db().from('players').select('*');
+  for (const t of tokens) req = req.or(`telegram.ilike.%${t}%,full_name.ilike.%${t}%`);
+  const { data, error } = await req.order('full_name').limit(8);
   fail(error);
   return (data ?? []) as Player[];
+}
+
+// ---------- Отметки: кто поставил (суперадмин) ----------
+
+export interface AdminFlagEntry {
+  id: number;
+  direction: 'under' | 'over';
+  created_at: string;
+  admin_telegram: string | null;
+  admin_name: string | null;
+  admin_player_id: string | null;
+}
+
+export async function superadminPlayerFlags(playerId: string): Promise<AdminFlagEntry[]> {
+  const { data, error } = await db().rpc('superadmin_player_flags', { p_player: playerId });
+  fail(error);
+  return (data ?? []) as AdminFlagEntry[];
+}
+
+export async function superadminRemoveFlag(flagId: number): Promise<void> {
+  const { error } = await db().rpc('superadmin_remove_flag', { p_flag: flagId });
+  fail(error);
 }
 
 // ---------- Отзывы ----------

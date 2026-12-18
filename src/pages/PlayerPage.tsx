@@ -21,7 +21,7 @@ import { telegramUrl } from '../lib/telegram';
 import type { PlayerRow, Voter } from '../lib/types';
 
 export function PlayerPage({ id }: { id: string }) {
-  const { session, myPlayer, isPro, isAdmin } = useAuth();
+  const { session, myPlayer, isPro, isAdmin, isSuperAdmin } = useAuth();
   const [player, setPlayer] = useState<PlayerRow | null | undefined>(undefined);
   const [voters, setVoters] = useState<Voter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -226,6 +226,7 @@ export function PlayerPage({ id }: { id: string }) {
             playerId={player.id}
             flags={player.flags}
             isAdmin={isAdmin}
+            isSuperAdmin={isSuperAdmin}
             isOwner={isOwner}
             seesAdminFlags={isPro || isAdmin}
             mismatch={player.mismatch}
@@ -378,6 +379,7 @@ export function PlayerPage({ id }: { id: string }) {
         isOwner={isOwner}
         isPro={isPro}
         isAdmin={isAdmin}
+        isSuperAdmin={isSuperAdmin}
       />
 
       {inviting && <InviteModal player={player} onClose={() => setInviting(false)} />}

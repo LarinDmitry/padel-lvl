@@ -14,7 +14,7 @@ import {
   uploadVoice,
 } from '../lib/api';
 import { href } from '../lib/router';
-import { emptySkills, type Skills } from '../lib/skills';
+import { emptySkills, hasAnySkill, missingSkills, type Skills } from '../lib/skills';
 import { SkillsEditor } from './SkillsEditor';
 import { useAuth } from '../lib/auth';
 import { normalizeDropballUrl } from '../lib/dropball';
@@ -148,6 +148,8 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
     if (form.full_name.trim().length < 2) return setError("Вкажіть ім'я та прізвище");
     if (!tg) return setError('Вкажіть Telegram: @username або посилання t.me/…');
     if (dupe) return setError(`Гравець @${tg} уже є в базі`);
+    if (skillsTouched && hasAnySkill(skills) && missingSkills(skills) > 0)
+      return setError(`Оцініть усі шість навичок (залишилось ${missingSkills(skills)}) або приберіть оцінки`);
     if (!photoBlob && !player?.photo_url) return setError('Без фото додати гравця не можна');
     if (selfMode && !consent) return setError('Потрібна згода на зберігання фото та голосу');
     const dropballUrl = form.dropball_url.trim() ? normalizeDropballUrl(form.dropball_url) : null;
@@ -303,7 +305,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
           {selfMode && (
             <fieldset>
               <legend>Мої навички</legend>
-              <p className="hint">Оцініть себе від 1 до 10. Інші гравці теж можуть оцінити ваші навички, порівняння видно в Pro.</p>
+              <p className="hint">Оцініть себе від 1 до 10 за всіма шістьма навичками (або залиште всі порожніми). Інші гравці теж можуть оцінити ваші навички, порівняння видно в Pro.</p>
               <SkillsEditor
                 value={skills}
                 onChange={(v) => {
@@ -311,6 +313,9 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
                   setSkillsTouched(true);
                 }}
               />
+              {hasAnySkill(skills) && missingSkills(skills) > 0 && (
+                <p className="hint small">Залишилось оцінити: {missingSkills(skills)}.</p>
+              )}
             </fieldset>
           )}
 

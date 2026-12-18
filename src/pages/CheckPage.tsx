@@ -77,7 +77,29 @@ const SAMPLE = `@larin_dmytro / Дмитро Ларін /2
 Ларін /3 + Ларін /4
 Іван Петренко`;
 
+/** Перевірка заявок — функція Pro. */
 export function CheckPage() {
+  const { session, isPro, loading } = useAuth();
+  if (loading) return <p className="muted page">Завантаження…</p>;
+  if (!isPro)
+    return (
+      <div className="page narrow">
+        <h1>
+          Перевірка заявок <span className="pro-tag">PRO</span>
+        </h1>
+        <p>
+          Вставте список заявлених пар і виберіть категорію турніру — сервіс знайде кожного гравця в базі й покаже, чий рівень
+          від спільноти вищий або нижчий за категорію, хто має позначки й хто заявлений кілька разів.
+        </p>
+        <p className="hint">
+          Доступно в <a href={href.pro()}>Pro</a>.{!session && ' Спочатку увійдіть через Telegram.'}
+        </p>
+      </div>
+    );
+  return <CheckTool />;
+}
+
+function CheckTool() {
   const { session } = useAuth();
   const [players, setPlayers] = useState<PlayerRow[] | null>(null);
   const [category, setCategory] = useState(4);

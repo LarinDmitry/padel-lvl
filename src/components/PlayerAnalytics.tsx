@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   castSkills,
   findPlayer,
@@ -15,11 +15,13 @@ import {
 } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
-import { emptySkills, hasAnySkill, type Skills } from '../lib/skills';
+import { emptySkills, hasAnySkill, missingSkills, type Skills } from '../lib/skills';
 import type { Player, PlayerRow, Voter } from '../lib/types';
 import { BlurText } from './BlurText';
 import { HistoryChart } from './charts/HistoryChart';
-import { RadarChart, type RadarSeries } from './charts/RadarChart';
+import type { RadarSeries } from './charts/RadarChart';
+// Chart.js (~60 КБ) грузится только когда радар реально нужен
+const RadarChart = lazy(() => import('./charts/RadarChart').then((m) => ({ default: m.RadarChart })));
 import { StripPlot } from './charts/StripPlot';
 import { SkillsEditor } from './SkillsEditor';
 
@@ -31,11 +33,12 @@ interface Props {
   isOwner: boolean;
   isPro: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
 }
 
 /** Аналитика на карточке: история уровня, оценки против самооценки, навыки, отзывы. Графики — Pro. */
 export function PlayerAnalytics(props: Props) {
-  const { player, voters, uid, hasOwnProfile, isOwner, isPro, isAdmin } = props;
+  const { player, voters, uid, hasOwnProfile, isOwner, isPro, isAdmin, isSuperAdmin } = props;
   const canRate = !!uid && hasOwnProfile && !isOwner;
 
   return (
@@ -72,7 +75,11 @@ export function PlayerAnalytics(props: Props) {
           Навички {!isPro && <span className="pro-tag">PRO</span>}
         </h2>
         {isPro && <SkillsBlock player={player} />}
-        {canRate && <RateSkills playerId={player.id} uid={uid!} />}
+        {canRate && (
+          <div className="skills-rate">
+            <RateSkills playerId={player.id} uid={uid!} />
+          </div>
+        )}
         {isOwner && (
           <p className="hint">Свої навички вкажіть у редагуванні профілю. Як вас оцінюють інші — видно в Pro.</p>
         )}
@@ -83,7 +90,7 @@ export function PlayerAnalytics(props: Props) {
         <h2>
           Відгуки {!isPro && !isAdmin && <span className="pro-tag">PRO</span>}
         </h2>
-        <Comments playerId={player.id} uid={uid} canWrite={canRate} canRead={isPro || isAdmin} isAdmin={isAdmin} />
+        <Comments playerId={player.id} uid={uid} canWrite={canRate} canRead={isPro || isAdmin} canHide={isSuperAdmin} />
       </section>
     </div>
   );
@@ -149,11 +156,19 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
 
   return (
     <>
-      {nothing ? <p className="hint">Навички ще ніхто не оцінював.</p> : <RadarChart series={series} />}
+      {nothing ? (
+        <p className="hint">Навички ще ніхто не оцінював.</p>
+      ) : (
+        <Suspense fallback={<p className="muted">Завантаження графіка…</p>}>
+          <RadarChart series={series} />
+        </Suspense>
+      )}
       <div className="compare-search">
         <input
           value={query}
-          placeholder="Порівняти з гравцем: @нік або ім'я"
+          disabled={nothing}
+          aria-label="Порівняти з гравцем"
+          placeholder="Порівняти з гравцем: ім'я, прізвище або @нік"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -162,7 +177,7 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
             }
           }}
         />
-        <button className="btn" onClick={search}>
+        <button className="btn" onClick={search} disabled={nothing || query.trim().length < 2}>
           Знайти
         </button>
         {compare && (
@@ -171,6 +186,7 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
           </button>
         )}
       </div>
+      {nothing && <p className="hint small">Порівняння стане доступним, коли навички гравця оцінять.</p>}
       {found && found.length === 0 && <p className="hint">Нікого не знайшли.</p>}
       {found && found.length > 0 && (
         <ul className="compare-list">
@@ -234,9 +250,15 @@ function RateSkills({ playerId, uid }: { playerId: string; uid: string }) {
   return (
     <div className="stack">
       <SkillsEditor value={value} onChange={setValue} />
+      {missingSkills(value) > 0 && <p className="hint small">Оцініть усі шість навичок — залишилось {missingSkills(value)}.</p>}
       {error && <p className="error small">{error}</p>}
       <div className="row gap">
-        <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => save(value)}>
+        <button
+          className="btn btn--primary btn--sm"
+          disabled={busy || missingSkills(value) > 0}
+          title={missingSkills(value) > 0 ? 'Спочатку оцініть усі навички' : undefined}
+          onClick={() => save(value)}
+        >
           Зберегти
         </button>
         {saved && (
@@ -252,7 +274,7 @@ function RateSkills({ playerId, uid }: { playerId: string; uid: string }) {
   );
 }
 
-function Comments({ playerId, uid, canWrite, canRead, isAdmin }: { playerId: string; uid?: string; canWrite: boolean; canRead: boolean; isAdmin: boolean }) {
+function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: string; uid?: string; canWrite: boolean; canRead: boolean; canHide: boolean }) {
   const [list, setList] = useState<PlayerComment[] | null>(null);
   const [mine, setMine] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -354,7 +376,7 @@ function Comments({ playerId, uid, canWrite, canRead, isAdmin }: { playerId: str
                     </button>
                   </>
                 )}
-                {isAdmin && !c.mine && (
+                {canHide && !c.mine && (
                   <button
                     className="btn btn--sm btn--ghost"
                     onClick={() =>

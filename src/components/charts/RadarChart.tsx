@@ -1,4 +1,9 @@
+import { Chart as ChartJS, Filler, Legend, LineElement, PointElement, RadialLinearScale, Tooltip, type ChartOptions } from 'chart.js';
+import { Radar } from 'react-chartjs-2';
 import { SKILLS, type Skills } from '../../lib/skills';
+
+// Регистрируем только то, что нужно радару (tree-shaking Chart.js).
+ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
 export interface RadarSeries {
   name: string;
@@ -7,57 +12,54 @@ export interface RadarSeries {
   values: Skills;
 }
 
-const SIZE = 320;
-const C = SIZE / 2;
-const R = 112;
+// Порядок категориальных цветов фиксирован (dataviz): синий, оранжевый, зелёный.
+const COLORS: Record<RadarSeries['slot'], string> = { 1: '37 125 224', 2: '244 114 48', 3: '0 184 148' };
 
-/** Лепестковая диаграмма навыков 1–10; несколько игроков накладываются полупрозрачно. */
+const OPTIONS: ChartOptions<'radar'> = {
+  responsive: true,
+  maintainAspectRatio: true,
+  aspectRatio: 1.15,
+  animation: { duration: 300 },
+  scales: {
+    r: {
+      min: 0,
+      max: 10,
+      ticks: { stepSize: 2, backdropColor: 'transparent', color: '#5c6873', font: { size: 10 } },
+      grid: { color: '#e3e8ec' },
+      angleLines: { color: '#e3e8ec' },
+      pointLabels: { color: '#14202b', font: { size: 12, weight: 600 } },
+    },
+  },
+  plugins: {
+    legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12, color: '#14202b', padding: 14 } },
+    tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.formattedValue}` } },
+  },
+  elements: { line: { borderWidth: 2 }, point: { radius: 3.5, hoverRadius: 6 } },
+};
+
+/** Лепестковая диаграмма навыков 1–10 (Chart.js) + таблица значений для доступности. */
 export function RadarChart({ series }: { series: RadarSeries[] }) {
-  const n = SKILLS.length;
-  const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
-  const pt = (i: number, v: number) => [C + Math.cos(angle(i)) * (v / 10) * R, C + Math.sin(angle(i)) * (v / 10) * R];
   const shown = series.filter((s) => SKILLS.some(({ key }) => s.values[key] != null));
+
+  const data = {
+    labels: SKILLS.map((s) => s.label),
+    datasets: shown.map((s) => ({
+      label: s.name,
+      data: SKILLS.map(({ key }) => s.values[key]),
+      borderColor: `rgb(${COLORS[s.slot]})`,
+      backgroundColor: `rgb(${COLORS[s.slot]} / 18%)`,
+      pointBackgroundColor: `rgb(${COLORS[s.slot]})`,
+      pointBorderColor: '#fff',
+      fill: true,
+      spanGaps: true,
+    })),
+  };
 
   return (
     <figure className="chart chart--radar">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="Навички гравця">
-        {[2, 4, 6, 8, 10].map((v) => (
-          <polygon key={v} className="chart__grid" points={SKILLS.map((_, i) => pt(i, v).join(',')).join(' ')} fill="none" />
-        ))}
-        {SKILLS.map((s, i) => {
-          const [ex, ey] = pt(i, 10);
-          const [lx, ly] = pt(i, 12.3);
-          return (
-            <g key={s.key}>
-              <line className="chart__grid" x1={C} y1={C} x2={ex} y2={ey} />
-              <text className="chart__axis" x={lx} y={ly + 4} textAnchor={Math.abs(lx - C) < 4 ? 'middle' : lx > C ? 'start' : 'end'}>
-                {s.label}
-              </text>
-            </g>
-          );
-        })}
-        {shown.map((s) => (
-          <g key={s.name} className={`radar radar--${s.slot}`}>
-            <polygon points={SKILLS.map(({ key }, i) => pt(i, s.values[key] ?? 0).join(',')).join(' ')} />
-            {SKILLS.map(({ key, label }, i) =>
-              s.values[key] == null ? null : (
-                <circle key={key} cx={pt(i, s.values[key]!)[0]} cy={pt(i, s.values[key]!)[1]} r={4}>
-                  <title>{`${s.name} · ${label}: ${s.values[key]}`}</title>
-                </circle>
-              ),
-            )}
-          </g>
-        ))}
-      </svg>
-      {shown.length > 1 && (
-        <figcaption className="chart__legend">
-          {shown.map((s) => (
-            <span key={s.name}>
-              <i className={`sw sw--s${s.slot}`} /> {s.name}
-            </span>
-          ))}
-        </figcaption>
-      )}
+      <div className="radar-canvas">
+        <Radar data={data} options={OPTIONS} aria-label="Радар навичок гравця" role="img" />
+      </div>
       <table className="radar-table">
         <thead>
           <tr>

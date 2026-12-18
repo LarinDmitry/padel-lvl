@@ -54,9 +54,11 @@ export function PlayersPage() {
 
   const visible = useMemo(() => {
     if (!players) return [];
-    const q = query.trim().toLowerCase().replace(/^@/, '');
+    // каждое слово запроса — в имени, нике или городе, в любом порядке («ларін дмитро» = «Дмитро Ларін»)
+    const tokens = query.toLowerCase().split(/\s+/).map((t) => t.replace(/^@/, '')).filter(Boolean);
     const filtered = players.filter((p) => {
-      if (q && !p.full_name.toLowerCase().includes(q) && !p.telegram.includes(q) && !(p.city ?? '').toLowerCase().includes(q)) return false;
+      const hay = `${p.full_name} ${p.telegram} ${p.city ?? ''}`.toLowerCase();
+      if (tokens.some((t) => !hay.includes(t))) return false;
       if (levelFilter && Math.round(p.system ?? -1) !== Number(levelFilter)) return false;
       if (flaggedOnly && !p.flags.length && !p.mismatch) return false;
       return true;
@@ -121,7 +123,7 @@ export function PlayersPage() {
       )}
 
       <div className="toolbar">
-        <input className="search" type="search" placeholder="Пошук за ім'ям, @telegram, містом" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="search" type="search" placeholder="Пошук: ім'я, прізвище, @нік, місто" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} aria-label="Фільтр за рівнем системи">
           <option value="">Усі рівні</option>
           {LEVELS.map((l) => (
@@ -169,7 +171,11 @@ export function PlayersPage() {
             </thead>
             <tbody>
               {pageRows.map((p) => (
-                <tr key={p.id} onClick={() => (location.hash = href.player(p.id))}>
+                <tr
+                  key={p.id}
+                  className={p.flags.length || p.mismatch ? 'row--flagged' : undefined}
+                  onClick={() => (location.hash = href.player(p.id))}
+                >
                   <td className="player-cell">
                     <Avatar src={p.photo_url} name={p.full_name} />
                     <div>
