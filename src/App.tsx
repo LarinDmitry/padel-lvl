@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Avatar } from './components/Avatar';
+import { TestAccounts } from './components/TestAccounts';
 import { useAuth } from './lib/auth';
 import { href, useRoute } from './lib/router';
 import { PlayersPage } from './pages/PlayersPage';
@@ -13,11 +14,10 @@ const ProPage = lazy(() => import('./pages/ProPage').then((m) => ({ default: m.P
 const CheckPage = lazy(() => import('./pages/CheckPage').then((m) => ({ default: m.CheckPage })));
 const ModerationPage = lazy(() => import('./pages/ModerationPage').then((m) => ({ default: m.ModerationPage })));
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
-const QaPage = lazy(() => import('./pages/QaPage').then((m) => ({ default: m.QaPage })));
 
 export function App() {
   const route = useRoute();
-  const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout, qaOrigin, returnFromQa } = useAuth();
+  const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout } = useAuth();
   const isQa = !!profile?.telegram.startsWith('qa_');
 
   const nav = (names: string[], link: string, label: string) => (
@@ -41,7 +41,6 @@ export function App() {
           {isAdmin && nav(['moderation'], href.moderation(), 'Модерація')}
           {isSuperAdmin && nav(['superadmin'], href.superadmin(), 'Суперадмін')}
           {nav(['about'], href.about(), 'Про проєкт')}
-          {(isSuperAdmin || qaOrigin) && nav(['qa'], href.qa(), 'Тест-вхід')}
         </nav>
         <div className="userbox">
           {session && profile ? (
@@ -65,15 +64,8 @@ export function App() {
       </header>
       {isQa && (
         <div className="qa-banner" role="status">
-          Тестовий акаунт <b>@{profile!.telegram}</b>
-          {qaOrigin && (
-            <>
-              {' '}· <a href={href.qa()}>змінити роль</a> ·{' '}
-              <button type="button" className="linklike" onClick={() => void returnFromQa().then(() => (location.hash = href.qa()))}>
-                повернутися до @{qaOrigin}
-              </button>
-            </>
-          )}
+          Тестовий акаунт <b>{profile!.display_name}</b> (@{profile!.telegram})
+          <TestAccounts compact />
         </div>
       )}
       <main>
@@ -87,7 +79,6 @@ export function App() {
         {route.name === 'moderation' && <ModerationPage />}
         {route.name === 'check' && <CheckPage />}
         {route.name === 'about' && <AboutPage />}
-        {route.name === 'qa' && <QaPage />}
         </Suspense>
       </main>
       <footer className="footer muted small">Padel LVL · відкрита база рівнів гравців у падел</footer>

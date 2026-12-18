@@ -3,6 +3,7 @@ import { addAdmin, grantPro, listAdmins, listPlayers, listPro, removeAdmin, revo
 import { listOrders, paymentsEnabled, setPaymentsEnabled, type OrderEntry } from '../lib/api';
 import { recompressPhoto } from '../lib/image';
 import { useAuth } from '../lib/auth';
+import { TestAccounts } from '../components/TestAccounts';
 import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
 import { normalizeTelegram } from '../lib/telegram';
@@ -138,6 +139,15 @@ export function SuperAdminPage() {
       <ProSection />
       <PaymentsSection />
       <PhotosSection />
+      <section className="superadmin-section">
+        <h2>Тестові акаунти</h2>
+        <p className="hint">
+          Вхід без Telegram, щоб перевірити, що бачить кожна роль. Pro й права адміністратора їм видаються тут, як звичайним
+          користувачам. Тестових гравців бачать лише тестові акаунти й суперадмін; оцінювати й коментувати вони можуть лише
+          одне одного. Повернутися до свого акаунта — у жовтій смузі вгорі.
+        </p>
+        <TestAccounts />
+      </section>
     </div>
   );
 }

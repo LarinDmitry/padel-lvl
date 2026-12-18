@@ -340,7 +340,8 @@ export async function findPlayer(query: string): Promise<Player[]> {
   const tokens = query
     .toLowerCase()
     .split(/\s+/)
-    .map((t) => t.replace(/^@/, '').replace(/[%,()"*\\]/g, ''))
+    // только буквы, цифры, _ ' - : остальное могло бы сломать синтаксис фильтра PostgREST в .or()
+    .map((t) => t.replace(/^@/, '').replace(/[^\p{L}\p{N}_'’-]/gu, ''))
     .filter(Boolean);
   if (tokens.join('').length < 2) return [];
   let req = db().from('players').select('*');
@@ -390,6 +391,13 @@ export async function listComments(playerId: string): Promise<PlayerComment[]> {
   const { data, error } = await db().rpc('player_comments_list', { p_player: playerId });
   fail(error);
   return (data ?? []) as PlayerComment[];
+}
+
+/** Сколько видимых отзывов о гравці (доступно всем: тизер для Free). */
+export async function countComments(playerId: string): Promise<number> {
+  const { data, error } = await db().rpc('player_comments_count', { p_player: playerId });
+  fail(error);
+  return Number(data ?? 0);
 }
 
 /** Свой отзыв (читает автор, даже без Pro). */

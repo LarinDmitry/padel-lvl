@@ -92,9 +92,7 @@ export function CheckPage() {
           Вставте список заявлених пар і виберіть категорію турніру — сервіс знайде кожного гравця в базі й покаже, чий рівень
           від спільноти вищий або нижчий за категорію, хто має позначки й хто заявлений кілька разів.
         </p>
-        <p className="hint">
-          Доступно в <a href={href.pro()}>Pro</a>.{!session && ' Спочатку увійдіть через Telegram.'}
-        </p>
+        {!session && <p className="hint">Спочатку увійдіть через Telegram.</p>}
         {!session && <TelegramLogin />}
         {session && (
           <a className="btn btn--primary" href={href.pro()}>

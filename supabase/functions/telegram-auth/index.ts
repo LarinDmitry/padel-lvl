@@ -43,7 +43,8 @@ Deno.serve(async (req) => {
     for (const [k, v] of Object.entries(raw)) if (v !== undefined && v !== null) data[k] = String(v);
 
     if (!(await verifyTelegram(data, botToken))) return json({ error: 'Підпис Telegram не сходиться' }, 401);
-    if (Date.now() / 1000 - Number(data.auth_date) > 86400) return json({ error: 'Дані входу застаріли, спробуйте ще раз' }, 401);
+    // данные входа одноразовые по смыслу: принимаем только свежие (час), чтобы перехваченную ссылку нельзя было использовать потом
+    if (Date.now() / 1000 - Number(data.auth_date) > 3600) return json({ error: 'Дані входу застаріли, спробуйте ще раз' }, 401);
 
     const username = (data.username ?? '').toLowerCase();
     if (!/^[a-z0-9_]{4,32}$/.test(username)) {

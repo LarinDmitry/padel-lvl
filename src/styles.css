@@ -476,3 +476,24 @@ td.right { text-align: right; }
 .form__footer { position: sticky; bottom: 0; background: var(--card); padding: .7rem 0 .2rem; margin-top: .2rem; border-top: 1px solid var(--line); z-index: 2; }
 .tg-login { align-items: flex-start; }
 .card.add-admin { padding: 1rem 1.25rem; }
+
+/* Виджет Telegram сам задаёт ширину iframe и иногда занижает её («Увійти через Telegram» обрезается) */
+.tg-login iframe { min-width: 240px; }
+
+/* «Про проєкт»: три тези */
+.about-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; margin: 1rem 0 1.5rem; }
+.about-point { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: .9rem 1rem; border-top: 3px solid var(--accent); }
+.about-point b { display: block; margin-bottom: .3rem; }
+.about-point p { margin: 0; color: var(--muted); font-size: .92rem; }
+
+/* Відгуки для Free: скільки їх є і що вони в Pro */
+.comments-teaser { position: relative; border: 1px dashed var(--line); border-radius: var(--radius); padding: .8rem 1rem; }
+.comments-teaser__fake { filter: blur(5px); user-select: none; pointer-events: none; color: var(--muted); margin: 0 0 .4rem; }
+.comments-teaser__cta { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; justify-content: space-between; }
+.comments-count { font-weight: 400; color: var(--muted); font-size: .9rem; margin-left: .3rem; }
+
+/* История уровня: плавная линия по дням */
+.chart__area { fill: var(--series-1); opacity: .08; stroke: none; }
+.chart__line--tail { stroke-dasharray: 4 4; opacity: .55; }
+.chart__hit { fill: transparent; cursor: pointer; }
+.chart__point:hover .chart__dot { r: 7; }

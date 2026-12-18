@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   castSkills,
+  countComments,
   findPlayer,
   getLevelHistory,
   getMyComment,
@@ -13,7 +14,7 @@ import {
   type SkillsSummary,
   type VoteEvent,
 } from '../lib/api';
-import { fmtDate } from '../lib/format';
+import { fmtDate, plural } from '../lib/format';
 import { href } from '../lib/router';
 import { emptySkills, hasAnySkill, missingSkills, type Skills } from '../lib/skills';
 import type { Player, PlayerRow, Voter } from '../lib/types';
@@ -50,7 +51,7 @@ export function PlayerAnalytics(props: Props) {
             <HistoryBlock playerId={player.id} />
           </section>
           <section className="card">
-            <h2>Самооцінка проти оцінок</h2>
+            <h2>Оцінка системи проти оточуючих</h2>
             {voters ? (
               <StripPlot votes={voters.map((v) => v.level)} self={player.self_level} system={player.system} />
             ) : (
@@ -87,9 +88,6 @@ export function PlayerAnalytics(props: Props) {
       </section>
 
       <section className="card">
-        <h2>
-          Відгуки {!isPro && !isAdmin && <span className="pro-tag">PRO</span>}
-        </h2>
         <Comments playerId={player.id} uid={uid} canWrite={canRate} canRead={isPro || isAdmin} canHide={isSuperAdmin} />
       </section>
     </div>
@@ -276,6 +274,7 @@ function RateSkills({ playerId, uid }: { playerId: string; uid: string }) {
 
 function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: string; uid?: string; canWrite: boolean; canRead: boolean; canHide: boolean }) {
   const [list, setList] = useState<PlayerComment[] | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
   const [mine, setMine] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState(false);
@@ -284,6 +283,7 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
 
   const load = async () => {
     if (canRead) setList(await listComments(playerId).catch(() => []));
+    else setTotal(await countComments(playerId).catch(() => null));
     if (uid && canWrite) {
       const m = await getMyComment(playerId, uid);
       setMine(m);
@@ -308,8 +308,16 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
     }
   };
 
+  const count = canRead ? list?.length ?? null : total;
+  // для Free: сколько отзывов оставили другие (свой он и так видит)
+  const others = total == null ? 0 : Math.max(0, total - (mine != null ? 1 : 0));
+
   return (
     <>
+      <h2>
+        Відгуки {!canRead && <span className="pro-tag">PRO</span>}
+        {count != null && count > 0 && <span className="comments-count">{count}</span>}
+      </h2>
       {canWrite &&
         (editing || mine == null ? (
           <div className="comment">
@@ -350,7 +358,33 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
           )
         ))}
       {error && <p className="error small">{error}</p>}
-      {!canRead && <p className="hint">Відгуки інших гравців бачать користувачі <a href={href.pro()}>Pro</a>.</p>}
+      {!canRead && total != null && (
+        <div className="comments-teaser">
+          {others > 0 &&
+            FAKE_COMMENTS.slice(0, Math.min(others, FAKE_COMMENTS.length)).map((t, i) => (
+              <p key={i} className="comments-teaser__fake" aria-hidden>
+                {t}
+              </p>
+            ))}
+          <div className="comments-teaser__cta">
+            <span className="small">
+              {others > 0 ? (
+                <>
+                  Інші гравці залишили про нього <b>{others}</b> {plural(others, ['відгук', 'відгуки', 'відгуків'])}. Прочитати їх
+                  можна в Pro.
+                </>
+              ) : (
+                'Відгуків від інших гравців поки немає. Коли вони з’являться, прочитати їх можна буде в Pro.'
+              )}
+            </span>
+            {others > 0 && (
+              <a className="btn btn--primary btn--sm" href={href.pro()}>
+                Оформити Pro
+              </a>
+            )}
+          </div>
+        </div>
+      )}
       {canRead && list && list.length === 0 && <p className="hint">Відгуків поки немає.</p>}
       {canRead &&
         list?.map((c) => (
@@ -394,6 +428,13 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
     </>
   );
 }
+
+// Размытые «заглушки» вместо текста отзывов: настоящий текст Free-пользователю не передаётся.
+const FAKE_COMMENTS = [
+  'Сильний біля сітки, добре читає гру суперника й рідко помиляється на прийомі.',
+  'Стабільний у захисті, але в атаці інколи поспішає з ударом.',
+  'Приємний партнер, грає тактично й підказує під час розіграшу.',
+];
 
 /** «Видалити» в два кроки: щоб відгук не зник від випадкового кліку. */
 function ConfirmDelete({ disabled, onConfirm }: { disabled: boolean; onConfirm: () => void }) {

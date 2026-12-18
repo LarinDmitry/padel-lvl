@@ -10,7 +10,6 @@ export type Route =
   | { name: 'superadmin' }
   | { name: 'moderation' }
   | { name: 'check' }
-  | { name: 'qa' }
   | { name: 'about' };
 
 export function parseRoute(hash: string): Route {
@@ -19,7 +18,7 @@ export function parseRoute(hash: string): Route {
   if (head === 'player' && arg) return { name: 'player', id: decodeURIComponent(arg) };
   // возврат со страницы оплаты: #/pro/order/<id>
   if (head === 'pro' && arg === 'order' && arg2) return { name: 'pro', order: decodeURIComponent(arg2) };
-  if (head === 'me' || head === 'levels' || head === 'pro' || head === 'superadmin' || head === 'moderation' || head === 'check' || head === 'qa' || head === 'about') return { name: head };
+  if (head === 'me' || head === 'levels' || head === 'pro' || head === 'superadmin' || head === 'moderation' || head === 'check' || head === 'about') return { name: head };
   return { name: 'players' };
 }
 
@@ -46,6 +45,5 @@ export const href = {
   superadmin: () => '#/superadmin',
   moderation: () => '#/moderation',
   check: () => '#/check',
-  qa: () => '#/qa',
   about: () => '#/about',
 };
