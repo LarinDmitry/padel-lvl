@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import { Avatar } from './components/Avatar';
-import { qaLoginUntil } from './lib/api';
 import { useAuth } from './lib/auth';
 import { href, useRoute } from './lib/router';
 import { PlayersPage } from './pages/PlayersPage';
@@ -18,14 +17,8 @@ const QaPage = lazy(() => import('./pages/QaPage').then((m) => ({ default: m.QaP
 
 export function App() {
   const route = useRoute();
-  const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout } = useAuth();
+  const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout, qaOrigin, returnFromQa } = useAuth();
   const isQa = !!profile?.telegram.startsWith('qa_');
-  const [qaOpen, setQaOpen] = useState(false);
-  useEffect(() => {
-    qaLoginUntil()
-      .then((u) => setQaOpen(!!u && Date.parse(u) > Date.now()))
-      .catch(() => undefined);
-  }, []);
 
   const nav = (names: string[], link: string, label: string) => (
     <a href={link} className={names.includes(route.name) ? 'active' : ''}>
@@ -48,7 +41,7 @@ export function App() {
           {isAdmin && nav(['moderation'], href.moderation(), 'Модерація')}
           {isSuperAdmin && nav(['superadmin'], href.superadmin(), 'Суперадмін')}
           {nav(['about'], href.about(), 'Про проєкт')}
-          {(qaOpen || isSuperAdmin || isQa) && nav(['qa'], href.qa(), 'Тест-вхід')}
+          {(isSuperAdmin || qaOrigin) && nav(['qa'], href.qa(), 'Тест-вхід')}
         </nav>
         <div className="userbox">
           {session && profile ? (
@@ -72,7 +65,15 @@ export function App() {
       </header>
       {isQa && (
         <div className="qa-banner" role="status">
-          Тестовий акаунт <b>@{profile!.telegram}</b> · <a href={href.qa()}>змінити роль</a>
+          Тестовий акаунт <b>@{profile!.telegram}</b>
+          {qaOrigin && (
+            <>
+              {' '}· <a href={href.qa()}>змінити роль</a> ·{' '}
+              <button type="button" className="linklike" onClick={() => void returnFromQa().then(() => (location.hash = href.qa()))}>
+                повернутися до @{qaOrigin}
+              </button>
+            </>
+          )}
         </div>
       )}
       <main>

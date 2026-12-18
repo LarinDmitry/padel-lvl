@@ -221,10 +221,6 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   return (data as Profile) ?? null;
 }
 
-export async function activateTestPro(): Promise<void> {
-  const { error } = await db().rpc('activate_test_pro');
-  fail(error);
-}
 
 export interface AdminEntry {
   telegram: string;
@@ -449,13 +445,4 @@ export async function playerByTelegram(telegram: string): Promise<Pick<Player, '
 
 // ---------- Тестовый вход (QA) ----------
 
-export async function qaLoginUntil(): Promise<string | null> {
-  const { data } = await db().rpc('qa_login_until');
-  return (data as string | null) ?? null;
-}
 
-export async function setQaLogin(minutes: number): Promise<string | null> {
-  const { data, error } = await db().rpc('superadmin_set_qa_login', { p_minutes: minutes });
-  fail(error);
-  return (data as string | null) ?? null;
-}

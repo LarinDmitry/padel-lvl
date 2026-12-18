@@ -24,8 +24,12 @@ interface AuthState {
   isAdmin: boolean;
   isSuperAdmin: boolean;
   loginWithTelegram: (data: TelegramAuthData) => Promise<void>;
-  /** Тестовый вход (QA) в аккаунт qa_*; работает, пока суперадмин открыл окно. */
+  /** Тестовый вход (QA) в аккаунт qa_*: только суперадмин; его сессия запоминается для возврата. */
   loginAsQa: (telegram: string, name?: string) => Promise<void>;
+  /** Ник суперадмина, из-под которого открыт тестовый аккаунт (null — обычный режим). */
+  qaOrigin: string | null;
+  /** Вернуться из тестового аккаунта в аккаунт суперадмина. */
+  returnFromQa: () => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   /** Ошибка входа через Telegram (после возврата с редиректа). */
@@ -36,6 +40,21 @@ const AuthContext = createContext<AuthState | null>(null);
 
 const TG_FIELDS = ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date', 'hash'] as const;
 export const TG_RETURN_KEY = 'padel-lvl:tg-return';
+
+// Сессия суперадмина на время работы под тестовым аккаунтом (refresh-токен хранится там же, где Supabase
+// хранит саму сессию, — в localStorage этого origin). Удаляется при возврате и при выходе.
+const QA_ORIGIN_KEY = 'padel-lvl:qa-origin';
+interface QaOrigin {
+  telegram: string;
+  refresh_token: string;
+}
+const readOrigin = (): QaOrigin | null => {
+  try {
+    return JSON.parse(localStorage.getItem(QA_ORIGIN_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Виджет Telegram с data-onauth выполняет строку через eval — это запрещено нашей CSP.
@@ -63,6 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [myPlayer, setMyPlayer] = useState<Player | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [qaOrigin, setQaOrigin] = useState<QaOrigin | null>(readOrigin);
+  const saveOrigin = (o: QaOrigin | null) => {
+    if (o) localStorage.setItem(QA_ORIGIN_KEY, JSON.stringify(o));
+    else localStorage.removeItem(QA_ORIGIN_KEY);
+    setQaOrigin(o);
+  };
 
   const loadUser = useCallback(async (s: Session | null) => {
     setSession(s);
@@ -87,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [loadUser]);
 
-  const exchange = async (fn: string, body: Record<string, unknown>) => {
+  const exchange = async (fn: string, body: Record<string, unknown>, beforeVerify?: () => Promise<void>) => {
     const sb = getSupabase();
     const { data: res, error } = await sb.functions.invoke(fn, { body });
     if (error) {
@@ -100,6 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       throw new Error(msg);
     }
+    if (beforeVerify) await beforeVerify();
     const { error: otpError } = await sb.auth.verifyOtp({ token_hash: res.token_hash, type: 'magiclink' });
     if (otpError) throw new Error(otpError.message);
   };
@@ -107,12 +133,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginWithTelegram = (data: TelegramAuthData) => exchange('telegram-auth', { ...data });
 
   const loginAsQa = async (telegram: string, name?: string) => {
-    await getSupabase().auth.signOut();
-    await exchange('qa-login', { telegram, name });
+    const sb = getSupabase();
+    let origin = readOrigin();
+    if (!profile?.is_superadmin) {
+      // уже под тестовым аккаунтом: на время вызова возвращаем сессию суперадмина (функция проверяет его JWT)
+      if (!origin) throw new Error('Тестовий вхід доступний лише суперадміністратору');
+      const { data, error } = await sb.auth.refreshSession({ refresh_token: origin.refresh_token });
+      if (error || !data.session) {
+        saveOrigin(null);
+        throw new Error('Сесія суперадміністратора завершилась — увійдіть через Telegram');
+      }
+      origin = { ...origin, refresh_token: data.session.refresh_token };
+    }
+    const keep = origin;
+    await exchange('qa-login', { telegram, name }, async () => {
+      // запоминаем самый свежий refresh-токен суперадмина прямо перед переключением
+      const { data } = await sb.auth.getSession();
+      if (data.session && (profile?.is_superadmin || keep)) {
+        saveOrigin({ telegram: keep?.telegram ?? profile!.telegram, refresh_token: data.session.refresh_token });
+      }
+    });
+  };
+
+  const returnFromQa = async () => {
+    const origin = readOrigin();
+    if (!origin) return;
+    const sb = getSupabase();
+    await sb.auth.signOut({ scope: 'local' });
+    saveOrigin(null);
+    const { error } = await sb.auth.refreshSession({ refresh_token: origin.refresh_token });
+    if (error) throw new Error('Сесія суперадміністратора завершилась — увійдіть через Telegram');
   };
 
   const logout = async () => {
-    await getSupabase().auth.signOut();
+    saveOrigin(null);
+    await getSupabase().auth.signOut({ scope: 'local' });
   };
 
   const refresh = async () => {
@@ -132,6 +187,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isSuperAdmin: !!profile?.is_superadmin,
         loginWithTelegram,
         loginAsQa,
+        qaOrigin: qaOrigin?.telegram ?? null,
+        returnFromQa,
         logout,
         refresh,
         authError,

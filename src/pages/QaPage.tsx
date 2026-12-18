@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
-import { qaLoginUntil, setQaLogin } from '../lib/api';
+import { useState } from 'react';
 import { useAuth } from '../lib/auth';
-import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
 
-// Тестовый вход: переключение между тестовыми ролями без Telegram.
-// Работает, только пока суперадмин открыл окно (до 24 ч). Реальные аккаунты и суперадмины недоступны.
+// Тестовый вход: суперадмин переключается в тестовые роли без Telegram и возвращается обратно.
+// Сервер (функция qa-login) проверяет JWT суперадмина; пускает только в аккаунты qa_*.
 
 const ROLES: Array<{ tg: string; label: string; note: string }> = [
   { tg: 'qa_free_1', label: 'Free 1', note: 'Free, є свій профіль' },
@@ -17,18 +15,20 @@ const ROLES: Array<{ tg: string; label: string; note: string }> = [
 ];
 
 export function QaPage() {
-  const { profile, isSuperAdmin, loginAsQa } = useAuth();
-  const [until, setUntil] = useState<string | null | undefined>(undefined);
+  const { profile, isSuperAdmin, loginAsQa, qaOrigin, returnFromQa } = useAuth();
   const [suffix, setSuffix] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    qaLoginUntil().then(setUntil).catch(() => setUntil(null));
-  }, []);
-
-  const open = until != null && Date.parse(until) > Date.now();
+  if (!isSuperAdmin && !qaOrigin) {
+    return (
+      <div className="page narrow">
+        <h1>Тестовий вхід</h1>
+        <p className="hint">Доступно лише суперадміністратору.</p>
+      </div>
+    );
+  }
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -54,77 +54,53 @@ export function QaPage() {
     <div className="page narrow">
       <h1>Тестовий вхід</h1>
       <p className="hint">
-        Перемикання між тестовими ролями без Telegram — для перевірки інтерфейсу. Працює лише з тестовими акаунтами <code>qa_*</code> і лише
-        поки суперадміністратор відкрив вікно. Справжні акаунти й суперадміністратори тут недоступні.
+        Перемикання між тестовими ролями без Telegram — щоб перевірити, що бачить кожна роль. Лише тестові акаунти <code>qa_*</code>. Ваш
+        акаунт запам'ятовується: повернутися можна кнопкою нижче або в жовтій смузі вгорі.
       </p>
 
-      <div className="card">
-        <p>
-          Стан:{' '}
-          {until === undefined ? (
-            <span className="muted">перевіряємо…</span>
-          ) : open ? (
-            <b className="ok">відкрито до {fmtDate(until)}</b>
-          ) : (
-            <b>вимкнено</b>
-          )}
-        </p>
-        {isSuperAdmin && (
-          <div className="row gap wrap">
-            <button className="btn" disabled={busy} onClick={() => run(async () => setUntil(await setQaLogin(60)))}>
-              Відкрити на 1 год
-            </button>
-            <button className="btn" disabled={busy} onClick={() => run(async () => setUntil(await setQaLogin(240)))}>
-              На 4 год
-            </button>
-            {open && (
-              <button className="btn btn--ghost" disabled={busy} onClick={() => run(async () => setUntil(await setQaLogin(0)))}>
-                Закрити
-              </button>
-            )}
-          </div>
-        )}
-        {isSuperAdmin && (
-          <p className="hint">Після перемикання ви вийдете зі свого акаунта; повернутися — звичайним входом через Telegram.</p>
-        )}
+      {qaOrigin && (
+        <div className="card row between wrap gap">
+          <span>
+            Зараз ви — <b>@{profile?.telegram}</b>
+          </span>
+          <button className="btn btn--primary" disabled={busy} onClick={() => run(returnFromQa)}>
+            Повернутися до @{qaOrigin}
+          </button>
+        </div>
+      )}
+
+      <h2>Увійти як</h2>
+      <div className="qa-roles">
+        {ROLES.map((r) => (
+          <button
+            key={r.tg}
+            className={`btn qa-role${profile?.telegram === r.tg ? ' qa-role--current' : ''}`}
+            disabled={busy || profile?.telegram === r.tg}
+            onClick={() => switchTo(r.tg)}
+          >
+            <b>{r.label}</b>
+            <span className="muted small">
+              @{r.tg} · {r.note}
+            </span>
+          </button>
+        ))}
       </div>
 
-      {open && (
-        <>
-          <h2>Увійти як</h2>
-          <div className="qa-roles">
-            {ROLES.map((r) => (
-              <button
-                key={r.tg}
-                className={`btn qa-role${profile?.telegram === r.tg ? ' qa-role--current' : ''}`}
-                disabled={busy}
-                onClick={() => switchTo(r.tg)}
-              >
-                <b>{r.label}</b>
-                <span className="muted small">
-                  @{r.tg} · {r.note}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <h2>Новий користувач</h2>
-          <p className="hint">Як перший вхід через Telegram: акаунт без профілю гравця. Якщо гравця з таким ніком уже внесли — профіль стане його.</p>
-          <form
-            className="card add-admin"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (suffix) void switchTo(newNick, name || undefined);
-            }}
-          >
-            <input value={suffix} placeholder="суфікс ніку, напр. anna" onChange={(e) => setSuffix(e.target.value)} aria-label="Суфікс ніку" />
-            <input value={name} placeholder="Ім'я (необов'язково)" onChange={(e) => setName(e.target.value)} aria-label="Ім'я" />
-            <button type="submit" className="btn btn--primary" disabled={busy || !suffix}>
-              Увійти як @{newNick}
-            </button>
-          </form>
-        </>
-      )}
+      <h2>Новий користувач</h2>
+      <p className="hint">Як перший вхід через Telegram: акаунт без профілю гравця. Якщо гравця з таким ніком уже внесли — профіль стане його.</p>
+      <form
+        className="card add-admin"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (suffix) void switchTo(newNick, name || undefined);
+        }}
+      >
+        <input value={suffix} placeholder="суфікс ніку, напр. anna" onChange={(e) => setSuffix(e.target.value)} aria-label="Суфікс ніку" />
+        <input value={name} placeholder="Ім'я (необов'язково)" onChange={(e) => setName(e.target.value)} aria-label="Ім'я" />
+        <button type="submit" className="btn btn--primary" disabled={busy || !suffix}>
+          Увійти як @{newNick}
+        </button>
+      </form>
       {error && <p className="error">{error}</p>}
     </div>
   );

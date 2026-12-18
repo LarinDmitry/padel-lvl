@@ -1,8 +1,8 @@
-// Тестовый вход (QA) для проверки интерфейса по ролям.
-// Работает, только пока суперадмин открыл окно (app_settings.qa_login_until > now, до 24 ч).
+// Тестовый вход (QA) для проверки интерфейса по ролям. Только для суперадмина:
+// вызов должен нести JWT суперадмина (Authorization: Bearer …), иначе 403.
 // Пускает лишь в тестовые аккаунты: qa_free_N, qa_pro_N, qa_admin_N и новые qa_ui_* (суперадминов — никогда).
 // Для qa_ui_* без аккаунта создаёт нового пользователя — как первый вход через Telegram.
-// Verify JWT выключен: вызывается до входа. Перед продакшеном функцию удалить.
+// Перед продакшеном функцию удалить.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const CORS = {
@@ -24,9 +24,12 @@ Deno.serve(async (req) => {
       auth: { persistSession: false },
     });
 
-    const { data: setting } = await admin.from('app_settings').select('value').eq('key', 'qa_login_until').maybeSingle();
-    const until = typeof setting?.value === 'string' ? Date.parse(setting.value) : NaN;
-    if (!(until > Date.now())) return json({ error: 'Тестовий вхід вимкнено' }, 403);
+    // кто вызывает: только суперадмин
+    const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const { data: caller } = jwt ? await admin.auth.getUser(jwt) : { data: { user: null } };
+    if (!caller?.user) return json({ error: 'Тестовий вхід доступний лише суперадміністратору' }, 403);
+    const { data: me } = await admin.from('profiles').select('is_superadmin').eq('id', caller.user.id).maybeSingle();
+    if (!me?.is_superadmin) return json({ error: 'Тестовий вхід доступний лише суперадміністратору' }, 403);
 
     const body = await req.json().catch(() => ({}));
     const nick = String(body?.telegram ?? '').trim().toLowerCase().replace(/^@/, '');
@@ -62,7 +65,7 @@ Deno.serve(async (req) => {
     if (!email) return json({ error: 'У тестового акаунта немає email' }, 500);
     const { data: link, error: linkErr } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
     if (linkErr) throw linkErr;
-    return json({ token_hash: link.properties.hashed_token, until: new Date(until).toISOString() });
+    return json({ token_hash: link.properties.hashed_token });
   } catch (e) {
     return json({ error: (e as Error).message ?? String(e) }, 500);
   }
