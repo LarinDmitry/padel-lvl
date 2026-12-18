@@ -5,9 +5,9 @@ import { href } from '../lib/router';
 // Тестовые аккаунты для проверки интерфейса по ролям. Входит только суперадмин (функция qa-login проверяет его JWT);
 // обычным пользователям эти аккаунты и их профили не видны.
 export const TEST_ROLES: Array<{ tg: string; label: string; note: string }> = [
-  { tg: 'qa_free_1', label: 'Тест Free', note: 'звичайний користувач' },
-  { tg: 'qa_pro_1', label: 'Тест Pro', note: 'з підпискою Pro' },
-  { tg: 'qa_admin_1', label: 'Тест Admin', note: 'адміністратор' },
+  { tg: 'qa_free_1', label: 'Тест Free', note: 'чистий акаунт' },
+  { tg: 'qa_pro_1', label: 'Тест Pro', note: 'чистий; Pro видайте в розділі Pro' },
+  { tg: 'qa_admin_1', label: 'Тест Admin', note: 'чистий; права видайте вище' },
 ];
 
 /** Кнопки «Увійти як …». compact — для жёлтой полосы вверху, когда уже открыт тестовый аккаунт. */
