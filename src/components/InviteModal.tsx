@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import { useState } from 'react';
 import { href } from '../lib/router';
 import { telegramUrl } from '../lib/telegram';
@@ -15,6 +16,7 @@ export function InviteModal({ player, onClose }: { player: Player; onClose: () =
 
   const copy = async () => {
     await navigator.clipboard.writeText(`${text} ${url}`);
+    track('invite_share', { via: 'copy' });
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -30,7 +32,7 @@ export function InviteModal({ player, onClose }: { player: Player; onClose: () =
           {text} <span className="invite-preview__url">{url}</span>
         </div>
         <div className="row gap wrap">
-          <a className="btn btn--primary" href={share} target="_blank" rel="noreferrer">
+          <a className="btn btn--primary" href={share} target="_blank" rel="noreferrer" onClick={() => track('invite_share', { via: 'telegram' })}>
             Надіслати в Telegram
           </a>
           <button className="btn" onClick={copy}>

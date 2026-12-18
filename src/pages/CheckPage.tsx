@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { TelegramLogin } from '../components/TelegramLogin';
@@ -125,6 +126,13 @@ function CheckTool() {
       .filter(Boolean)
       .map((line) => line.split(/\s+(?:\/|\+|—|–|-|&)\s+|\s*;\s*/).filter(Boolean).slice(0, 2).map((q) => findOne(q, players)));
   }, [text, players]);
+
+  // аналитика: одна «проверка» после паузы в наборе текста
+  useEffect(() => {
+    if (!rows.length) return;
+    const t = setTimeout(() => track('check_run', { lines: rows.length, category }), 2500);
+    return () => clearTimeout(t);
+  }, [rows.length, category]);
 
   const summary = useMemo(() => {
     const all = rows.flat();

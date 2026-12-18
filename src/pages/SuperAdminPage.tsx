@@ -3,6 +3,7 @@ import { addAdmin, grantPro, listAdmins, listPlayers, listPro, removeAdmin, revo
 import { listOrders, paymentsEnabled, setPaymentsEnabled, type OrderEntry } from '../lib/api';
 import { recompressPhoto } from '../lib/image';
 import { useAuth } from '../lib/auth';
+import { AnalyticsPanel } from '../components/AnalyticsPanel';
 import { TestAccounts } from '../components/TestAccounts';
 import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
@@ -56,6 +57,8 @@ export function SuperAdminPage() {
   return (
     <div className="page narrow">
       <h1>Суперадмін</h1>
+      <AnalyticsPanel />
+      <section className="superadmin-section">
       <div className="row between">
         <h2>Адміністратори</h2>
         {!adding && (
@@ -136,6 +139,7 @@ export function SuperAdminPage() {
           </table>
         </div>
       )}
+      </section>
       <ProSection />
       <PaymentsSection />
       <PhotosSection />

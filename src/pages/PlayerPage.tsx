@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagsPanel } from '../components/Flags';
@@ -33,6 +34,11 @@ export function PlayerPage({ id }: { id: string }) {
   const [audio, setAudio] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const cameByInvite = location.hash.endsWith('/invite');
+
+  useEffect(() => {
+    if (cameByInvite) track('invite_open');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   useEffect(() => {
     if (sessionStorage.getItem('padel-lvl:invite') === id) {

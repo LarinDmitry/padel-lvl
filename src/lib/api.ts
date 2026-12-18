@@ -553,3 +553,33 @@ export async function setPaymentsEnabled(enabled: boolean): Promise<boolean> {
   fail(error);
   return data === true;
 }
+
+// ============ Аналитика (суперадмин) ============
+export interface AnalyticsDay {
+  d: string;
+  visitors: number;
+  users: number;
+  views: number;
+  votes: number;
+  skills: number;
+  comments: number;
+  new_users: number;
+}
+export interface AnalyticsSummary {
+  since: string;
+  days: AnalyticsDay[];
+  totals: { visitors: number; users: number; views: number; profiles: number; players: number; pro_active: number; admins: number };
+  roles: Record<string, number> | null;
+  pages: Array<{ route: string; views: number; visitors: number }> | null;
+  actions: Array<{ name: string; events: number; visitors: number }> | null;
+  funnel: { visitors: number; player: number; pro_page: number; pay_start: number; paid: number };
+  pro_from: Array<{ from: string; clicks: number }> | null;
+  top_players: Array<{ id: string; name: string; views: number; visitors: number }> | null;
+  db_bytes: number;
+}
+
+export async function getAnalytics(days: number, internal: boolean): Promise<AnalyticsSummary> {
+  const { data, error } = await db().rpc('analytics_summary', { p_days: days, p_internal: internal });
+  if (error) throw new Error(error.message);
+  return data as AnalyticsSummary;
+}

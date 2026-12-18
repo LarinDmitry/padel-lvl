@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { installProClickTracking } from './lib/analytics';
 import { AuthProvider } from './lib/auth';
 import './styles.css';
 
@@ -25,6 +26,8 @@ window.addEventListener('unhandledrejection', (e) => {
   if (/dynamically imported module|Importing a module script failed/i.test(String(e.reason?.message ?? e.reason))) reloadOnce();
 });
 setTimeout(() => sessionStorage.removeItem(RELOAD_KEY), 10_000);
+
+installProClickTracking();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

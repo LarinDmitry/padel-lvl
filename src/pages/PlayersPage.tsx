@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagCell } from '../components/Flags';
@@ -78,6 +79,14 @@ export function PlayersPage() {
 
   // Фильтр или сортировка поменялись — возвращаемся на первую страницу.
   useEffect(() => setPage(1), [query, levelFilter, flaggedOnly, sort]);
+
+  // аналитика: сам текст поиска не отправляем, только факт и число найденных
+  useEffect(() => {
+    if (query.trim().length < 2) return;
+    const t = setTimeout(() => track('search', { found: visible.length }), 2000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const pageRows = visible.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);

@@ -497,3 +497,27 @@ td.right { text-align: right; }
 .chart__line--tail { stroke-dasharray: 4 4; opacity: .55; }
 .chart__hit { fill: transparent; cursor: pointer; }
 .chart__point:hover .chart__dot { r: 7; }
+
+/* ===== Аналитика (суперадмин) ===== */
+.analytics__filters { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+.analytics__filters select { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: inherit; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; margin: .8rem 0 .4rem; }
+.stat-tile { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: .7rem .9rem; }
+.stat-tile__value { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat-tile__label { font-size: .8rem; color: var(--muted); margin-top: .2rem; }
+.daily-bars { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: .6rem .8rem .5rem; }
+.daily-bars--compact { padding: .4rem .6rem .3rem; }
+.daily-bars__bar { fill: var(--series-1); }
+.daily-bars__day:hover .daily-bars__bar { fill: #1a5fae; }
+.analytics__multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; }
+.analytics__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 1.5rem; }
+.analytics__table { width: 100%; border-collapse: collapse; font-size: .88rem; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.analytics__table th, .analytics__table td { padding: .4rem .7rem; border-bottom: 1px solid var(--line); text-align: left; }
+.analytics__table th { font-weight: 600; color: var(--muted); font-size: .75rem; }
+.analytics__table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.analytics__table tr:last-child td { border-bottom: 0; }
+.funnel { display: grid; gap: .35rem; }
+.funnel__row { display: grid; grid-template-columns: minmax(130px, 1.2fr) 2fr auto; gap: .6rem; align-items: center; font-size: .88rem; }
+.funnel__bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.funnel__bar span { display: block; height: 100%; background: var(--series-1); border-radius: 5px; }
+.funnel__value { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5.5rem; text-align: right; }

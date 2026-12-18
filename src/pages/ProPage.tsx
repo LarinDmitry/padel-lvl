@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TelegramLogin } from '../components/TelegramLogin';
+import { track } from '../lib/analytics';
 import { checkOrder, getProPlans, paymentsEnabled, startPayment, type OrderStatus, type ProPlan } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
@@ -77,6 +78,7 @@ export function ProPage({ order }: { order?: string }) {
     setBusy(plan);
     setError(null);
     try {
+      track('pay_start', { plan });
       const { pageUrl } = await startPayment(plan);
       location.href = pageUrl; // страница оплаты monobank; данные карты вводятся только там
     } catch (e) {

@@ -1,3 +1,4 @@
+import { track } from '../lib/analytics';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   castSkills,
@@ -132,6 +133,7 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
   const pick = async (p: Player) => {
     try {
       setCompare({ player: p, skills: await getSkills(p.id) });
+      track('skills_compare');
       setFound(null);
       setQuery('');
     } catch (e) {

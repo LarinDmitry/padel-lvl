@@ -1,0 +1,61 @@
+name: Monitor
+
+# Каждый час: проверка на всплески нагрузки (сообщение в Telegram только если что-то не так).
+# Раз в сутки в 06:10 UTC (08:10 / 09:10 по Киеву): отчёт за сутки.
+# Текст собирает функция public.monitor_report в базе. Секреты те же, что у бэкапа.
+on:
+  schedule:
+    - cron: '10 * * * *'
+  workflow_dispatch:
+    inputs:
+      daily:
+        description: 'Надіслати повний звіт за добу'
+        type: boolean
+        default: true
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      TG_TOKEN: ${{ secrets.BACKUP_TG_BOT_TOKEN }}
+      TG_CHAT: ${{ secrets.BACKUP_TG_CHAT_ID }}
+    steps:
+      - name: Build report
+        id: report
+        run: |
+          set -euo pipefail
+          DAILY=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            DAILY="${{ inputs.daily }}"
+          elif [ "$(date -u +%H)" = "06" ]; then
+            DAILY=true
+          fi
+          psql "$DB_URL" -X -q -At -v ON_ERROR_STOP=1 -c "select coalesce(public.monitor_report($DAILY), '')" > report.txt
+          if [ -s report.txt ] && [ -n "$(tr -d '[:space:]' < report.txt)" ]; then
+            echo "send=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "send=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing to report"
+          fi
+
+      - name: Send to Telegram
+        if: steps.report.outputs.send == 'true'
+        run: |
+          curl -fsS -o /dev/null "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TG_CHAT}" \
+            --data-urlencode "parse_mode=HTML" \
+            --data-urlencode "text@report.txt"
+          echo "Sent"
+
+      - name: Notify about failure
+        if: failure()
+        run: |
+          curl -fsS -o /dev/null "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TG_CHAT}" \
+            --data-urlencode "text=Padel LVL: моніторинг не спрацював, див. GitHub Actions → Monitor" || true

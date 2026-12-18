@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { track } from './analytics';
 import type { Session } from '@supabase/supabase-js';
 import { getMyPlayer, getProfile } from './api';
 import { getSupabase } from './supabase';
@@ -148,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (beforeVerify) await beforeVerify();
     const { error: otpError } = await sb.auth.verifyOtp({ token_hash: res.token_hash, type: 'magiclink' });
     if (otpError) throw new Error(otpError.message);
+    if (fn === 'telegram-auth') track('login', { method: 'telegram' });
   };
 
   const loginWithTelegram = (data: TelegramAuthData) => exchange('telegram-auth', { ...data });

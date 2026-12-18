@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Avatar } from './components/Avatar';
 import { TestAccounts } from './components/TestAccounts';
+import { trackPageView } from './lib/analytics';
 import { useAuth } from './lib/auth';
 import { href, useRoute } from './lib/router';
 import { PlayersPage } from './pages/PlayersPage';
@@ -19,6 +20,8 @@ export function App() {
   const route = useRoute();
   const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout } = useAuth();
   const isQa = !!profile?.telegram.startsWith('qa_');
+
+  useEffect(() => trackPageView(route), [route]);
 
   const nav = (names: string[], link: string, label: string) => (
     <a href={link} className={names.includes(route.name) ? 'active' : ''}>
