@@ -471,3 +471,77 @@ export async function playerByTelegram(telegram: string): Promise<Pick<Player, '
 // ---------- Тестовый вход (QA) ----------
 
 
+
+// ---------- Оплата Pro (monobank) ----------
+
+export interface ProPlan {
+  code: string;
+  title: string;
+  amount: number; // копейки
+  currency: string;
+  days: number;
+}
+
+export async function getProPlans(): Promise<ProPlan[]> {
+  const { data, error } = await db().from('pro_plans').select('code, title, amount, currency, days').order('sort');
+  fail(error);
+  return (data ?? []) as ProPlan[];
+}
+
+export async function paymentsEnabled(): Promise<boolean> {
+  const { data } = await db().rpc('payments_enabled');
+  return data === true;
+}
+
+async function payments<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await db().functions.invoke('payments', { body });
+  if (error) {
+    let msg = 'Помилка оплати';
+    try {
+      const b = await (error as { context?: Response }).context?.json();
+      if (b?.error) msg = b.error;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg);
+  }
+  return data as T;
+}
+
+/** Создать счёт и получить ссылку на страницу оплаты mono. */
+export const startPayment = (plan: string) => payments<{ pageUrl: string; order: string }>({ action: 'create', plan });
+
+export interface OrderStatus {
+  id: string;
+  plan: string;
+  status: string;
+  failure_reason: string | null;
+  pro_until: string | null;
+}
+export const checkOrder = (order: string) => payments<OrderStatus>({ action: 'check', order });
+
+export interface OrderEntry {
+  id: string;
+  telegram: string | null;
+  display_name: string | null;
+  plan: string;
+  amount: number;
+  currency: string;
+  status: string;
+  invoice_id: string | null;
+  failure_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function listOrders(): Promise<OrderEntry[]> {
+  const { data, error } = await db().rpc('superadmin_list_orders', { p_limit: 50 });
+  fail(error);
+  return (data ?? []) as OrderEntry[];
+}
+
+export async function setPaymentsEnabled(enabled: boolean): Promise<boolean> {
+  const { data, error } = await db().rpc('superadmin_set_payments', { p_enabled: enabled });
+  fail(error);
+  return data === true;
+}

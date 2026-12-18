@@ -10,6 +10,22 @@ if (window.top !== window.self) {
   window.top!.location.href = window.self.location.href;
 }
 
+// После деплоя старая вкладка может просить уже удалённые чанки страниц → один раз перезагружаемся.
+const RELOAD_KEY = 'padel-lvl:chunk-reload';
+const reloadOnce = () => {
+  if (sessionStorage.getItem(RELOAD_KEY)) return;
+  sessionStorage.setItem(RELOAD_KEY, '1');
+  location.reload();
+};
+window.addEventListener('vite:preloadError', (e) => {
+  e.preventDefault();
+  reloadOnce();
+});
+window.addEventListener('unhandledrejection', (e) => {
+  if (/dynamically imported module|Importing a module script failed/i.test(String(e.reason?.message ?? e.reason))) reloadOnce();
+});
+setTimeout(() => sessionStorage.removeItem(RELOAD_KEY), 10_000);
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>

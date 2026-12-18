@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
+import { TelegramLogin } from '../components/TelegramLogin';
 import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { listPlayers } from '../lib/api';
@@ -94,6 +95,12 @@ export function CheckPage() {
         <p className="hint">
           Доступно в <a href={href.pro()}>Pro</a>.{!session && ' Спочатку увійдіть через Telegram.'}
         </p>
+        {!session && <TelegramLogin />}
+        {session && (
+          <a className="btn btn--primary" href={href.pro()}>
+            Оформити Pro
+          </a>
+        )}
       </div>
     );
   return <CheckTool />;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { addAdmin, grantPro, listAdmins, listPlayers, listPro, removeAdmin, revokePro, updatePlayer, uploadPhoto, type AdminEntry, type ProEntry } from '../lib/api';
+import { listOrders, paymentsEnabled, setPaymentsEnabled, type OrderEntry } from '../lib/api';
 import { recompressPhoto } from '../lib/image';
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
@@ -135,6 +136,7 @@ export function SuperAdminPage() {
         </div>
       )}
       <ProSection />
+      <PaymentsSection />
       <PhotosSection />
     </div>
   );
@@ -323,6 +325,82 @@ function PhotosSection() {
             <li key={i}>{l}</li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+const ORDER_STATUS: Record<string, string> = {
+  created: 'очікує', processing: 'обробка', hold: 'обробка', success: 'оплачено', failure: 'не пройшла',
+  expired: 'прострочено', reversed: 'повернуто', error: 'помилка',
+};
+
+/** Оплаты: включатель кнопок и последние заказы. */
+function PaymentsSection() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [orders, setOrders] = useState<OrderEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    paymentsEnabled().then(setEnabled);
+    listOrders().then(setOrders).catch((e) => setError((e as Error).message));
+  }, []);
+
+  const toggle = async () => {
+    setError(null);
+    try {
+      setEnabled(await setPaymentsEnabled(!enabled));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <section className="superadmin-section">
+      <h2>Оплати</h2>
+      <p className="hint">
+        monobank, разова покупка: 250 грн / 31 день, 2500 грн / 365 днів. Вмикайте, коли в секретах Supabase є MONO_TOKEN і
+        перевірено тестову оплату.
+      </p>
+      <div className="row gap">
+        <span>
+          Кнопки оплати: <b className={enabled ? 'ok' : undefined}>{enabled == null ? '…' : enabled ? 'увімкнено' : 'вимкнено'}</b>
+        </span>
+        {enabled != null && (
+          <button className="btn btn--sm" onClick={toggle}>
+            {enabled ? 'Вимкнути' : 'Увімкнути'}
+          </button>
+        )}
+      </div>
+      {error && <p className="error small">{error}</p>}
+      {orders && orders.length === 0 && <p className="muted">Оплат ще не було.</p>}
+      {orders && orders.length > 0 && (
+        <div className="table-wrap">
+          <table className="players">
+            <thead>
+              <tr>
+                <th>Користувач</th>
+                <th>Тариф</th>
+                <th>Сума</th>
+                <th>Статус</th>
+                <th>Дата</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr key={o.id}>
+                  <td>
+                    {o.display_name ?? '—'} {o.telegram && <span className="muted small">@{o.telegram}</span>}
+                  </td>
+                  <td>{o.plan}</td>
+                  <td className="num">{(o.amount / 100).toLocaleString('uk-UA')} грн</td>
+                  <td title={o.failure_reason ?? undefined}>{ORDER_STATUS[o.status] ?? o.status}</td>
+                  <td>{fmtDate(o.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

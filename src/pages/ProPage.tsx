@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { TelegramLogin } from '../components/TelegramLogin';
+import { checkOrder, getProPlans, paymentsEnabled, startPayment, type OrderStatus, type ProPlan } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
 
@@ -20,8 +22,85 @@ const FEATURES: Array<[string, boolean, boolean]> = [
   ['Читання відгуків про гравців', false, true],
 ];
 
-export function ProPage() {
-  const { session, profile, isPro } = useAuth();
+const STATUS_TEXT: Record<string, string> = {
+  new: 'Готуємо рахунок…',
+  created: 'Очікуємо оплату…',
+  processing: 'Оплата обробляється…',
+  hold: 'Оплата обробляється…',
+  success: 'Оплату отримано — Pro увімкнено!',
+  failure: 'Оплата не пройшла.',
+  expired: 'Час на оплату минув.',
+  reversed: 'Оплату повернуто.',
+  error: 'Під час оплати сталася помилка. Якщо гроші списано — напишіть нам, розберемося.',
+};
+
+const uah = (kop: number) => `${(kop / 100).toLocaleString('uk-UA')} грн`;
+
+export function ProPage({ order }: { order?: string }) {
+  const { session, profile, isPro, refresh } = useAuth();
+  const [plans, setPlans] = useState<ProPlan[]>([]);
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [orderStatus, setOrderStatus] = useState<OrderStatus | null>(null);
+
+  useEffect(() => {
+    getProPlans().then(setPlans).catch(() => setPlans([]));
+    paymentsEnabled().then(setEnabled);
+  }, []);
+
+  // возврат со страницы оплаты: перепроверяем статус, пока он не финальный (вебхук может прийти чуть позже)
+  useEffect(() => {
+    if (!order || !session) return;
+    let stop = false;
+    let tries = 0;
+    const tick = async () => {
+      try {
+        const st = await checkOrder(order);
+        if (stop) return;
+        setOrderStatus(st);
+        if (st.status === 'success') return void refresh();
+        if (['failure', 'expired', 'reversed', 'error'].includes(st.status)) return;
+      } catch (e) {
+        if (!stop) setError((e as Error).message);
+        return;
+      }
+      if (++tries < 20 && !stop) setTimeout(tick, 3000);
+    };
+    void tick();
+    return () => {
+      stop = true;
+    };
+  }, [order, session, refresh]);
+
+  const buy = async (plan: string) => {
+    setBusy(plan);
+    setError(null);
+    try {
+      const { pageUrl } = await startPayment(plan);
+      location.href = pageUrl; // страница оплаты monobank; данные карты вводятся только там
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  const plansBlock = (
+    <div className="tariffs">
+      {plans.map((p) => (
+        <div key={p.code} className={`tariff${p.code === 'year' ? ' tariff--best' : ''}`}>
+          <b>{p.title}</b>
+          <span className="tariff__price">{uah(p.amount)}</span>
+          <span className="muted small">
+            {p.days} днів{p.code === 'year' && plans.find((m) => m.code === 'month') ? ` · вигідніше на ${uah(plans.find((m) => m.code === 'month')!.amount * 12 - p.amount)}` : ''}
+          </span>
+          <button className="btn btn--primary" disabled={!enabled || !!busy} onClick={() => buy(p.code)}>
+            {busy === p.code ? 'Переходимо до оплати…' : enabled ? 'Оплатити' : 'Оплата скоро'}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div className="page narrow">
@@ -31,6 +110,7 @@ export function ProPage() {
         організатор турніру міг швидко перевірити заявку.
       </p>
 
+      <div className="table-scroll">
       <table className="sources plans">
         <thead>
           <tr>
@@ -49,6 +129,7 @@ export function ProPage() {
           ))}
         </tbody>
       </table>
+      </div>
 
       <div className="card pro-box">
         {!session ? (
@@ -56,17 +137,27 @@ export function ProPage() {
             <p>Щоб оформити Pro, увійдіть через Telegram.</p>
             <TelegramLogin />
           </>
-        ) : isPro ? (
-          <p>
-            ✅ У вас активний <b>Pro</b>
-            {profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : '.'}
-          </p>
         ) : (
           <>
-            <button className="btn btn--primary" disabled title="Оплату карткою підключаємо">
-              Оформити Pro — оплата карткою скоро
-            </button>
-            <p className="hint">Після оплати Pro вмикається автоматично. Якщо вже маєте Pro, новий строк додається після поточного.</p>
+            {orderStatus && (
+              <p className={orderStatus.status === 'success' ? 'ok' : orderStatus.status === 'failure' || orderStatus.status === 'error' ? 'error' : 'hint'}>
+                <b>{STATUS_TEXT[orderStatus.status] ?? orderStatus.status}</b>
+                {orderStatus.failure_reason && orderStatus.status !== 'success' ? ` (${orderStatus.failure_reason})` : ''}
+              </p>
+            )}
+            {isPro && (
+              <p>
+                ✅ У вас активний <b>Pro</b>
+                {profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : '.'} Можна продовжити — новий строк додасться після поточного.
+              </p>
+            )}
+            {plansBlock}
+            {!enabled && <p className="hint">Оплату карткою підключаємо — незабаром.</p>}
+            <p className="hint small">
+              Оплата на захищеній сторінці monobank (картка, Apple Pay, Google Pay). Ми не бачимо й не зберігаємо даних картки. Разова
+              покупка без автосписань.
+            </p>
+            {error && <p className="error">{error}</p>}
           </>
         )}
         <p className="hint">Pro також може безкоштовно видати адміністрація проєкту — наприклад, організаторам турнірів.</p>

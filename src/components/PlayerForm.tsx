@@ -377,6 +377,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
             </label>
           )}
 
+          <div className="form__footer">
           {error && <p className="error">{error}</p>}
           <div className="row gap end">
             <button type="button" className="btn" onClick={onClose}>
@@ -385,6 +386,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
             <button type="submit" className="btn btn--primary" disabled={saving}>
               {saving ? 'Зберігаю…' : player ? 'Зберегти' : self ? 'Створити профіль' : 'Додати'}
             </button>
+          </div>
           </div>
         </form>
       )}

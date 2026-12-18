@@ -51,7 +51,7 @@ export function App() {
                 <span>{profile.display_name}</span>
               </a>
               {isAdmin && <span className="plan plan--admin">{isSuperAdmin ? 'SUPERADMIN' : 'ADMIN'}</span>}
-              <span className={`plan plan--${isPro ? 'pro' : 'free'}`}>{isPro ? 'PRO' : 'FREE'}</span>
+              {(isPro || !isAdmin) && <span className={`plan plan--${isPro ? 'pro' : 'free'}`}>{isPro ? 'PRO' : 'FREE'}</span>}
               <button className="btn btn--sm btn--dark" onClick={logout}>
                 Вийти
               </button>
@@ -82,7 +82,7 @@ export function App() {
         {route.name === 'player' && <PlayerPage key={route.id} id={route.id} />}
         {route.name === 'me' && <MePage />}
         {route.name === 'levels' && <LevelsPage />}
-        {route.name === 'pro' && <ProPage />}
+        {route.name === 'pro' && <ProPage order={route.order} />}
         {route.name === 'superadmin' && <SuperAdminPage />}
         {route.name === 'moderation' && <ModerationPage />}
         {route.name === 'check' && <CheckPage />}

@@ -6,7 +6,7 @@ export type Route =
   | { name: 'player'; id: string }
   | { name: 'me' }
   | { name: 'levels' }
-  | { name: 'pro' }
+  | { name: 'pro'; order?: string }
   | { name: 'superadmin' }
   | { name: 'moderation' }
   | { name: 'check' }
@@ -15,8 +15,10 @@ export type Route =
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
-  const [head, arg] = path.split('/');
+  const [head, arg, arg2] = path.split('/');
   if (head === 'player' && arg) return { name: 'player', id: decodeURIComponent(arg) };
+  // возврат со страницы оплаты: #/pro/order/<id>
+  if (head === 'pro' && arg === 'order' && arg2) return { name: 'pro', order: decodeURIComponent(arg2) };
   if (head === 'me' || head === 'levels' || head === 'pro' || head === 'superadmin' || head === 'moderation' || head === 'check' || head === 'qa' || head === 'about') return { name: head };
   return { name: 'players' };
 }
