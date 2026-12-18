@@ -15,7 +15,7 @@ name: Backup DB
 
 on:
   schedule:
-    - cron: '30 1 * * *' # каждый день 01:30 UTC (03:30 / 04:30 по Києву)
+    - cron: '30 1 */3 * *' # раз в 3 дня в 01:30 UTC (03:30 / 04:30 по Києву)
   workflow_dispatch:
 
 permissions:

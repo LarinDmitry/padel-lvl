@@ -1,6 +1,6 @@
 # Бэкапы базы
 
-На Supabase Free своих бэкапов нет, поэтому раз в сутки GitHub Actions (`.github/workflows/backup.yml`)
+На Supabase Free своих бэкапов нет, поэтому раз в 3 дня GitHub Actions (`.github/workflows/backup.yml`)
 снимает дамп, шифрует его и присылает файлом в Telegram. Репозиторий публичный, поэтому в GitHub
 дамп не сохраняется; в логе только размер файла.
 
