@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: transparent; }
+  .card { position: relative; width: 1061px; height: 1482px; font-family: 'Oswald', 'Arial Narrow', sans-serif; }
+  .card > * { position: absolute; }
+  .frame { inset: 0; width: 100%; height: 100%; }
+  .photo { left: 0; top: 0; width: 100%; overflow: hidden;
+           -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 90px), transparent); }
+  .photo img { position: absolute; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%, #000 86%, transparent 100%); }
+  .left { display: flex; flex-direction: column; align-items: center; }
+  .ovr { font-weight: 700; line-height: .9; }
+  .cat { font-weight: 600; line-height: 1; margin-top: 6px; }
+  .flag { margin-top: 22px; width: 96px; height: 64px; border-radius: 6px; overflow: hidden;
+          box-shadow: 0 0 0 2px rgb(255 255 255 / 55%), 0 6px 16px rgb(0 0 0 / 45%); }
+  .flag i { display: block; height: 50%; }
+  .name { left: 92px; right: 96px; display: flex; align-items: center; justify-content: center;
+          font-weight: 700; letter-spacing: 6px; line-height: 1; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; }
+  .col { display: grid; align-content: space-evenly; justify-items: center; }
+  .row { display: flex; align-items: baseline; gap: 18px; width: 260px; }
+  .row b { font-weight: 700; font-size: 66px; width: 96px; text-align: right; }
+  .row span { font-weight: 500; font-size: 46px; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="card" id="card"></div>
+<script>
+{
+  // Дані однакові для всіх стилів (демо-цифри для порівняння вигляду).
+  const P = {
+    surname: 'Ларін',
+    category: 'B',
+    flag: ['#0057b7', '#ffd700'],
+    photo: 'cutout.png', // вирізане фото гравця (у прототипі — локальний файл),
+    skills: [['АТК', 84], ['ЗАХ', 78], ['ТЕХ', 81], ['ТАК', 86], ['ШВД', 79], ['ПСХ', 88]],
+  };
+  const overall = Math.round(P.skills.reduce((s, [, v]) => s + v, 0) / P.skills.length);
+
+  // Розмітка кожної рамки (px на картинці 1061×1482) і кольори тексту.
+  const STYLES = {
+    crystal: { frame: '../../../src/assets/cards/frames/crystal.png', band: [756, 873], stats: [878, 1250], left: [100, 335, 165],
+               ink: '#ffffff', accent: 'linear-gradient(180deg,#fff6cf 0%,#f3cf6a 55%,#c9952f 100%)',
+               glow: '0 0 18px rgb(255 214 110 / 55%)', label: '#cfe0ff' },
+    pixel:   { frame: '../../../src/assets/cards/frames/pixel.png', band: [786, 905], stats: [910, 1275], left: [100, 335, 170],
+               ink: '#ffffff', accent: 'linear-gradient(90deg,#7ff6ea 0%,#ffffff 45%,#e7a6ff 100%)',
+               glow: '0 0 20px rgb(196 120 255 / 70%)', label: '#9fe9e4' },
+    court:   { frame: '../../../src/assets/cards/frames/court.png', band: [763, 889], stats: [894, 1255], left: [100, 335, 165],
+               ink: '#ffffff', accent: 'linear-gradient(180deg,#ffffff 0%,#e9ff8a 60%,#c6f03a 100%)',
+               glow: '0 0 20px rgb(198 240 58 / 60%)', label: '#bfe3ff' },
+  };
+  const st = STYLES[new URLSearchParams(location.search).get('style') || 'crystal'];
+  const grad = (css) => `background:${css};-webkit-background-clip:text;background-clip:text;color:transparent;`;
+  const [bandTop, bandBottom] = st.band;
+  const [statsTop, statsBottom] = st.stats;
+  const [lx1, lx2, ly] = st.left;
+  const photoH = bandTop + 40;          // фігура ховається під смугу з прізвищем
+  const imgW = 660;                     // масштаб вирізаного фото (400 px → 660 px)
+
+  const rows = (list) => list.map(([k, v]) =>
+    `<div class="row"><b style="${grad(st.accent)}">${v}</b><span style="color:${st.label}">${k}</span></div>`).join('');
+
+  document.getElementById('card').innerHTML = `
+    <img class="frame" src="${st.frame}">
+    <div class="photo" style="height:${photoH}px">
+      <img src="${P.photo}" style="width:${imgW}px;left:${lx2 - 30}px;top:${photoH - imgW + 10}px;
+           filter:drop-shadow(0 10px 30px rgb(0 0 0 / 55%))">
+    </div>
+    <div class="left" style="left:${lx1}px;width:${lx2 - lx1}px;top:${ly}px">
+      <div class="ovr" style="font-size:168px;${grad(st.accent)};filter:drop-shadow(${st.glow.replace(/^0 0 /, '0 0 ')})">${overall}</div>
+      <div class="cat" style="font-size:70px;color:${st.ink};text-shadow:${st.glow}">${P.category}</div>
+      <div class="flag"><i style="background:${P.flag[0]}"></i><i style="background:${P.flag[1]}"></i></div>
+    </div>
+    <div class="name" style="top:${bandTop}px;height:${bandBottom - bandTop}px;font-size:96px;
+         ${grad(st.accent)};filter:drop-shadow(${st.glow})">${P.surname.toUpperCase()}</div>
+    <div class="stats" style="left:96px;right:96px;top:${statsTop}px;height:${statsBottom - statsTop}px">
+      <div class="col">${rows(P.skills.slice(0, 3))}</div>
+      <div class="col">${rows(P.skills.slice(3))}</div>
+    </div>`;
+}
+</script>
+</body>
+</html>
