@@ -18,6 +18,8 @@
   .cat > * { position: absolute; inset: 0; }
   .cat b { display: grid; place-items: center; font-weight: 700; font-size: 72px; line-height: 1; color: #fff;
            text-shadow: 0 2px 6px rgb(0 0 0 / 45%); }
+  .cat sup { font-size: 40px; line-height: 0; position: relative; top: -18px; margin-left: 1px; }
+  .cat b { grid-auto-flow: column; justify-content: center; align-items: center; }
   .hex { clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
   .badge-circle .bg { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff6b5e, #d4161b 60%, #8e0a0e);
                       box-shadow: 0 0 0 5px #f3cf6a, 0 0 22px rgb(255 60 50 / 60%), 0 8px 18px rgb(0 0 0 / 50%); }
@@ -59,6 +61,8 @@
   const skillsAvg = P.skills.reduce((s, [, v]) => s + v, 0) / P.skills.length;
   // загальний = 0.6 × бали рівня + 0.4 × середнє навичок (див. docs/IDEAS.md, ідея 7)
   const levelPts = q.get('lvl') ? 40 + (Number(q.get('lvl')) - 1) * 7 : skillsAvg;
+  // C+ / B- → велика літера + маленький знак угорі праворуч (мінус — типографський «−»)
+  const catHtml = P.category[0] + (P.category[1] ? `<sup>${P.category[1] === '-' ? '−' : '+'}</sup>` : '');
   const overall = Math.round(0.6 * levelPts + 0.4 * skillsAvg);
 
   // Розмітка кожної рамки (px на картинці 1061×1482) і кольори тексту.
@@ -96,7 +100,7 @@
     </div>
     <div class="left" style="left:${lx1}px;width:${lx2 - lx1}px;top:${ly}px">
       <div class="ovr" style="font-size:168px;${grad(st.accent)};filter:drop-shadow(${st.glow.replace(/^0 0 /, '0 0 ')})">${overall}</div>
-      <div class="cat badge-${badge}">${badge === 'hex' ? '<i class="rim hex"></i><i class="bg hex"></i>' : '<i class="bg"></i>'}<b>${P.category}</b></div>
+      <div class="cat badge-${badge}">${badge === 'hex' ? '<i class="rim hex"></i><i class="bg hex"></i>' : '<i class="bg"></i>'}<b>${catHtml}</b></div>
       <div class="flag"><i style="background:${P.flag[0]}"></i><i style="background:${P.flag[1]}"></i></div>
     </div>
     <div class="name" style="top:${bandTop}px;height:${bandBottom - bandTop}px;font-size:96px;
