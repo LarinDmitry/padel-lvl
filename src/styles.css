@@ -585,6 +585,7 @@ td.right { text-align: right; }
 .views { margin: .6rem 0; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: #fafbf8; max-width: 420px; }
 .views--free { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; justify-content: space-between; }
 .views__lock { font-weight: 600; white-space: nowrap; }
+.views__title { display: block; width: 100%; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: .2rem; }
 .views__nums { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
 .views__chart { margin: .5rem 0 0; }
 .views__chart svg { width: 100%; height: auto; display: block; overflow: visible; }

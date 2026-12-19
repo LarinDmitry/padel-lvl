@@ -22,6 +22,7 @@ export function ProfileViews({ playerId }: { playerId: string }) {
   if (!v.pro) {
     return (
       <div className="views views--free">
+        <span className="views__title">Перегляди профілю</span>
         <span>
           👁 Ваш профіль переглянули <b>{times(v.week)}</b> за тиждень
         </span>
@@ -35,6 +36,7 @@ export function ProfileViews({ playerId }: { playerId: string }) {
   const diff = v.week - v.prev_week;
   return (
     <div className="views">
+      <span className="views__title">Перегляди профілю</span>
       <div className="views__nums">
         <span>
           👁 <b>{v.week}</b> за 7 днів
