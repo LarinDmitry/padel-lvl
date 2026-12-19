@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addAdmin, grantPro, listAdmins, listPlayers, listPro, removeAdmin, revokePro, updatePlayer, uploadPhoto, type AdminEntry, type ProEntry } from '../lib/api';
 import { listOrders, paymentsEnabled, setPaymentsEnabled, type OrderEntry } from '../lib/api';
+import { botWebhook, type BotWebhookState } from '../lib/api';
 import { recompressPhoto } from '../lib/image';
 import { useAuth } from '../lib/auth';
 import { AnalyticsPanel } from '../components/AnalyticsPanel';
@@ -144,6 +145,7 @@ export function SuperAdminPage() {
       <ProSection />
       <PaymentsSection />
       <PhotosSection />
+      <BotSection />
       <section className="superadmin-section">
         <h2>Помилки (Sentry)</h2>
         <p className="hint">
@@ -167,6 +169,57 @@ export function SuperAdminPage() {
         <TestAccounts />
       </section>
     </div>
+  );
+}
+
+/** Бот Telegram: вебхук для команд /start і /stop (сповіщення, ідея 4). */
+function BotSection() {
+  const [state, setState] = useState<BotWebhookState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (action: 'check' | 'setup', force = false) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setState(await botWebhook(action, force));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    void run('check');
+  }, []);
+
+  const foreign = !!state && !state.connected && !!state.current;
+  return (
+    <section className="superadmin-section">
+      <h2>Бот Telegram</h2>
+      <p className="hint">
+        Сповіщення надсилає функція notify-send (раз на 5 хвилин, 10:00–22:00). Щоб у боті працювали команди /start і /stop і щоб бачити,
+        коли бота заблокували, до нього має бути підключений вебхук — функція bot-webhook.
+      </p>
+      {state && (
+        <p className={state.connected ? '' : 'notice'}>
+          {state.connected ? '✓ Вебхук підключено.' : foreign ? `У бота інший вебхук: ${state.current}` : 'Вебхук не підключено.'}
+          {state.pending ? ` Оновлень у черзі: ${state.pending}.` : ''}
+          {state.last_error ? ` Остання помилка Telegram: ${state.last_error}` : ''}
+        </p>
+      )}
+      {error && <p className="error small">{error}</p>}
+      <div className="row gap wrap">
+        <button className="btn btn--sm" disabled={busy} onClick={() => run('check')}>
+          Перевірити
+        </button>
+        {state && !state.connected && (
+          <button className="btn btn--sm btn--primary" disabled={busy} onClick={() => run('setup', foreign)}>
+            {foreign ? 'Замінити на bot-webhook' : 'Підключити вебхук'}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

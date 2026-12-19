@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagsPanel } from '../components/Flags';
 import { InviteModal } from '../components/InviteModal';
+import { NotifyModal } from '../components/NotifyModal';
+import { RateRequestModal } from '../components/RateRequestModal';
 import { LevelBadge } from '../components/LevelBadge';
 import { PlayerAnalytics } from '../components/PlayerAnalytics';
 import { lazy, Suspense } from 'react';
@@ -17,10 +19,13 @@ import { upfRankingUrl } from '../lib/dropball';
 import { fmtDate, fmtNum, pluralVotes } from '../lib/format';
 import { LEVELS, levelByValue, levelColor } from '../lib/levels';
 import { rankedinProfileUrl, upfCategoryLabel } from '../lib/rankedin';
-import { href } from '../lib/router';
+import { href, RATE_RETURN_KEY } from '../lib/router';
 import { isConfident, SCORE_CONFIG } from '../lib/score';
 import { telegramUrl } from '../lib/telegram';
 import type { PlayerRow, Voter } from '../lib/types';
+
+/** Гість відкрив прохання оцінити й пішов входити — щоб порахувати вхід у воронці. */
+const RATE_GUEST_KEY = 'padel-lvl:rate-guest';
 
 export function PlayerPage({ id }: { id: string }) {
   const { session, myPlayer, isPro, isAdmin, isSuperAdmin } = useAuth();
@@ -39,6 +44,12 @@ export function PlayerPage({ id }: { id: string }) {
   const [cardOpen, setCardOpen] = useState(false);
   const [cardStale, setCardStale] = useState(false);
   const cameByInvite = location.hash.endsWith('/invite');
+  // дія з адреси: /rate — прохання оцінити (ідея 6), /notify — налаштування сповіщень, /card — картка (посилання з бота)
+  const hashAction = location.hash.match(/^#\/player\/[^/?]+\/([a-z]+)/)?.[1] ?? '';
+  const cameByRate = hashAction === 'rate';
+  const [rateAsk, setRateAsk] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const [ratedNow, setRatedNow] = useState(false);
 
   useEffect(() => {
     if (cameByInvite) track('invite_open');
@@ -53,6 +64,20 @@ export function PlayerPage({ id }: { id: string }) {
   }, [id]);
 
   const uid = session?.user.id;
+
+  // воронка «Оціни мене»: відкрили прохання → (увійшли) → оцінили
+  useEffect(() => {
+    if (!cameByRate) return;
+    track('rate_request_open', { logged: !!session });
+    if (!session) sessionStorage.setItem(RATE_GUEST_KEY, id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  useEffect(() => {
+    if (cameByRate && uid && sessionStorage.getItem(RATE_GUEST_KEY) === id) {
+      sessionStorage.removeItem(RATE_GUEST_KEY);
+      track('rate_request_login');
+    }
+  }, [cameByRate, uid, id]);
 
   const load = useCallback(async () => {
     try {
@@ -82,6 +107,14 @@ export function PlayerPage({ id }: { id: string }) {
       .catch(() => undefined);
   }, [card, canMakeCard]);
 
+  // посилання з повідомлення бота: одразу відкрити налаштування сповіщень або картку
+  useEffect(() => {
+    if (!player || (hashAction !== 'notify' && hashAction !== 'card')) return;
+    if (hashAction === 'notify' && cardOwner) setNotifyOpen(true);
+    if (hashAction === 'card' && canMakeCard) setCardEditing(true);
+    if (cardOwner || canMakeCard) history.replaceState(null, '', location.pathname + location.search + href.player(id));
+  }, [player, hashAction, cardOwner, canMakeCard, id]);
+
   if (error) return <p className="error page">Помилка: {error}</p>;
   if (player === undefined) return <p className="muted page">Завантаження…</p>;
   if (player === null)
@@ -105,6 +138,10 @@ export function PlayerPage({ id }: { id: string }) {
     try {
       await castVote(player.id, level);
       setVote(level);
+      if (cameByRate && level != null) {
+        track('rate_request_vote', { what: 'level' });
+        setRatedNow(true);
+      }
       await load();
     } catch (e) {
       alertError(e);
@@ -216,6 +253,52 @@ export function PlayerPage({ id }: { id: string }) {
         </div>
       )}
 
+      {cameByRate && !isOwner && (
+        <div className="invite-banner rate-banner">
+          <div className="rate-banner__who">
+            <Avatar src={player.photo_url} name={player.full_name} size={48} />
+            <div>
+              <b>{ratedNow ? 'Дякуємо за оцінку!' : `${player.full_name} просить оцінити рівень`}</b>
+              <p className="small">
+                {!session
+                  ? 'Оцінювати можуть лише зареєстровані гравці. Увійдіть через Telegram — і повернетеся сюди ж.'
+                  : !myPlayer
+                    ? 'Щоб оцінювати, створіть свій профіль гравця — це 2 хвилини. Після цього повернемося сюди.'
+                    : ratedNow
+                      ? 'Тепер попросіть оцінити й вас — що більше оцінок, то точніший рівень.'
+                      : vote != null
+                        ? 'Ви вже оцінили рівень. Можна оцінити й навички — це ще хвилина.'
+                        : 'Оберіть рівень нижче, а потім оцініть навички — це займе хвилину.'}
+              </p>
+            </div>
+          </div>
+          {!session ? (
+            <TelegramLogin size="medium" />
+          ) : !myPlayer ? (
+            <button
+              className="btn btn--primary"
+              onClick={() => {
+                sessionStorage.setItem(RATE_RETURN_KEY, player.id);
+                location.hash = href.me();
+              }}
+            >
+              Створити профіль
+            </button>
+          ) : ratedNow ? (
+            <button className="btn btn--primary" onClick={() => setRateAsk(true)}>
+              Попросити оцінку
+            </button>
+          ) : (
+            <button
+              className="btn btn--primary"
+              onClick={() => document.getElementById(vote != null ? 'rate-skills' : 'vote')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              Оцінити
+            </button>
+          )}
+        </div>
+      )}
+
       <div className={cardData ? 'hero-row' : undefined}>
       <section className="card hero">
         {cardData && (
@@ -270,6 +353,11 @@ export function PlayerPage({ id }: { id: string }) {
               Редагувати
             </button>
           )}
+          {isOwner && (
+            <button className="btn" onClick={() => setRateAsk(true)}>
+              Попросити оцінку
+            </button>
+          )}
           {!player.owner_id && session && (
             <button className="btn" onClick={() => setInviting(true)}>
               Запросити
@@ -312,7 +400,7 @@ export function PlayerPage({ id }: { id: string }) {
       </div>
 
       <div className="cols">
-        <section className="card">
+        <section className="card" id="vote">
           <h2>Ваша оцінка</h2>
           {voteBlock}
 
@@ -444,9 +532,27 @@ export function PlayerPage({ id }: { id: string }) {
         isPro={isPro}
         isAdmin={isAdmin}
         isSuperAdmin={isSuperAdmin}
+        onSkillsVoted={() => {
+          if (!cameByRate) return;
+          track('rate_request_vote', { what: 'skills' });
+          setRatedNow(true);
+        }}
       />
 
+      {isOwner && (
+        <p className="notify-link">
+          <button type="button" className="linklike" onClick={() => setNotifyOpen(true)}>
+            🔔 Сповіщення в Telegram
+          </button>{' '}
+          <span className="muted small">— коли вас оцінять або зміниться категорія</span>
+        </p>
+      )}
+
       {inviting && <InviteModal player={player} onClose={() => setInviting(false)} />}
+      {rateAsk && (isOwner || myPlayer) && (
+        <RateRequestModal player={isOwner ? player : myPlayer!} onClose={() => setRateAsk(false)} />
+      )}
+      {notifyOpen && <NotifyModal onClose={() => setNotifyOpen(false)} />}
 
       {cardOpen && cardData && (
         <CardLightbox data={cardData} surname={player.full_name} isOwner={isOwner} onClose={() => setCardOpen(false)} />

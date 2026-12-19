@@ -35,10 +35,15 @@ export function useRoute(): Route {
   return route;
 }
 
+/** Куди повернути після створення профілю: гравець, який просив оцінку (ідея 6). */
+export const RATE_RETURN_KEY = 'padel-lvl:rate-return';
+
 export const href = {
   players: () => '#/',
   player: (id: string) => `#/player/${encodeURIComponent(id)}`,
   invite: (id: string) => `#/player/${encodeURIComponent(id)}/invite`,
+  /** прохання оцінити (ідея 6) */
+  rate: (id: string) => `#/player/${encodeURIComponent(id)}/rate`,
   me: () => '#/me',
   levels: () => '#/levels',
   pro: () => '#/pro',

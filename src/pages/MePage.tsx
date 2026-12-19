@@ -3,7 +3,25 @@ import { lazy, Suspense } from 'react';
 const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ default: m.PlayerForm })));
 import { TelegramLogin } from '../components/TelegramLogin';
 import { useAuth } from '../lib/auth';
-import { href } from '../lib/router';
+import { track } from '../lib/analytics';
+import { href, RATE_RETURN_KEY } from '../lib/router';
+
+/**
+ * Після створення профілю: назад до гравця, який просив оцінку, або на свою сторінку.
+ * Викликається двічі (оновлення сесії й onSaved форми) — ціль обчислюємо один раз.
+ */
+let afterProfileTarget: string | null = null;
+function goAfterProfile(ownId: string, replace: boolean) {
+  if (!afterProfileTarget) {
+    const back = sessionStorage.getItem(RATE_RETURN_KEY);
+    sessionStorage.removeItem(RATE_RETURN_KEY);
+    if (back && back !== ownId) track('rate_request_profile_created');
+    afterProfileTarget = back && back !== ownId ? href.rate(back) : href.player(ownId);
+    setTimeout(() => (afterProfileTarget = null), 5000);
+  }
+  if (replace) location.replace(afterProfileTarget);
+  else location.hash = afterProfileTarget;
+}
 
 /** «Мій профіль»: вхід → саморегистрация → переход на свою карточку. */
 export function MePage() {
@@ -11,7 +29,7 @@ export function MePage() {
   const [formOpen, setFormOpen] = useState(true);
 
   useEffect(() => {
-    if (myPlayer) location.replace(href.player(myPlayer.id));
+    if (myPlayer) goAfterProfile(myPlayer.id, true);
   }, [myPlayer]);
 
   if (loading) return <p className="muted page">Завантаження…</p>;
@@ -42,9 +60,7 @@ export function MePage() {
         <PlayerForm
           self
           onClose={() => setFormOpen(false)}
-          onSaved={(p) => {
-            location.hash = href.player(p.id);
-          }}
+          onSaved={(p) => goAfterProfile(p.id, false)}
         />
         </Suspense>
       )}

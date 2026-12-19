@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import { getNotifyPrefs, setNotifyPrefs, type NotifyPrefs } from '../lib/api';
+import { TELEGRAM_BOT } from '../config';
+import { Modal } from './Modal';
+
+const BOT_URL = `https://t.me/${TELEGRAM_BOT}?start=notify`;
+
+/** Налаштування сповіщень у Telegram (ідея 4): що надсилати, увімкнено/вимкнено, чи може бот писати. */
+export function NotifyModal({ onClose }: { onClose: () => void }) {
+  const [p, setP] = useState<NotifyPrefs | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    getNotifyPrefs()
+      .then(setP)
+      .catch((e) => setError((e as Error).message));
+  }, []);
+
+  const update = async (patch: Partial<NotifyPrefs>) => {
+    if (!p) return;
+    const next = { ...p, ...patch };
+    setP(next);
+    setSaving(true);
+    setError(null);
+    try {
+      await setNotifyPrefs(next);
+    } catch (e) {
+      setError((e as Error).message);
+      setP(p);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggle = (key: 'votes' | 'card' | 'level', label: string, hint: string) =>
+    p && (
+      <label className="switch-row">
+        <input type="checkbox" checked={p[key]} disabled={saving || p.stopped} onChange={(e) => update({ [key]: e.target.checked })} />
+        <span>
+          <b>{label}</b>
+          <span className="hint small">{hint}</span>
+        </span>
+      </label>
+    );
+
+  return (
+    <Modal title="Сповіщення в Telegram" onClose={onClose}>
+      {!p ? (
+        error ? <p className="error">{error}</p> : <p className="muted">Завантаження…</p>
+      ) : (
+        <div className="stack">
+          <p className="hint">
+            Пише бот <a href={`https://t.me/${TELEGRAM_BOT}`} target="_blank" rel="noreferrer">@{TELEGRAM_BOT}</a>. Не частіше разу на
+            годину (події збираються в одне повідомлення) і не з 22:00 до 10:00. Хто й як вас оцінив, бот не пише.
+          </p>
+          {p.blocked && (
+            <p className="notice">
+              Бот не може вам написати: його заблоковано або під час входу не дозволено писати. Відкрийте{' '}
+              <a href={BOT_URL} target="_blank" rel="noreferrer">
+                @{TELEGRAM_BOT}
+              </a>{' '}
+              і натисніть «Start» (або «Розблокувати»).
+            </p>
+          )}
+          <label className="switch-row">
+            <input type="checkbox" checked={!p.stopped} disabled={saving} onChange={(e) => update({ stopped: !e.target.checked })} />
+            <span>
+              <b>Надсилати сповіщення</b>
+              <span className="hint small">Те саме, що команди /start і /stop у боті.</span>
+            </span>
+          </label>
+          <div className={`stack${p.stopped ? ' is-disabled' : ''}`}>
+            {toggle('votes', 'Вас оцінили', 'Нові оцінки рівня й навичок.')}
+            {toggle('card', 'Картка гравця', 'Один раз — коли оцінок вистачить для картки.')}
+            {toggle('level', 'Зміна категорії', 'Коли змінюється буква: D, C, B чи A.')}
+          </div>
+          {error && <p className="error small">{error}</p>}
+        </div>
+      )}
+    </Modal>
+  );
+}

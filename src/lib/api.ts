@@ -657,3 +657,51 @@ export async function savePlayerCard(playerId: string, pos: { x: number; y: numb
   const { error } = await db().rpc('save_player_card', { p_player: playerId, p_x: pos.x, p_y: pos.y, p_scale: pos.scale });
   fail(error);
 }
+
+// ============ Сповіщення в Telegram (ідея 4) ============
+
+export interface NotifyPrefs {
+  votes: boolean;
+  card: boolean;
+  level: boolean;
+  /** вимкнено командою /stop у боті або тут */
+  stopped: boolean;
+  /** Telegram не дає боту писати (заблоковано або не дозволено) */
+  blocked: boolean;
+  last_sent_at: string | null;
+}
+
+export async function getNotifyPrefs(): Promise<NotifyPrefs> {
+  const { data, error } = await db().rpc('get_notify_prefs');
+  fail(error);
+  return data as NotifyPrefs;
+}
+
+export async function setNotifyPrefs(p: Pick<NotifyPrefs, 'votes' | 'card' | 'level' | 'stopped'>): Promise<void> {
+  const { error } = await db().rpc('set_notify_prefs', { p_votes: p.votes, p_card: p.card, p_level: p.level, p_stopped: p.stopped });
+  fail(error);
+}
+
+export interface BotWebhookState {
+  connected: boolean;
+  current?: string;
+  pending?: number;
+  last_error?: string | null;
+  message?: string | null;
+  error?: string;
+}
+
+/** Суперадмін: перевірити (check) або підключити (setup) вебхук бота для /start і /stop. */
+export async function botWebhook(action: 'check' | 'setup', force = false): Promise<BotWebhookState> {
+  const { data, error } = await db().functions.invoke('bot-webhook', { body: { setup: true, check: action === 'check', force } });
+  if (error) {
+    let msg = 'Не вдалося звернутися до функції бота';
+    try {
+      msg = ((await (error as { context?: Response }).context?.json()) as { error?: string })?.error ?? msg;
+    } catch {
+      /* залишаємо загальне повідомлення */
+    }
+    throw new Error(msg);
+  }
+  return data as BotWebhookState;
+}

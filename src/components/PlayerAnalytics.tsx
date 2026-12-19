@@ -36,11 +36,13 @@ interface Props {
   isPro: boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
+  /** викликається, коли користувач зберіг оцінку навичок */
+  onSkillsVoted?: () => void;
 }
 
 /** Аналітика на картці: історія рівня, оцінки проти самооцінки, навички, відгуки. Графіки — Pro. */
 export function PlayerAnalytics(props: Props) {
-  const { player, voters, uid, hasOwnProfile, isOwner, isPro, isAdmin, isSuperAdmin } = props;
+  const { player, voters, uid, hasOwnProfile, isOwner, isPro, isAdmin, isSuperAdmin, onSkillsVoted } = props;
   const canRate = !!uid && hasOwnProfile && !isOwner;
 
   return (
@@ -72,14 +74,14 @@ export function PlayerAnalytics(props: Props) {
         </section>
       )}
 
-      <section className="card">
+      <section className="card" id="rate-skills">
         <h2>
           Навички {!isPro && <span className="pro-tag">PRO</span>}
         </h2>
         {isPro && <SkillsBlock player={player} />}
         {canRate && (
           <div className="skills-rate">
-            <RateSkills playerId={player.id} uid={uid!} />
+            <RateSkills playerId={player.id} uid={uid!} onVoted={onSkillsVoted} />
           </div>
         )}
         {isOwner && (
@@ -207,7 +209,7 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
 }
 
 /** Оцінка навичок іншого гравця (доступна всім зареєстрованим). */
-function RateSkills({ playerId, uid }: { playerId: string; uid: string }) {
+function RateSkills({ playerId, uid, onVoted }: { playerId: string; uid: string; onVoted?: () => void }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState<Skills>(emptySkills());
   const [saved, setSaved] = useState(false);
@@ -230,6 +232,7 @@ function RateSkills({ playerId, uid }: { playerId: string; uid: string }) {
       await castSkills(playerId, v);
       setSaved(hasAnySkill(v));
       setOpen(false);
+      if (hasAnySkill(v)) onVoted?.();
     } catch (e) {
       setError((e as Error).message);
     } finally {

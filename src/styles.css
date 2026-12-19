@@ -549,3 +549,13 @@ td.right { text-align: right; }
 .card-editor__reqs { margin: 0; padding-left: 1.2rem; }
 .card-editor__reqs li.done { color: var(--muted, #667); }
 .card-editor__reqs li.done::marker { content: '✓  '; color: #3a9a3a; }
+
+/* ============ Сповіщення й «Попросити оцінку» ============ */
+.switch-row { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
+.switch-row input { margin-top: .25rem; width: 1.1rem; height: 1.1rem; flex: none; }
+.switch-row > span { display: flex; flex-direction: column; gap: .1rem; }
+.is-disabled { opacity: .5; }
+.rate-banner { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.rate-banner__who { display: flex; gap: .8rem; align-items: center; }
+.rate-banner__who p { margin: .15rem 0 0; }
+.notify-link { margin: 1rem 0 0; text-align: center; }

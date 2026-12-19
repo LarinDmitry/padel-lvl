@@ -32,7 +32,13 @@ export type EventName =
   | 'search' // шукали гравця в списку
   | 'card_open' // відкрили вікно картки гравця
   | 'card_save' // зберегли (оновили) картку
-  | 'card_view'; // відкрили чужу/свою картку на весь екран
+  | 'card_view' // відкрили чужу/свою картку на весь екран
+  | 'rate_request_share' // поділилися проханням оцінити ({via})
+  | 'rate_request_open' // відкрили посилання-прохання
+  | 'rate_request_login' // увійшли з посилання-прохання
+  | 'rate_request_profile_created' // створили профіль, прийшовши за проханням
+  | 'rate_request_vote' // оцінили за проханням ({what: level|skills})
+  | 'notify_prefs'; // змінили налаштування сповіщень
 
 export function track(name: EventName, props?: Record<string, string | number | boolean | null>) {
   if (typeof window === 'undefined') return;
@@ -53,6 +59,11 @@ export function trackPageView(route: Route) {
   if (key === lastView) return;
   lastView = key;
   const props: Record<string, string | null> = { route: route.name, from: lastRoute };
+  // перехід з повідомлення бота: ?from=tg (прибираємо з адреси після першого перегляду)
+  if (!lastRoute && new URLSearchParams(location.search).get('from') === 'tg') {
+    props.from = 'tg';
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
   if (route.name === 'player') props.player = route.id;
   lastRoute = route.name;
   track('page_view', props);

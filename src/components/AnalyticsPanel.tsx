@@ -16,6 +16,7 @@ const ROUTE_LABELS: Record<string, string> = {
   superadmin: 'Суперадмін',
   menu: 'Меню',
   card: 'Картка гравця',
+  tg: 'Повідомлення бота',
 };
 const ACTION_LABELS: Record<string, string> = {
   pro_cta: 'Клік на посилання Pro',
@@ -29,6 +30,12 @@ const ACTION_LABELS: Record<string, string> = {
   card_open: 'Відкрили вікно картки',
   card_save: 'Зберегли картку',
   card_view: 'Переглянули картку',
+  rate_request_share: 'Попросили оцінку',
+  rate_request_open: 'Відкрили прохання оцінити',
+  rate_request_login: 'Увійшли з прохання',
+  rate_request_profile_created: 'Створили профіль з прохання',
+  rate_request_vote: 'Оцінили за проханням',
+  notify_prefs: 'Змінили сповіщення',
 };
 const ROLE_LABELS: Record<string, string> = {
   guest: 'Гості',
