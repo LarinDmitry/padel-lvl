@@ -1,5 +1,5 @@
 import { track } from '../lib/analytics';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
@@ -20,6 +20,18 @@ import type { PlayerRow } from '../lib/types';
 
 const PAGE_SIZE = 20;
 
+// Стан списку (пошук, фільтри, сортування, сторінка, прокрутка) — у sessionStorage вкладки,
+// щоб після сторінки гравця повернутися туди ж, де були.
+const LIST_STATE_KEY = 'padel-lvl:players-list';
+type ListState = { query: string; levelFilter: string; flaggedOnly: boolean; sort: { key: SortKey; dir: 1 | -1 }; page: number; scrollY: number };
+function readListState(): Partial<ListState> {
+  try {
+    return JSON.parse(sessionStorage.getItem(LIST_STATE_KEY) ?? '{}') as Partial<ListState>;
+  } catch {
+    return {};
+  }
+}
+
 type SortKey = 'name' | 'system' | 'self' | 'votes' | 'rankedin' | 'upf' | 'racketid' | 'pado' | 'dropball';
 
 const SORTERS: Record<SortKey, (p: PlayerRow) => number | string | null> = {
@@ -39,11 +51,16 @@ export function PlayersPage() {
   const { session, isPro, myPlayer, loading: authLoading } = useAuth();
   const [players, setPlayers] = useState<PlayerRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [levelFilter, setLevelFilter] = useState('');
-  const [flaggedOnly, setFlaggedOnly] = useState(false);
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'name', dir: 1 });
-  const [page, setPage] = useState(1);
+  const [saved] = useState(readListState);
+  const [query, setQuery] = useState(saved.query ?? '');
+  const [levelFilter, setLevelFilter] = useState(saved.levelFilter ?? '');
+  const [flaggedOnly, setFlaggedOnly] = useState(saved.flaggedOnly ?? false);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>(
+    saved.sort && saved.sort.key in SORTERS ? saved.sort : { key: 'name', dir: 1 },
+  );
+  const [page, setPage] = useState(saved.page ?? 1);
+  const scrollRef = useRef(saved.scrollY ?? 0);
+  const restoreScroll = useRef(scrollRef.current > 0);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -77,8 +94,47 @@ export function PlayersPage() {
     });
   }, [players, query, levelFilter, flaggedOnly, sort]);
 
-  // Фільтр або сортування змінилися — повертаємося на першу сторінку.
-  useEffect(() => setPage(1), [query, levelFilter, flaggedOnly, sort]);
+  // Фільтр або сортування змінилися — повертаємося на першу сторінку (але не під час відновлення стану).
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    setPage(1);
+  }, [query, levelFilter, flaggedOnly, sort]);
+
+  // запам'ятовуємо стан списку; прокрутку — під час прокручування
+  useEffect(() => {
+    const st: ListState = { query, levelFilter, flaggedOnly, sort, page, scrollY: scrollRef.current };
+    sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify(st));
+  }, [query, levelFilter, flaggedOnly, sort, page]);
+  useEffect(() => {
+    let t = 0;
+    const onScroll = () => {
+      if (restoreScroll.current) return;
+      scrollRef.current = window.scrollY;
+      clearTimeout(t);
+      t = window.setTimeout(() => {
+        const st = readListState();
+        sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify({ ...st, scrollY: scrollRef.current }));
+      }, 150);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+  // після повернення на список — прокручуємо туди, де були, коли таблиця вже намальована
+  useEffect(() => {
+    if (!players || !restoreScroll.current) return;
+    const y = scrollRef.current;
+    requestAnimationFrame(() => {
+      window.scrollTo(0, y);
+      restoreScroll.current = false;
+    });
+  }, [players]);
 
   // аналітика: сам текст пошуку не надсилаємо, лише факт і кількість знайдених
   useEffect(() => {

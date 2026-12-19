@@ -8,10 +8,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '23 */6 * * *'
-  # ТИМЧАСОВО для перевірки гілки (schedule і dispatch працюють лише з main) — прибрати перед злиттям
-  push:
-    branches: [feature/player-card]
-    paths: ['.github/workflows/cutout.yml', '.github/cutout/**']
 
 concurrency:
   group: cutout

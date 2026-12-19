@@ -183,7 +183,8 @@ declare
   c_trim_from constant integer := 7;     -- з якої кількості оцінок обрізаємо крайні
   c_trim      constant numeric := 0.10;  -- яку частку обрізаємо з кожного боку
   c_min_votes constant integer := 3;     -- підтверджена категорія (MIN_CONFIDENT_VOTES)
-  c_min_skill constant integer := 3;     -- скільки людей мають оцінити навички, щоб показати цифри
+  c_min_skill constant integer := 3;     -- скільки людей мають оцінити навички
+  -- картку можна створити лише коли є і те, і те (confirmed)
   c_level_w   constant numeric := 0.6;   -- вага рівня в загальному балі (решта — навички)
   c_lvl_base  constant numeric := 40;    -- бали рівня: 40 + (рівень − 1) × 7 → D = 40 … A = 96
   c_lvl_step  constant numeric := 7;
@@ -257,7 +258,7 @@ begin
   return jsonb_build_object(
     'level_votes', n_votes,
     'min_votes', c_min_votes,
-    'confirmed', n_votes >= c_min_votes,
+    'confirmed', n_votes >= c_min_votes and skills is not null,
     'system', round(sys, 2),
     'category', cat,
     'overall', overall,
@@ -354,8 +355,8 @@ begin
   select * into pl from players where id = p_player;
   calc := public.player_card_calc(p_player);
   if not (calc ->> 'confirmed')::boolean then
-    raise exception 'Картка відкриється після % оцінок рівня (зараз % з %)',
-      calc ->> 'min_votes', calc ->> 'level_votes', calc ->> 'min_votes';
+    raise exception 'Картка відкриється після % оцінок рівня і % оцінок навичок (зараз % і %)',
+      calc ->> 'min_votes', calc ->> 'min_skill_raters', calc ->> 'level_votes', calc ->> 'skill_raters';
   end if;
   select * into cu from player_cutouts where player_id = p_player;
   v_cut := cu.cutout_url is not null and cu.cutout_photo_url is not distinct from pl.photo_url;

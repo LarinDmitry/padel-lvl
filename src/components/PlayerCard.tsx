@@ -174,13 +174,19 @@ export function CardEditor({ playerId, title, onClose, onSaved }: { playerId: st
     body = (
       <div className="stack">
         <p>
-          <b>
-            Картка відкриється після {p.min_votes} оцінок рівня (зараз {p.level_votes} з {p.min_votes}).
-          </b>
+          <b>Картка відкриється, коли інші гравці оцінять і рівень, і навички.</b>
         </p>
+        <ul className="card-editor__reqs">
+          <li className={p.level_votes >= p.min_votes ? 'done' : ''}>
+            Оцінки рівня: {Math.min(p.level_votes, p.min_votes)} з {p.min_votes}
+          </li>
+          <li className={p.skill_raters >= p.min_skill_raters ? 'done' : ''}>
+            Оцінки навичок: {Math.min(p.skill_raters, p.min_skill_raters)} з {p.min_skill_raters}
+          </li>
+        </ul>
         <p className="hint">
-          Так категорія на картці буде підтверджена іншими гравцями. Попросіть тих, з ким ви грали, оцінити ваш рівень на сторінці
-          вашого профілю.
+          Так цифри на картці будуть підтверджені іншими гравцями. Попросіть тих, з ким ви грали, оцінити ваш рівень і навички на
+          сторінці вашого профілю.
         </p>
       </div>
     );
