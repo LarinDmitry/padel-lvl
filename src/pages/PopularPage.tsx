@@ -115,7 +115,7 @@ export function PopularPage() {
 
 /** Зміна місця проти попереднього такого самого періоду. */
 function Move({ place, prev }: { place: number; prev: number | null }) {
-  if (prev == null) return <span className="move move--new" title="Минулого періоду не був у топ-3">нове</span>;
+  if (prev == null) return <span className="move move--new" title="Минулого періоду не був у топ-3">новий у топі</span>;
   if (prev === place) return <span className="move" title="Те саме місце, що й минулого періоду">=</span>;
   const up = prev > place;
   return (
