@@ -15,6 +15,7 @@ import { fmtNum, pluralVotes } from '../lib/format';
 import { LEVELS } from '../lib/levels';
 import { upfCategoryLabel } from '../lib/rankedin';
 import { href } from '../lib/router';
+import { regionShort } from '../lib/regions';
 import { isConfident } from '../lib/score';
 import type { PlayerRow } from '../lib/types';
 
@@ -250,7 +251,7 @@ export function PlayersPage() {
                       <RoleBadges badges={p.badges} />
                       <div className="muted small">
                         @{p.telegram}
-                        {p.city && ` · ${p.city}`}
+                        {p.city && ` · ${regionShort(p.city)}`}
                       </div>
                     </div>
                   </td>

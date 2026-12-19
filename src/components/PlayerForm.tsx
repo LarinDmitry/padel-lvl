@@ -15,7 +15,6 @@ import {
   uploadPhoto,
   uploadVoice,
 } from '../lib/api';
-import { countryOptions } from '../lib/countries';
 import { href } from '../lib/router';
 import { emptySkills, hasAnySkill, missingSkills, type Skills } from '../lib/skills';
 import { SkillsEditor } from './SkillsEditor';
@@ -74,7 +73,6 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
   // ширший кадр того самого фото — для вирізання фону під картку гравця
   const [cardSrcBlob, setCardSrcBlob] = useState<Blob | null>(null);
-  const countries = useMemo(() => countryOptions(), []);
   const [cropSource, setCropSource] = useState<Blob | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [voiceBlob, setVoiceBlob] = useState<Blob | null>(null);
@@ -292,7 +290,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
               )}
             </label>
             <label>
-              Місто / область
+              Область
               <select value={form.city} onChange={(e) => set('city', e.target.value)}>
                 <option value="">Не вказано</option>
                 {REGIONS.map((r) => (
@@ -308,16 +306,6 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
                 <option value="">—</option>
                 <option value="m">Чоловіча</option>
                 <option value="f">Жіноча</option>
-              </select>
-            </label>
-            <label>
-              Країна
-              <select value={form.country} onChange={(e) => set('country', e.target.value)}>
-                {countries.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
               </select>
             </label>
             {selfMode && (

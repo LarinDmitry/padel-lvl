@@ -20,6 +20,7 @@ import { fmtDate, fmtNum, pluralVotes } from '../lib/format';
 import { LEVELS, levelByValue, levelColor } from '../lib/levels';
 import { rankedinProfileUrl, upfCategoryLabel } from '../lib/rankedin';
 import { href, RATE_RETURN_KEY } from '../lib/router';
+import { regionShort } from '../lib/regions';
 import { isConfident, SCORE_CONFIG } from '../lib/score';
 import { telegramUrl } from '../lib/telegram';
 import type { PlayerRow, Voter } from '../lib/types';
@@ -316,7 +317,7 @@ export function PlayerPage({ id }: { id: string }) {
             <a href={telegramUrl(player.telegram)} target="_blank" rel="noreferrer">
               @{player.telegram}
             </a>
-            {player.city && ` · ${player.city}`}
+            {player.city && ` · ${regionShort(player.city)}`}
             {player.gender && ` · ${player.gender === 'm' ? 'Ч' : 'Ж'}`}
             {player.owner_id ? <span className="tag tag--ok">зареєстрований</span> : <span className="tag">внесений іншим</span>}
           </p>
