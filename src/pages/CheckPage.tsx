@@ -75,8 +75,8 @@ const VERDICT: Record<Verdict, { icon: string; label: string }> = {
   unknown: { icon: '?', label: 'Немає даних' },
 };
 
-const SAMPLE = `@larin_dmytro / Ларін Дмитро /2
-Ларін /3 + Ларін /4
+const SAMPLE = `@larin_dmytro / Тетерук
+Приліпкін + Чорний
 Петренко Іван`;
 
 /** Перевірка заявок — функція Pro. */
