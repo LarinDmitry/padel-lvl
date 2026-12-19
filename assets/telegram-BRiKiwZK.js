@@ -1,0 +1,1 @@
+function r(t){if(!t)return null;let e=t.trim();return e=e.replace(/^https?:\/\//i,"").replace(/^(www\.)?(t|telegram)\.me\//i,""),e=e.replace(/^@/,"").split(/[/?#]/)[0],e=e.toLowerCase(),/^[a-z0-9_]{4,32}$/.test(e)?e:null}function l(t){return`https://t.me/${t}`}export{r as n,l as t};
