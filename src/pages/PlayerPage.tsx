@@ -11,6 +11,8 @@ import { lazy, Suspense } from 'react';
 const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ default: m.PlayerForm })));
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
+import { PopularCup } from '../components/PopularCup';
+import { ProfileViews } from '../components/ProfileViews';
 import { TelegramLogin } from '../components/TelegramLogin';
 import { castVote, getCardPreview, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
 import { CardCanvas, CardEditor, CardLightbox, cardFromRow, cardOutdated } from '../components/PlayerCard';
@@ -312,6 +314,7 @@ export function PlayerPage({ id }: { id: string }) {
           <h1>
             {player.full_name}
             <RoleBadges badges={player.badges} size={26} />
+            <PopularCup playerId={player.id} size={28} />
           </h1>
           <p className="muted">
             <a href={telegramUrl(player.telegram)} target="_blank" rel="noreferrer">
@@ -334,6 +337,7 @@ export function PlayerPage({ id }: { id: string }) {
             </div>
           </div>
           {systemLevel && <p className="hero__desc">{systemLevel.description}</p>}
+          {isOwner && <ProfileViews playerId={player.id} />}
           {player.system != null && !isConfident(stats) && (
             <p className="hint">Оцінок поки менше {SCORE_CONFIG.MIN_CONFIDENT_VOTES}: підсумок може бути неточним.</p>
           )}

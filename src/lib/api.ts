@@ -705,3 +705,50 @@ export async function botWebhook(action: 'check' | 'setup', force = false): Prom
   }
   return data as BotWebhookState;
 }
+
+// ============ Перегляди профілю й «Популярні» (ідея 1) ============
+
+export type PopularPeriod = 'week' | 'month';
+export type PopularGender = 'all' | 'm' | 'f';
+export type PopularLetter = 'D' | 'C' | 'B' | 'A';
+
+export interface PopularEntry {
+  letter: PopularLetter;
+  place: 1 | 2 | 3;
+  player_id: string;
+  full_name: string;
+  photo_url: string | null;
+  system: number;
+  views: number;
+  /** місце за попередній період (null — тоді не був у топі) */
+  prev_place: number | null;
+}
+
+export async function getPopular(period: PopularPeriod, gender: PopularGender): Promise<PopularEntry[]> {
+  const { data, error } = await db().rpc('popular_players', { p_period: period, p_gender: gender });
+  fail(error);
+  return (data ?? []) as PopularEntry[];
+}
+
+/** Кубки біля імені: топ-3 кожної букви за тиждень (усі статі). Один запит на сеанс сторінки, оновлюється раз на 10 хв. */
+export type PopularBadge = Pick<PopularEntry, 'letter' | 'place'>;
+let badgesCache: { at: number; p: Promise<Map<string, PopularBadge>> } | null = null;
+export function getPopularBadges(): Promise<Map<string, PopularBadge>> {
+  if (!badgesCache || Date.now() - badgesCache.at > 10 * 60_000) {
+    const p = getPopular('week', 'all')
+      .then((rows) => new Map(rows.map((r) => [r.player_id, { letter: r.letter, place: r.place }])))
+      .catch(() => new Map<string, PopularBadge>());
+    badgesCache = { at: Date.now(), p };
+  }
+  return badgesCache.p;
+}
+
+export type ProfileViews =
+  | { pro: false; week: number }
+  | { pro: true; week: number; prev_week: number; month: number; daily: { day: string; n: number }[] };
+
+export async function getProfileViews(playerId: string): Promise<ProfileViews> {
+  const { data, error } = await db().rpc('profile_views', { p_player: playerId });
+  fail(error);
+  return data as ProfileViews;
+}

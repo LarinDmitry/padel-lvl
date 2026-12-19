@@ -559,3 +559,40 @@ td.right { text-align: right; }
 .rate-banner__who { display: flex; gap: .8rem; align-items: center; }
 .rate-banner__who p { margin: .15rem 0 0; }
 .btn--icon { display: inline-flex; align-items: center; justify-content: center; padding-left: .6rem; padding-right: .6rem; }
+
+/* ============ Популярні й перегляди профілю (ідея 1) ============ */
+.cup-link { display: inline-flex; vertical-align: middle; margin-left: .3rem; line-height: 0; }
+.cup-icon { flex: none; }
+.hero__info h1 .cup-link { margin-left: .4rem; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: #fff; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: .4rem .85rem; border-radius: 999px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; min-height: 36px; }
+.seg button:hover { color: var(--text); }
+.seg button.is-on { background: var(--navy); color: #fff; }
+.popular__filters { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+.popular__list h2 { font-size: 1.1rem; }
+.popular__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.popular__row { display: flex; align-items: center; gap: .8rem; padding: .6rem .75rem; border-radius: 12px; border: 1px solid var(--line); }
+.popular__row--1 { background: linear-gradient(90deg, #fff6d1, #fff 70%); border-color: #f2d36b; }
+.popular__row--2 { background: linear-gradient(90deg, #eef1f4, #fff 70%); }
+.popular__row--3 { background: linear-gradient(90deg, #f8e6d5, #fff 70%); }
+.popular__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.popular__who a { font-weight: 700; overflow-wrap: anywhere; }
+.popular__empty { margin: .5rem 0; }
+.move { font-weight: 700; white-space: nowrap; }
+.move--up { color: #2f7d0c; }
+.move--down { color: var(--danger); }
+.move--new { color: #2563a6; font-weight: 600; }
+.views { margin: .6rem 0; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: #fafbf8; max-width: 420px; }
+.views--free { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; justify-content: space-between; }
+.views__lock { font-weight: 600; white-space: nowrap; }
+.views__nums { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+.views__chart { margin: .5rem 0 0; }
+.views__chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.views__bar path { fill: #5f8f0f; }
+.views__bar:hover path { fill: #4a7208; }
+.views__axis { stroke: var(--line); stroke-width: 1; }
+.views__tick { font-size: 9px; fill: var(--muted); }
+@media (max-width: 480px) {
+  .seg button { padding: .35rem .6rem; }
+  .popular__row { gap: .55rem; padding: .5rem; }
+}

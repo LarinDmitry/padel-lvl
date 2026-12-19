@@ -11,6 +11,8 @@ const ROUTE_LABELS: Record<string, string> = {
   levels: 'Рівні',
   pro: 'Pro',
   check: 'Перевірка заявок',
+  popular: 'Популярні',
+  profile_views: 'Перегляди профілю',
   about: 'Про проєкт',
   moderation: 'Модерація',
   superadmin: 'Суперадмін',
@@ -36,6 +38,7 @@ const ACTION_LABELS: Record<string, string> = {
   rate_request_profile_created: 'Створили профіль з прохання',
   rate_request_vote: 'Оцінили за проханням',
   notify_prefs: 'Змінили сповіщення',
+  popular_open: 'Переглянули «Популярні»',
 };
 const ROLE_LABELS: Record<string, string> = {
   guest: 'Гості',

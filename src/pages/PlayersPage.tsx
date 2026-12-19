@@ -8,6 +8,7 @@ import { lazy, Suspense } from 'react';
 const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ default: m.PlayerForm })));
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
+import { PopularCup } from '../components/PopularCup';
 import { TelegramLogin } from '../components/TelegramLogin';
 import { listPlayers } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -249,6 +250,7 @@ export function PlayersPage() {
                         {p.full_name}
                       </a>
                       <RoleBadges badges={p.badges} />
+                      <PopularCup playerId={p.id} />
                       <div className="muted small">
                         @{p.telegram}
                         {p.city && ` · ${regionShort(p.city)}`}

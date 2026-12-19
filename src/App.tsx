@@ -13,6 +13,7 @@ const AboutPage = lazy(() => import('./pages/AboutPage').then((m) => ({ default:
 const LevelsPage = lazy(() => import('./pages/LevelsPage').then((m) => ({ default: m.LevelsPage })));
 const MePage = lazy(() => import('./pages/MePage').then((m) => ({ default: m.MePage })));
 const ProPage = lazy(() => import('./pages/ProPage').then((m) => ({ default: m.ProPage })));
+const PopularPage = lazy(() => import('./pages/PopularPage').then((m) => ({ default: m.PopularPage })));
 const CheckPage = lazy(() => import('./pages/CheckPage').then((m) => ({ default: m.CheckPage })));
 const ModerationPage = lazy(() => import('./pages/ModerationPage').then((m) => ({ default: m.ModerationPage })));
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
@@ -44,6 +45,7 @@ export function App() {
         <nav>
           {nav(['players', 'player'], href.players(), 'Гравці')}
           {nav(['check'], href.check(), 'Перевірка заявок')}
+          {nav(['popular'], href.popular(), 'Популярні')}
           {nav(['levels'], href.levels(), 'Рівні')}
           {nav(['pro'], href.pro(), 'Pro')}
           {isAdmin && nav(['moderation'], href.moderation(), 'Модерація')}
@@ -86,6 +88,7 @@ export function App() {
         {route.name === 'superadmin' && <SuperAdminPage />}
         {route.name === 'moderation' && <ModerationPage />}
         {route.name === 'check' && <CheckPage />}
+        {route.name === 'popular' && <PopularPage />}
         {route.name === 'about' && <AboutPage />}
         </Suspense>
       </main>
