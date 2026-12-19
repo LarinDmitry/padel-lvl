@@ -597,3 +597,6 @@ td.right { text-align: right; }
   .seg button { padding: .35rem .6rem; }
   .popular__row { gap: .55rem; padding: .5rem; }
 }
+.bot-invite { display: grid; gap: .6rem; justify-items: start; padding: .8rem 1rem; border: 1px solid #b9d6f5; background: #eef6ff; border-radius: 12px; }
+.bot-invite p { margin: 0; }
+.bot-invite .ok { color: #2f7d0c; font-weight: 600; }

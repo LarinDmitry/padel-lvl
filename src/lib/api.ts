@@ -752,3 +752,30 @@ export async function getProfileViews(playerId: string): Promise<ProfileViews> {
   fail(error);
   return data as ProfileViews;
 }
+
+// ============ «Попросити оцінку» через бота (доробка ідеї 6) ============
+
+export type BotInviteResult = { sent: true; card: boolean } | { sent: false; reason: 'blocked' | 'error'; message: string | null };
+
+/** Бот надсилає власнику запрошення з кнопкою «Надіслати знайомому»; card — JPEG збереженої картки (якщо є). */
+export async function botInvite(playerId: string, card: Blob | null): Promise<BotInviteResult> {
+  let image: string | null = null;
+  if (card) {
+    const { data } = await db().auth.getUser();
+    if (!data.user) throw new Error('Потрібно увійти');
+    image = `${data.user.id}/${playerId}-${Date.now()}.jpg`;
+    const { error } = await db().storage.from('card-share').upload(image, card, { contentType: 'image/jpeg' });
+    fail(error);
+  }
+  const { data, error } = await db().functions.invoke('bot-webhook', { body: { invite: true, player_id: playerId, image } });
+  if (error) {
+    let msg = 'Не вдалося звернутися до бота';
+    try {
+      msg = ((await (error as { context?: Response }).context?.json()) as { error?: string })?.error ?? msg;
+    } catch {
+      /* залишаємо загальне повідомлення */
+    }
+    throw new Error(msg);
+  }
+  return data as BotInviteResult;
+}
