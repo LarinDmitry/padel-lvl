@@ -1,3 +1,4 @@
+import { DEFAULT_REGION, REGIONS } from '../lib/regions';
 import { useEffect, useMemo, useState } from 'react';
 import {
   adminPlayerLinks,
@@ -58,7 +59,8 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const [form, setForm] = useState({
     full_name: player?.full_name ?? (self && profile?.display_name ? surnameFirst(profile.display_name) : ''),
     telegram: player ? `@${player.telegram}` : self && profile ? `@${profile.telegram}` : '',
-    city: player?.city ?? '',
+    // новий гравець — Київ за замовчуванням (поки майже всі звідти)
+    city: player ? (player.city ?? '') : DEFAULT_REGION,
     gender: (player?.gender ?? '') as Gender | '',
     country: player?.country ?? 'UA',
     self_level: player?.self_level?.toString() ?? '',
@@ -290,8 +292,15 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
               )}
             </label>
             <label>
-              Місто
-              <input value={form.city} onChange={(e) => set('city', e.target.value)} placeholder="напр. Київ" />
+              Місто / область
+              <select value={form.city} onChange={(e) => set('city', e.target.value)}>
+                <option value="">Не вказано</option>
+                {REGIONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Стать
