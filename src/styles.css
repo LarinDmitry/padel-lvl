@@ -558,4 +558,4 @@ td.right { text-align: right; }
 .rate-banner { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .rate-banner__who { display: flex; gap: .8rem; align-items: center; }
 .rate-banner__who p { margin: .15rem 0 0; }
-.notify-link { margin: 1rem 0 0; text-align: center; }
+.btn--icon { display: inline-flex; align-items: center; justify-content: center; padding-left: .6rem; padding-right: .6rem; }
