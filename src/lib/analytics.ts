@@ -29,7 +29,10 @@ export type EventName =
   | 'invite_share' // скопіювали запрошення
   | 'check_run' // перевірили список заявок
   | 'skills_compare' // порівняли навички з іншим гравцем
-  | 'search'; // шукали гравця в списку
+  | 'search' // шукали гравця в списку
+  | 'card_open' // відкрили вікно картки гравця
+  | 'card_save' // зберегли (оновили) картку
+  | 'card_view'; // відкрили чужу/свою картку на весь екран
 
 export function track(name: EventName, props?: Record<string, string | number | boolean | null>) {
   if (typeof window === 'undefined') return;
@@ -64,7 +67,7 @@ export function installProClickTracking() {
       if (!a) return;
       const h = a.getAttribute('href');
       if (h !== '#/pro') return;
-      const from = a.closest('.topbar') ? 'menu' : (lastRoute ?? 'unknown');
+      const from = a.getAttribute('data-from') ?? (a.closest('.topbar') ? 'menu' : (lastRoute ?? 'unknown'));
       track('pro_cta', { from });
     },
     { capture: true },

@@ -15,6 +15,7 @@ const ROUTE_LABELS: Record<string, string> = {
   moderation: 'Модерація',
   superadmin: 'Суперадмін',
   menu: 'Меню',
+  card: 'Картка гравця',
 };
 const ACTION_LABELS: Record<string, string> = {
   pro_cta: 'Клік на посилання Pro',
@@ -25,6 +26,9 @@ const ACTION_LABELS: Record<string, string> = {
   check_run: 'Перевірили список заявок',
   skills_compare: 'Порівняли навички',
   search: 'Пошук гравця',
+  card_open: 'Відкрили вікно картки',
+  card_save: 'Зберегли картку',
+  card_view: 'Переглянули картку',
 };
 const ROLE_LABELS: Record<string, string> = {
   guest: 'Гості',

@@ -11,13 +11,15 @@ export interface Player {
   gender: Gender | null;
   /** Самооцінка (індекс рівня, див. levels.ts). Ставить лише сам гравець. */
   self_level: number | null;
+  /** Країна (ISO 3166-1, дві літери) — прапор на картці гравця. */
+  country: string;
   owner_id: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export type PlayerInput = Pick<Player, 'full_name' | 'telegram' | 'photo_url' | 'city' | 'gender' | 'self_level'>;
+export type PlayerInput = Pick<Player, 'full_name' | 'telegram' | 'photo_url' | 'city' | 'gender' | 'self_level' | 'country'>;
 
 /** Дані Pro: зовнішні рейтинги й голос. Сервер віддає їх лише Pro, адмінам і самому гравцю. */
 export interface PlayerPro {

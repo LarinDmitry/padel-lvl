@@ -10,9 +10,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/oswald": "^5.3.1",
     "@sentry/react": "^11.28.0",
     "@supabase/supabase-js": "^2.45.0",
     "chart.js": "^4.6.3",
+    "flag-icons": "^7.9.0",
     "react": "^18.3.1",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^18.3.1"

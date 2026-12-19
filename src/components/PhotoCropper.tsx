@@ -1,14 +1,15 @@
 import { canvasToPhoto, PHOTO_SIZE } from '../lib/image';
 import { useEffect, useRef, useState } from 'react';
 
-// Квадратне обрізання фото: перетягування + масштаб. На виході JPEG 512×512.
+// Квадратне обрізання фото: перетягування + масштаб. На виході аватар 400×400 і, окремо,
+// ширший кадр навколо обличчя (голова й плечі, до 1400 px) — з нього вирізається фон для картки гравця.
 
 const VIEW = 280;
 const OUT = PHOTO_SIZE; // аватар показується максимум 132px, 400px вистачає із запасом для ретини
 
 interface Props {
   source: Blob;
-  onDone: (blob: Blob) => void;
+  onDone: (blob: Blob, cardSource: Blob | null) => void;
   onCancel: () => void;
 }
 
@@ -78,7 +79,7 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, OUT, OUT);
     ctx.drawImage(img, (OUT - w) / 2 + offset.x * k, (OUT - h) / 2 + offset.y * k, w, h);
-    void canvasToPhoto(out).then(onDone);
+    void Promise.all([canvasToPhoto(out), cardSource(img, scale, offset).catch(() => null)]).then(([b, src]) => onDone(b, src));
   };
 
   return (
@@ -108,4 +109,34 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
       </div>
     </div>
   );
+}
+
+const CARD_SRC_MAX = 1400;
+
+/** Кадр для картки: вибраний квадрат розширюємо вбік і вниз (плечі), трохи вгору — і зменшуємо до 1400 px. */
+function cardSource(img: HTMLImageElement, scale: number, offset: { x: number; y: number }): Promise<Blob | null> {
+  const iw = img.naturalWidth;
+  const ih = img.naturalHeight;
+  const x0 = (VIEW - iw * scale) / 2 + offset.x;
+  const y0 = (VIEW - ih * scale) / 2 + offset.y;
+  const side = VIEW / scale;
+  const sx = -x0 / scale;
+  const sy = -y0 / scale;
+  const cx = sx + side / 2;
+  const left = Math.max(0, cx - side * 1.1);
+  const right = Math.min(iw, cx + side * 1.1);
+  const top = Math.max(0, sy - side * 0.35);
+  const bottom = Math.min(ih, sy + side * 2.6);
+  const w = right - left;
+  const h = bottom - top;
+  if (w < 50 || h < 50) return Promise.resolve(null);
+  const k = Math.min(1, CARD_SRC_MAX / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * k);
+  canvas.height = Math.round(h * k);
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, left, top, w, h, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.9));
 }

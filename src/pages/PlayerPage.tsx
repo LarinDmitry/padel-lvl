@@ -1,5 +1,5 @@
 import { track } from '../lib/analytics';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagsPanel } from '../components/Flags';
 import { InviteModal } from '../components/InviteModal';
@@ -10,7 +10,8 @@ const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ 
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
 import { TelegramLogin } from '../components/TelegramLogin';
-import { castVote, getMyVote, getPlayer, getVoters, syncPlayer, voiceUrl } from '../lib/api';
+import { castVote, getCardPreview, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
+import { CardCanvas, CardEditor, CardLightbox, cardFromRow, cardOutdated } from '../components/PlayerCard';
 import { useAuth } from '../lib/auth';
 import { upfRankingUrl } from '../lib/dropball';
 import { fmtDate, fmtNum, pluralVotes } from '../lib/format';
@@ -33,6 +34,10 @@ export function PlayerPage({ id }: { id: string }) {
   const [syncErrors, setSyncErrors] = useState<string[]>([]);
   const [audio, setAudio] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [card, setCard] = useState<PlayerCardRow | null>(null);
+  const [cardEditing, setCardEditing] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
+  const [cardStale, setCardStale] = useState(false);
   const cameByInvite = location.hash.endsWith('/invite');
 
   useEffect(() => {
@@ -51,7 +56,9 @@ export function PlayerPage({ id }: { id: string }) {
 
   const load = useCallback(async () => {
     try {
-      setPlayer(await getPlayer(id));
+      const [p, c] = await Promise.all([getPlayer(id), getPlayerCard(id).catch(() => null)]);
+      setPlayer(p);
+      setCard(c);
       if (uid) setVote(await getMyVote(id, uid));
       if (isPro) setVoters(await getVoters(id).catch(() => null));
     } catch (e) {
@@ -62,6 +69,18 @@ export function PlayerPage({ id }: { id: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const cardData = useMemo(() => (card ? cardFromRow(card) : null), [card]);
+  const cardOwner = !!uid && player?.owner_id === uid;
+  const canMakeCard = isSuperAdmin || (cardOwner && isPro);
+  // власнику (Pro) і суперадміну: чи змінилися цифри відтоді, як картку збережено
+  useEffect(() => {
+    setCardStale(false);
+    if (!card || !canMakeCard) return;
+    getCardPreview(card.player_id)
+      .then((p) => setCardStale(cardOutdated(p)))
+      .catch(() => undefined);
+  }, [card, canMakeCard]);
 
   if (error) return <p className="error page">Помилка: {error}</p>;
   if (player === undefined) return <p className="muted page">Завантаження…</p>;
@@ -197,7 +216,13 @@ export function PlayerPage({ id }: { id: string }) {
         </div>
       )}
 
+      <div className={cardData ? 'hero-row' : undefined}>
       <section className="card hero">
+        {cardData && (
+          <button type="button" className="hero__mini" onClick={() => setCardOpen(true)} aria-label="Відкрити картку гравця">
+            <CardCanvas data={cardData} label={`Картка гравця ${player.full_name}`} />
+          </button>
+        )}
         <Avatar src={player.photo_url} name={player.full_name} size={132} eager />
         <div className="hero__info">
           <h1>
@@ -250,8 +275,41 @@ export function PlayerPage({ id }: { id: string }) {
               Запросити
             </button>
           )}
+          {canMakeCard ? (
+            <button className="btn" onClick={() => setCardEditing(true)}>
+              {isOwner ? 'Моя картка' : 'Картка гравця'}
+            </button>
+          ) : (
+            isOwner && (
+              <a className="btn" href={href.pro()} data-from="card" title="Картка гравця доступна в Pro">
+                🔒 Моя картка
+              </a>
+            )
+          )}
         </div>
+        {canMakeCard && !card && isOwner && (
+          <p className="hero__cta hint">
+            Створіть свою картку гравця — бал, категорія й навички в стилі колекційних карток.{' '}
+            <button type="button" className="linklike" onClick={() => setCardEditing(true)}>
+              Створити
+            </button>
+          </p>
+        )}
+        {cardStale && (
+          <p className="hero__cta hint">
+            {isOwner ? 'Ваш рівень змінився' : 'Цифри гравця змінилися'} — можна оновити картку.{' '}
+            <button type="button" className="linklike" onClick={() => setCardEditing(true)}>
+              Оновити
+            </button>
+          </p>
+        )}
       </section>
+      {cardData && (
+        <button type="button" className="hero-card" onClick={() => setCardOpen(true)} aria-label="Відкрити картку гравця">
+          <CardCanvas data={cardData} label={`Картка гравця ${player.full_name}`} />
+        </button>
+      )}
+      </div>
 
       <div className="cols">
         <section className="card">
@@ -389,6 +447,21 @@ export function PlayerPage({ id }: { id: string }) {
       />
 
       {inviting && <InviteModal player={player} onClose={() => setInviting(false)} />}
+
+      {cardOpen && cardData && (
+        <CardLightbox data={cardData} surname={player.full_name} isOwner={isOwner} onClose={() => setCardOpen(false)} />
+      )}
+      {cardEditing && (
+        <CardEditor
+          playerId={player.id}
+          title={isOwner ? 'Моя картка' : `Картка гравця — ${player.full_name}`}
+          onClose={() => setCardEditing(false)}
+          onSaved={() => {
+            setCardEditing(false);
+            void load();
+          }}
+        />
+      )}
 
       {editing && (
         <Suspense fallback={null}>

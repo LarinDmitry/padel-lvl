@@ -516,3 +516,33 @@ td.right { text-align: right; }
 .funnel__value { font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5.5rem; text-align: right; }
 .analytics__filters label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
 .analytics__filters input[type='checkbox'] { width: auto; margin: 0; }
+
+/* ---------- Картка гравця (ідея 7) ---------- */
+.card-canvas { display: block; width: 100%; height: auto; aspect-ratio: 1061 / 1482; }
+.card-canvas--loading { background: radial-gradient(circle at 50% 35%, #2a3b4d, #101a24 70%); border-radius: 18% 18% 22% 22% / 12% 12% 16% 16%; opacity: .35; }
+/* комп'ютер: верхній блок ~70% ширини, картка праворуч у висоту блоку */
+.hero-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 30%, 330px); gap: 1rem; align-items: start; }
+.hero-card { border: 0; padding: 0; background: none; cursor: zoom-in; filter: drop-shadow(0 10px 22px rgb(10 20 30 / 28%)); transition: transform .15s; }
+.hero-card:hover { transform: translateY(-2px); }
+.hero__mini { display: none; border: 0; padding: 0; background: none; cursor: zoom-in; }
+.hero__cta { flex-basis: 100%; margin: .2rem 0 0; }
+.card-lightbox { display: grid; gap: 1rem; justify-items: center; }
+.card-lightbox .card-canvas { max-height: 78vh; width: auto; max-width: 100%; filter: drop-shadow(0 12px 28px rgb(0 0 0 / 30%)); }
+.card-editor { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.card-editor__preview { background: #0f1b26; border-radius: 12px; padding: .8rem; }
+.card-editor__pos { display: grid; gap: .5rem; }
+.card-editor__pos label { display: grid; gap: .2rem; font-size: .9rem; }
+.card-editor__pos .btn { justify-self: start; }
+.notice { background: #fff7e0; border: 1px solid #f1d98a; border-radius: 10px; padding: .6rem .8rem; margin: 0; font-size: .9rem; }
+@media (max-width: 860px) and (min-width: 641px) {
+  .hero-row { grid-template-columns: minmax(0, 1fr) 220px; }
+}
+/* телефон: мініатюра (~30% ширини) праворуч від імені, клік — на весь екран */
+@media (max-width: 640px) {
+  .hero-row { display: block; }
+  .hero-card { display: none; }
+  .hero__mini { display: block; position: absolute; top: 1rem; right: 1rem; width: 30%; max-width: 128px; filter: drop-shadow(0 6px 14px rgb(10 20 30 / 30%)); z-index: 1; }
+  .hero-row .hero__info { padding-right: calc(min(30%, 128px) + .5rem); }
+  .card-editor { grid-template-columns: 1fr; }
+  .card-editor__preview { max-width: 280px; margin: 0 auto; width: 100%; }
+}

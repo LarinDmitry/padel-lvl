@@ -583,3 +583,77 @@ export async function getAnalytics(days: number, internal: boolean): Promise<Ana
   if (error) throw new Error(error.message);
   return data as AnalyticsSummary;
 }
+
+// ============ Картка гравця (ідея 7) ============
+
+/** Оригінал фото для картки (≥1000 px) — у приватне сховище; потім база ставить його в чергу на вирізання фону. */
+export async function uploadCardSource(playerId: string, blob: Blob): Promise<void> {
+  const { data } = await db().auth.getUser();
+  if (!data.user) throw new Error('Потрібно увійти');
+  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${data.user.id}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await db().storage.from('card-src').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+  fail(error);
+  const { error: e2 } = await db().rpc('set_photo_source', { p_player: playerId, p_path: path });
+  fail(e2);
+  // запустити вирізання одразу; якщо не вийде — його підбере запуск за розкладом
+  await db().functions.invoke('cutout-dispatch', { body: {} }).catch(() => undefined);
+}
+
+export interface PlayerCardRow {
+  player_id: string;
+  category: number;
+  overall: number;
+  skills: Partial<Skills> | null;
+  level_votes: number;
+  skill_raters: number;
+  surname: string;
+  country: string;
+  photo_url: string;
+  photo_cutout: boolean;
+  photo_x: number;
+  photo_y: number;
+  photo_scale: number;
+  created_at: string;
+  generated_at: string;
+  updated_at: string;
+}
+
+/** Збережена картка (знімок) — видно всім, хто бачить гравця. */
+export async function getPlayerCard(playerId: string): Promise<PlayerCardRow | null> {
+  const { data, error } = await db().from('player_cards').select('*').eq('player_id', playerId).maybeSingle();
+  fail(error);
+  return (data as PlayerCardRow) ?? null;
+}
+
+export interface CardPreview {
+  level_votes: number;
+  min_votes: number;
+  confirmed: boolean;
+  system: number | null;
+  category: number | null;
+  overall: number | null;
+  skill_raters: number;
+  min_skill_raters: number;
+  skills: Partial<Skills> | null;
+  surname: string;
+  country: string;
+  avatar_url: string;
+  cutout_url: string | null;
+  photo_status: 'ready' | 'pending' | 'failed';
+  card: PlayerCardRow | null;
+  unlimited: boolean;
+  next_update_at: string | null;
+}
+
+/** Поточні цифри картки й стан фото (лише власник із Pro або суперадмін). */
+export async function getCardPreview(playerId: string): Promise<CardPreview> {
+  const { data, error } = await db().rpc('player_card_preview', { p_player: playerId });
+  fail(error);
+  return data as CardPreview;
+}
+
+export async function savePlayerCard(playerId: string, pos: { x: number; y: number; scale: number }): Promise<void> {
+  const { error } = await db().rpc('save_player_card', { p_player: playerId, p_x: pos.x, p_y: pos.y, p_scale: pos.scale });
+  fail(error);
+}

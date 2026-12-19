@@ -10,9 +10,11 @@ import {
   setMySkills,
   syncPlayer,
   updatePlayer,
+  uploadCardSource,
   uploadPhoto,
   uploadVoice,
 } from '../lib/api';
+import { countryOptions } from '../lib/countries';
 import { href } from '../lib/router';
 import { emptySkills, hasAnySkill, missingSkills, type Skills } from '../lib/skills';
 import { SkillsEditor } from './SkillsEditor';
@@ -58,6 +60,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
     telegram: player ? `@${player.telegram}` : self && profile ? `@${profile.telegram}` : '',
     city: player?.city ?? '',
     gender: (player?.gender ?? '') as Gender | '',
+    country: player?.country ?? 'UA',
     self_level: player?.self_level?.toString() ?? '',
     rankedin_id: pro?.rankedin_id ?? null,
     racketid_rating: pro?.racketid_rating?.toString() ?? '',
@@ -67,6 +70,9 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
+  // ширший кадр того самого фото — для вирізання фону під картку гравця
+  const [cardSrcBlob, setCardSrcBlob] = useState<Blob | null>(null);
+  const countries = useMemo(() => countryOptions(), []);
   const [cropSource, setCropSource] = useState<Blob | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [voiceBlob, setVoiceBlob] = useState<Blob | null>(null);
@@ -168,10 +174,13 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
         photo_url,
         city: form.city.trim() || null,
         gender: form.gender || null,
+        country: form.country || 'UA',
         self_level: selfMode && form.self_level ? Number(form.self_level) : selfMode ? null : (player?.self_level ?? null),
       };
       const saved = player ? await updatePlayer(player.id, data) : await createPlayer(data);
       if (photoBlob && player?.photo_url && player.photo_url !== photo_url) await deleteOwnPhoto(player.photo_url).catch((e) => console.warn(e)); // не блокуємо збереження
+      // фон для картки вирізається заздалегідь (GitHub Actions); помилка тут не заважає збереженню профілю
+      if (photoBlob && cardSrcBlob) await uploadCardSource(saved.id, cardSrcBlob).catch((e) => console.warn(e));
 
       if (canEditLinks) {
         const links = {
@@ -213,8 +222,9 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
         <PhotoCropper
           source={cropSource}
           onCancel={() => setCropSource(null)}
-          onDone={(b) => {
+          onDone={(b, src) => {
             setPhotoBlob(b);
+            setCardSrcBlob(src);
             setCropSource(null);
           }}
         />
@@ -289,6 +299,16 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
                 <option value="">—</option>
                 <option value="m">Чоловіча</option>
                 <option value="f">Жіноча</option>
+              </select>
+            </label>
+            <label>
+              Країна
+              <select value={form.country} onChange={(e) => set('country', e.target.value)}>
+                {countries.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
               </select>
             </label>
             {selfMode && (
