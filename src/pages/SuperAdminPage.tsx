@@ -218,6 +218,11 @@ function BotSection() {
             {foreign ? 'Замінити на bot-webhook' : 'Підключити вебхук'}
           </button>
         )}
+        {state?.connected && (
+          <button className="btn btn--sm" disabled={busy} onClick={() => run('setup')} title="Повторно надіслати Telegram налаштування вебхука й команди (після зміни функції бота)">
+            Оновити налаштування
+          </button>
+        )}
       </div>
     </section>
   );
