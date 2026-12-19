@@ -1,0 +1,46 @@
+name: Preview branch
+
+# Предпросмотр гілки фічі: збираємо її й кладемо в gh-pages/preview/ —
+# https://larindmitry.github.io/padel-lvl/preview/ (той самий домен, тож вхід через Telegram працює).
+# Основний сайт (корінь gh-pages) не змінюється. Наступний деплой main перезапише gh-pages цілком —
+# тоді предпросмотр зникне; щоб повернути, перезапустіть цей workflow.
+# База та сама, що в основного сайту!
+on:
+  push:
+    branches: ['feature/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      - name: Mark as preview (noindex)
+        run: sed -i 's|<meta name="robots" content="index, follow" />|<meta name="robots" content="noindex, nofollow" />|' dist/index.html
+      - name: Publish dist to gh-pages/preview
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git clone -q --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pages
+          rm -rf pages/preview
+          cp -r dist pages/preview
+          cd pages
+          git add -A
+          git commit -q -m "preview ${GITHUB_REF_NAME} ${GITHUB_SHA::7}" || echo "Nothing to publish"
+          git push -q origin gh-pages

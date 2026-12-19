@@ -521,7 +521,8 @@ td.right { text-align: right; }
 .card-canvas { display: block; width: 100%; height: auto; aspect-ratio: 1061 / 1482; }
 .card-canvas--loading { background: radial-gradient(circle at 50% 35%, #2a3b4d, #101a24 70%); border-radius: 18% 18% 22% 22% / 12% 12% 16% 16%; opacity: .35; }
 /* комп'ютер: верхній блок ~70% ширини, картка праворуч у висоту блоку */
-.hero-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 30%, 330px); gap: 1rem; align-items: start; }
+.hero-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(210px, 26%, 300px); gap: 1rem; align-items: stretch; }
+.hero-row > .hero { height: 100%; box-sizing: border-box; }
 .hero-card { border: 0; padding: 0; background: none; cursor: zoom-in; filter: drop-shadow(0 10px 22px rgb(10 20 30 / 28%)); transition: transform .15s; }
 .hero-card:hover { transform: translateY(-2px); }
 .hero__mini { display: none; border: 0; padding: 0; background: none; cursor: zoom-in; }
@@ -541,8 +542,7 @@ td.right { text-align: right; }
 @media (max-width: 640px) {
   .hero-row { display: block; }
   .hero-card { display: none; }
-  .hero__mini { display: block; position: absolute; top: 1rem; right: 1rem; width: 30%; max-width: 128px; filter: drop-shadow(0 6px 14px rgb(10 20 30 / 30%)); z-index: 1; }
-  .hero-row .hero__info { padding-right: calc(min(30%, 128px) + .5rem); }
+  .hero__mini { display: block; position: absolute; top: 1rem; right: 1rem; width: 30%; max-width: 108px; filter: drop-shadow(0 6px 14px rgb(10 20 30 / 30%)); z-index: 1; }
   .card-editor { grid-template-columns: 1fr; }
   .card-editor__preview { max-width: 280px; margin: 0 auto; width: 100%; }
 }
