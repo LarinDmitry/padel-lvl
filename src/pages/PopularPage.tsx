@@ -3,11 +3,12 @@ import { Avatar } from '../components/Avatar';
 import { CupIcon } from '../components/PopularCup';
 import { LevelBadge } from '../components/LevelBadge';
 import { track } from '../lib/analytics';
+import { useAuth } from '../lib/auth';
 import { getPopular, type PopularEntry, type PopularGender, type PopularLetter, type PopularPeriod } from '../lib/api';
 import { plural } from '../lib/format';
 import { href } from '../lib/router';
 
-// «Популярні» (ідея 1): топ-3 гравців за переглядами профілю в кожній категорії D/C/B/A. Сторінка публічна.
+// «Популярні» (ідея 1): топ-3 гравців за переглядами профілю в кожній категорії D/C/B/A. Лише Pro; решта бачить тизер.
 const LETTERS: PopularLetter[] = ['D', 'C', 'B', 'A'];
 const PERIODS: { v: PopularPeriod; label: string; note: string }[] = [
   { v: 'week', label: 'Тиждень', note: 'останні 7 днів' },
@@ -20,6 +21,48 @@ const GENDERS: { v: PopularGender; label: string }[] = [
 ];
 
 export function PopularPage() {
+  const { isPro, isSuperAdmin, loading } = useAuth();
+  if (loading) return <p className="muted page">Завантаження…</p>;
+  return isPro || isSuperAdmin ? <PopularTop /> : <PopularTeaser />;
+}
+
+const FAKE = ['Коваленко Андрій', 'Шевченко Олена', 'Бондар Максим'];
+
+function PopularTeaser() {
+  return (
+    <div className="page narrow popular">
+      <h1>
+        Популярні гравці <span className="pro-tag">PRO</span>
+      </h1>
+      <p className="muted">
+        Чиї профілі найчастіше відкривають цього тижня й місяця — топ-3 у кожній категорії D, C, B, A, окремо серед чоловіків і
+        жінок. Лідери отримують кубок біля імені.
+      </p>
+      <section className="card popular__list popular__teaser">
+        <ol className="popular__rows" aria-hidden>
+          {FAKE.map((n, i) => (
+            <li key={n} className={`popular__row popular__row--${i + 1}`}>
+              <CupIcon place={(i + 1) as 1 | 2 | 3} size={40} />
+              <span className="popular__fake-avatar" />
+              <div className="popular__who">
+                <b>{n}</b>
+                <span className="muted small">{[48, 31, 19][i]} переглядів</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="popular__cta">
+          <p>Топ популярних гравців доступний у Pro.</p>
+          <a className="btn btn--primary" href={href.pro()} data-from="popular">
+            Оформити Pro
+          </a>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function PopularTop() {
   const [period, setPeriod] = useState<PopularPeriod>('week');
   const [gender, setGender] = useState<PopularGender>('all');
   const [letter, setLetter] = useState<PopularLetter | null>(null);

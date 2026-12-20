@@ -600,3 +600,8 @@ td.right { text-align: right; }
 .bot-invite { display: grid; gap: .6rem; justify-items: start; padding: .8rem 1rem; border: 1px solid #b9d6f5; background: #eef6ff; border-radius: 12px; }
 .bot-invite p { margin: 0; }
 .bot-invite .ok { color: #2f7d0c; font-weight: 600; }
+.popular__teaser { position: relative; overflow: hidden; }
+.popular__teaser .popular__rows { filter: blur(5px); user-select: none; pointer-events: none; }
+.popular__fake-avatar { width: 52px; height: 52px; border-radius: 50%; background: #d9dfd6; flex: none; }
+.popular__cta { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; text-align: center; background: rgb(255 255 255 / 55%); padding: 1rem; }
+.popular__cta p { margin: 0; font-weight: 700; }

@@ -730,13 +730,17 @@ export async function getPopular(period: PopularPeriod, gender: PopularGender): 
   return (data ?? []) as PopularEntry[];
 }
 
-/** Кубки біля імені: топ-3 кожної букви за тиждень (усі статі). Один запит на сеанс сторінки, оновлюється раз на 10 хв. */
+/** Кубки біля імені (видно всім): топ-3 кожної букви за тиждень (усі статі). Кеш на 10 хв. */
 export type PopularBadge = Pick<PopularEntry, 'letter' | 'place'>;
 let badgesCache: { at: number; p: Promise<Map<string, PopularBadge>> } | null = null;
 export function getPopularBadges(): Promise<Map<string, PopularBadge>> {
   if (!badgesCache || Date.now() - badgesCache.at > 10 * 60_000) {
-    const p = getPopular('week', 'all')
-      .then((rows) => new Map(rows.map((r) => [r.player_id, { letter: r.letter, place: r.place }])))
+    const p = Promise.resolve(db().rpc('popular_badges'))
+      .then(({ data, error }) => {
+        fail(error);
+        const rows = (data ?? []) as (PopularBadge & { player_id: string })[];
+        return new Map(rows.map((r) => [r.player_id, { letter: r.letter, place: r.place }]));
+      })
       .catch(() => new Map<string, PopularBadge>());
     badgesCache = { at: Date.now(), p };
   }
