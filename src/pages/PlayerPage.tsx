@@ -12,6 +12,7 @@ const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ 
 import { ProLock } from '../components/ProLock';
 import { RoleBadges } from '../components/RoleBadges';
 import { PopularCup } from '../components/PopularCup';
+import { PlayerRank } from '../components/PlayerRank';
 import { ProfileViews } from '../components/ProfileViews';
 import { TelegramLogin } from '../components/TelegramLogin';
 import { castVote, getCardPreview, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
@@ -336,6 +337,9 @@ export function PlayerPage({ id }: { id: string }) {
               <span className="muted small">{player.self_level ? levelByValue(player.self_level)?.title : 'не вказана'}</span>
             </div>
           </div>
+          {player.system != null && isConfident(stats) && (
+            <PlayerRank playerId={player.id} system={player.system} canSee={isOwner || isPro || isSuperAdmin} />
+          )}
           {systemLevel && <p className="hero__desc">{systemLevel.description}</p>}
           {isOwner && <ProfileViews playerId={player.id} />}
           {player.system != null && !isConfident(stats) && (
@@ -551,6 +555,7 @@ export function PlayerPage({ id }: { id: string }) {
         isPro={isPro}
         isAdmin={isAdmin}
         isSuperAdmin={isSuperAdmin}
+        onAskRate={isOwner ? () => setRateAsk(true) : undefined}
         onSkillsVoted={() => {
           if (!cameByRate) return;
           track('rate_request_vote', { what: 'skills' });

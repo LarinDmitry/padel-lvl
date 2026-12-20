@@ -1,6 +1,7 @@
 // Усі звернення до Supabase. Права перевіряє база (RLS і security definer функції),
 // тому клієнт просто викликає потрібне й показує зрозумілу помилку.
 import { getSupabase } from './supabase';
+import type { Letter } from './levels';
 import { selfMismatch, systemScore } from './score';
 import { emptySkills, SKILLS, skillArgs, type Skills } from './skills';
 import {
@@ -311,6 +312,58 @@ export async function getSkills(playerId: string): Promise<SkillsSummary> {
     return out;
   };
   return { self: pick('self'), others: pick('avg'), votes: Number(r.votes ?? 0) };
+}
+
+// ---------- Місце в рейтингу (ідея 2) й середнє категорії (ідея 3) ----------
+
+export type PlayerRank =
+  | { rated: false }
+  | {
+      rated: true;
+      letter: Letter;
+      sys: number;
+      place: number;
+      total: number;
+      /** скільки рейтингових гравців тієї ж букви мають нижчий рівень */
+      weaker: number;
+      region: string | null;
+      region_place: number | null;
+      region_total: number | null;
+      /** + — піднявся за 7 днів, − — опустився; null — тиждень тому не мав місця в цій букві */
+      week_change: number | null;
+    };
+
+/** Своє місце бачить власник, чуже — Pro і суперадмін (перевіряє база). */
+export async function getPlayerRank(playerId: string): Promise<PlayerRank> {
+  const { data, error } = await db().rpc('player_rank', { p_player: playerId });
+  fail(error);
+  return data as PlayerRank;
+}
+
+export interface CategorySkills {
+  players: number;
+  skills: Skills;
+}
+
+let categoryCache: { at: number; p: Promise<Map<Letter, CategorySkills>> } | null = null;
+/** Середні навички кожної букви (Pro). Кеш на 10 хв: цифри змінюються повільно. */
+export function getCategorySkills(): Promise<Map<Letter, CategorySkills>> {
+  if (!categoryCache || Date.now() - categoryCache.at > 10 * 60_000) {
+    const p = Promise.resolve(db().rpc('category_skills')).then(({ data, error }) => {
+      fail(error);
+      const out = new Map<Letter, CategorySkills>();
+      for (const r of (data ?? []) as Record<string, number | string | null>[]) {
+        const skills = emptySkills();
+        for (const { key } of SKILLS) skills[key] = r[key] == null ? null : Number(r[key]);
+        out.set(r.letter as Letter, { players: Number(r.players), skills });
+      }
+      return out;
+    });
+    // помилку не кешуємо: наступний виклик спробує ще раз
+    p.catch(() => (categoryCache = null));
+    categoryCache = { at: Date.now(), p };
+  }
+  return categoryCache.p;
 }
 
 /** Свої навички (самооцінка), читає лише власник. */

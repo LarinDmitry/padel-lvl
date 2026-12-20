@@ -91,3 +91,14 @@ export function levelColor(value: number | null | undefined): string {
   const hue = 130 - t * 130;
   return `hsl(${hue.toFixed(0)} 65% 42%)`;
 }
+
+/** Букви категорій від слабшої до сильнішої (D+ входить у D, C−/C+ — у C тощо). */
+export const LETTERS = ['D', 'C', 'B', 'A'] as const;
+export type Letter = (typeof LETTERS)[number];
+
+/** Буква категорії за рівнем 1–9, як у базі (level_group): 1–2 → D, 3–5 → C, 6–8 → B, 9 → A. */
+export function letterOf(value: number | null | undefined): Letter | null {
+  const l = levelByValue(value);
+  if (!l) return null;
+  return l.value <= 2 ? 'D' : l.value <= 5 ? 'C' : l.value <= 8 ? 'B' : 'A';
+}

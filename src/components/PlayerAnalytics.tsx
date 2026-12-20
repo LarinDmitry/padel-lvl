@@ -4,6 +4,7 @@ import {
   castSkills,
   countComments,
   findPlayer,
+  getCategorySkills,
   getLevelHistory,
   getMyComment,
   getMySkillVote,
@@ -11,13 +12,16 @@ import {
   hideComment,
   listComments,
   saveComment,
+  type CategorySkills,
   type PlayerComment,
   type SkillsSummary,
   type VoteEvent,
 } from '../lib/api';
-import { fmtDate, plural } from '../lib/format';
+import { fmtDate, fmtNum, plural } from '../lib/format';
+import { LETTERS, letterOf, type Letter } from '../lib/levels';
 import { href } from '../lib/router';
-import { emptySkills, hasAnySkill, missingSkills, type Skills } from '../lib/skills';
+import { RANK_MIN_GROUP } from '../lib/score';
+import { emptySkills, hasAnySkill, missingSkills, SKILLS, type Skills } from '../lib/skills';
 import type { Player, PlayerRow, Voter } from '../lib/types';
 import { BlurText } from './BlurText';
 import { HistoryChart } from './charts/HistoryChart';
@@ -38,11 +42,13 @@ interface Props {
   isSuperAdmin: boolean;
   /** викликається, коли користувач зберіг оцінку навичок */
   onSkillsVoted?: () => void;
+  /** власнику: відкрити «Попросити оцінку» */
+  onAskRate?: () => void;
 }
 
 /** Аналітика на картці: історія рівня, оцінки проти самооцінки, навички, відгуки. Графіки — Pro. */
 export function PlayerAnalytics(props: Props) {
-  const { player, voters, uid, hasOwnProfile, isOwner, isPro, isAdmin, isSuperAdmin, onSkillsVoted } = props;
+  const { player, voters, uid, hasOwnProfile, isOwner, isPro, isAdmin, isSuperAdmin, onSkillsVoted, onAskRate } = props;
   const canRate = !!uid && hasOwnProfile && !isOwner;
 
   return (
@@ -78,14 +84,22 @@ export function PlayerAnalytics(props: Props) {
         <h2>
           Навички {!isPro && <span className="pro-tag">PRO</span>}
         </h2>
-        {isPro && <SkillsBlock player={player} />}
+        {isPro && <SkillsBlock player={player} onAskRate={onAskRate} />}
         {canRate && (
           <div className="skills-rate">
             <RateSkills playerId={player.id} uid={uid!} onVoted={onSkillsVoted} />
           </div>
         )}
         {isOwner && (
-          <p className="hint">Свої навички вкажіть у редагуванні профілю. Як вас оцінюють інші — видно в Pro.</p>
+          <p className="hint">
+            Свої навички вкажіть у редагуванні профілю.
+            {!isPro && (
+              <>
+                {' '}
+                Як вас оцінюють інші, порівняння із середнім вашої категорії й що варто підтягнути — у <a href={href.pro()}>Pro</a>.
+              </>
+            )}
+          </p>
         )}
         {!uid && !isPro && <p className="hint">Увійдіть, щоб оцінити навички гравця.</p>}
       </section>
@@ -110,9 +124,16 @@ function HistoryBlock({ playerId }: { playerId: string }) {
   return <HistoryChart events={events} />;
 }
 
-/** Радар: середні оцінки інших, самооцінка й (за бажанням) інший гравець для порівняння. */
-function SkillsBlock({ player }: { player: PlayerRow }) {
+type CatMode = 'own' | 'next' | 'none';
+
+/**
+ * Радар: середні оцінки інших, самооцінка, середнє категорії (ідея 3) й (за бажанням) інший гравець.
+ * Під радаром — «Що підтягнути»: найбільші відставання від середнього наступної букви й сильна сторона.
+ */
+function SkillsBlock({ player, onAskRate }: { player: PlayerRow; onAskRate?: () => void }) {
   const [summary, setSummary] = useState<SkillsSummary | null>(null);
+  const [cats, setCats] = useState<Map<Letter, CategorySkills> | null>(null);
+  const [catMode, setCatMode] = useState<CatMode>('own');
   const [compare, setCompare] = useState<{ player: Player; skills: SkillsSummary } | null>(null);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<Player[] | null>(null);
@@ -122,6 +143,9 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
     getSkills(player.id)
       .then(setSummary)
       .catch((e) => setError((e as Error).message));
+    getCategorySkills()
+      .then(setCats)
+      .catch(() => setCats(new Map()));
   }, [player.id]);
 
   const search = async () => {
@@ -156,10 +180,50 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
   }
   const nothing = !hasAnySkill(summary.others) && !hasAnySkill(summary.self);
 
+  // категорія гравця — буква рівня системи; «наступна» для A — сама A
+  const letter = letterOf(player.system);
+  const nextLetter = letter ? LETTERS[Math.min(LETTERS.length - 1, LETTERS.indexOf(letter) + 1)] : null;
+  const enough = (l: Letter | null) => {
+    const c = l ? cats?.get(l) : undefined;
+    return c && c.players >= RANK_MIN_GROUP ? c : null;
+  };
+  const catLetter = catMode === 'own' ? letter : catMode === 'next' ? nextLetter : null;
+  const cat = enough(catLetter);
+  if (catLetter && cat) series.push({ name: `Середнє ${catLetter} (${cat.players} ${plural(cat.players, ['гравець', 'гравці', 'гравців'])})`, slot: 4, dashed: true, values: cat.skills });
+
   return (
     <>
+      {letter && cats && (
+        <div className="cat-compare">
+          <span className="muted small">Порівняти із середнім:</span>
+          <div className="seg" role="group" aria-label="Порівняти із середнім категорії">
+            <button type="button" className={catMode === 'own' ? 'is-on' : ''} onClick={() => setCatMode('own')}>
+              {letter}
+            </button>
+            {nextLetter !== letter && (
+              <button type="button" className={catMode === 'next' ? 'is-on' : ''} onClick={() => setCatMode('next')}>
+                {nextLetter}
+              </button>
+            )}
+            <button type="button" className={catMode === 'none' ? 'is-on' : ''} onClick={() => setCatMode('none')}>
+              ні
+            </button>
+          </div>
+        </div>
+      )}
+      {catLetter && cats && !cat && <p className="hint small">{fewPlayers(catLetter, cats.get(catLetter)?.players ?? 0)}</p>}
       {nothing ? (
-        <p className="hint">Навички ще ніхто не оцінював.</p>
+        <p className="hint">
+          Навички ще ніхто не оцінював.
+          {onAskRate && (
+            <>
+              {' '}
+              <button type="button" className="linklike" onClick={onAskRate}>
+                Попросіть партнерів оцінити ваші навички
+              </button>
+            </>
+          )}
+        </p>
       ) : (
         <Suspense fallback={<p className="muted">Завантаження графіка…</p>}>
           <RadarChart series={series} />
@@ -204,7 +268,105 @@ function SkillsBlock({ player }: { player: PlayerRow }) {
       {compare && !hasAnySkill(compare.skills.others) && !hasAnySkill(compare.skills.self) && (
         <p className="hint">У {compare.player.full_name} навички ще не оцінені.</p>
       )}
+      {letter && nextLetter && cats && (
+        <Improve
+          mine={summary.others}
+          votes={summary.votes}
+          target={nextLetter}
+          same={nextLetter === letter}
+          cats={cats}
+          enough={enough}
+          onAskRate={onAskRate}
+        />
+      )}
     </>
+  );
+}
+
+const fewPlayers = (l: Letter, n: number) =>
+  `Замало даних для середнього ${l}: потрібно щонайменше ${RANK_MIN_GROUP} рейтингових гравці ${l} з оцінками навичок (≥ 2 оцінки), зараз ${n}.`;
+
+/** «Що підтягнути до B»: 2–3 найбільші відставання від середнього наступної букви + сильна сторона. */
+function Improve(props: {
+  mine: Skills;
+  votes: number;
+  target: Letter;
+  same: boolean;
+  cats: Map<Letter, CategorySkills>;
+  enough: (l: Letter | null) => CategorySkills | null;
+  onAskRate?: () => void;
+}) {
+  const { mine, votes, target, same, cats, enough, onAskRate } = props;
+  const title = same ? `Що підтягнути до середнього ${target}` : `Що підтягнути до ${target}`;
+  const goal = enough(target);
+
+  if (!hasAnySkill(mine) || votes === 0) {
+    return (
+      <div className="improve">
+        <h3>{title}</h3>
+        <p className="hint">
+          Порада з'явиться, коли навички оцінять інші гравці.{' '}
+          {onAskRate && (
+            <button type="button" className="linklike" onClick={onAskRate}>
+              Попросити оцінку
+            </button>
+          )}
+        </p>
+      </div>
+    );
+  }
+  if (!goal) {
+    return (
+      <div className="improve">
+        <h3>{title}</h3>
+        <p className="hint">{fewPlayers(target, cats.get(target)?.players ?? 0)}</p>
+      </div>
+    );
+  }
+
+  const gaps = SKILLS.flatMap(({ key, label }) => {
+    const m = mine[key];
+    const g = goal.skills[key];
+    return m != null && g != null && g - m >= 0.1 ? [{ label, mine: m, goal: g }] : [];
+  })
+    .sort((a, b) => b.goal - b.mine - (a.goal - a.mine))
+    .slice(0, 3);
+
+  // сильна сторона — найвища навичка; «на рівні X» — найсильніша буква, чиє середнє вона вже не нижча
+  const best = SKILLS.flatMap(({ key, label }) => {
+    const v = mine[key];
+    return v != null ? [{ key, label, v }] : [];
+  })
+    .sort((a, b) => b.v - a.v)[0];
+  const bestLevel = best
+    ? [...LETTERS].reverse().find((l) => {
+        const c = enough(l);
+        return c && c.skills[best.key] != null && best.v >= c.skills[best.key]!;
+      })
+    : undefined;
+
+  return (
+    <div className="improve">
+      <h3>{title}</h3>
+      {gaps.length > 0 ? (
+        <ul>
+          {gaps.map((g) => (
+            <li key={g.label}>
+              <b>{g.label}:</b> {fmtNum(g.mine, 1)} проти {fmtNum(g.goal, 1)} у {target}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="hint">За всіма навичками вже на рівні середнього {target} або вище.</p>
+      )}
+      {best && (
+        <p className="improve__strong small">
+          <b>Сильна сторона:</b> {best.label}, {fmtNum(best.v, 1)}
+          {bestLevel && ` — на рівні середнього ${bestLevel}`}
+        </p>
+      )}
+      <p className="hint small">Порівнюємо середні оцінки інших гравців із середнім рейтингових гравців категорії {target}.</p>
+    </div>
   );
 }
 

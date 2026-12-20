@@ -16,6 +16,12 @@ export const SCORE_CONFIG = {
   MIN_CONFIDENT_VOTES: 3,
 };
 
+/**
+ * Місце в рейтингу й середнє категорії (ідеї 2, 3) показуємо, лише коли в групі стільки гравців;
+ * інакше — пояснення «замало даних».
+ */
+export const RANK_MIN_GROUP = 3;
+
 export function systemScore(stats: PlayerStats): number | null {
   const { COMMUNITY_WEIGHT, ADMIN_WEIGHT } = SCORE_CONFIG;
   let sum = 0;

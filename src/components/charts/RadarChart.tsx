@@ -8,13 +8,15 @@ ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, Tooltip, 
 
 export interface RadarSeries {
   name: string;
-  /** Роль кольору: series-1 / series-2 / series-3. */
-  slot: 1 | 2 | 3;
+  /** Роль кольору: series-1 / series-2 / series-3; 4 — орієнтир (середнє категорії). */
+  slot: 1 | 2 | 3 | 4;
   values: Skills;
+  /** Пунктир без заливки — для орієнтира. */
+  dashed?: boolean;
 }
 
-// Порядок категоріальних кольорів фіксований (dataviz): синій, помаранчевий, зелений.
-const COLORS: Record<RadarSeries['slot'], string> = { 1: '37 125 224', 2: '244 114 48', 3: '0 184 148' };
+// Порядок категоріальних кольорів фіксований (dataviz): синій, помаранчевий, зелений; орієнтир — нейтральний сірий.
+const COLORS: Record<RadarSeries['slot'], string> = { 1: '37 125 224', 2: '244 114 48', 3: '0 184 148', 4: '92 104 115' };
 
 const OPTIONS: ChartOptions<'radar'> = {
   responsive: true,
@@ -51,7 +53,8 @@ export function RadarChart({ series }: { series: RadarSeries[] }) {
       backgroundColor: `rgb(${COLORS[s.slot]} / 18%)`,
       pointBackgroundColor: `rgb(${COLORS[s.slot]})`,
       pointBorderColor: '#fff',
-      fill: true,
+      fill: !s.dashed,
+      borderDash: s.dashed ? [6, 4] : undefined,
       spanGaps: true,
     })),
   };
