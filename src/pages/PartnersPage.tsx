@@ -167,7 +167,7 @@ function PartnerRow({ c, children }: { c: PartnerCandidate; children?: React.Rea
   );
 }
 
-/** Радар «ви / партнер / пара» і підсумок пари з шаблонних фраз (правила — docs/PARTNER_SUMMARY.md). */
+/** Радар «ви / партнер / пара» і підсумок пари з шаблонних фраз (правила — src/lib/partners.ts). */
 function PairPanel({ mine, mineLabel, partner, noSkills }: { mine: Skills | null; mineLabel: string; partner: PartnerCandidate; noSkills: string }) {
   const theirs = skillsFromArray(partner.skills);
   const first = partner.full_name.split(' ')[1] ?? partner.full_name;
