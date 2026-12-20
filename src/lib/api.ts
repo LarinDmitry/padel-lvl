@@ -366,6 +366,49 @@ export function getCategorySkills(): Promise<Map<Letter, CategorySkills>> {
   return categoryCache.p;
 }
 
+// ---------- Пошук партнера (ідея 5) ----------
+
+/** Кандидат у партнери. skills — шість навичок у порядку SKILLS (Pro): оцінки інших або самооцінка, залежно від списку. */
+export interface PartnerCandidate {
+  id: string;
+  full_name: string;
+  photo_url: string;
+  telegram: string;
+  city: string | null;
+  gender: 'm' | 'f' | null;
+  level: number;
+  /** відсоток схожості 0–100 */
+  score: number;
+  /** Free: за чим підібрано рівень */
+  basis?: 'system' | 'self';
+  votes?: number;
+  skills?: number[] | null;
+}
+
+export type PartnerResult =
+  | { pro: false; repeat: boolean; free: PartnerCandidate[] }
+  | {
+      pro: true;
+      me: { id: string; city: string | null; sys: number | null; self_level: number | null; sk_others: number[] | null; sk_self: number[] | null };
+      system: PartnerCandidate[];
+      self: PartnerCandidate[];
+    };
+
+/** Free — пробний підбір (раз на день; повтор того ж дня повертає той самий результат), Pro — два списки по 5. */
+export async function searchPartners(): Promise<PartnerResult> {
+  const { data, error } = await db().rpc('partner_search');
+  fail(error);
+  return data as PartnerResult;
+}
+
+/** Масив із бази (порядок SKILLS) → об'єкт навичок. */
+export function skillsFromArray(a: number[] | null | undefined): Skills | null {
+  if (!a || a.length !== SKILLS.length) return null;
+  const out = emptySkills();
+  SKILLS.forEach(({ key }, i) => (out[key] = a[i] == null ? null : Math.round(Number(a[i]) * 10) / 10));
+  return out;
+}
+
 /** Свої навички (самооцінка), читає лише власник. */
 export async function getMySelfSkills(playerId: string): Promise<Skills | null> {
   const { data } = await db().from('player_self_skills').select('*').eq('player_id', playerId).maybeSingle();

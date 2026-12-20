@@ -1,0 +1,275 @@
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { Avatar } from '../components/Avatar';
+import { LevelBadge } from '../components/LevelBadge';
+import { TelegramLogin } from '../components/TelegramLogin';
+import { track } from '../lib/analytics';
+import { useAuth } from '../lib/auth';
+import { searchPartners, skillsFromArray, type PartnerCandidate, type PartnerResult } from '../lib/api';
+import { fmtNum } from '../lib/format';
+import { analysePair } from '../lib/partners';
+import { regionShort } from '../lib/regions';
+import { href } from '../lib/router';
+import type { Skills } from '../lib/skills';
+import { telegramUrl } from '../lib/telegram';
+// Chart.js вантажиться лише тоді, коли відкрито розбір пари
+const RadarChart = lazy(() => import('../components/charts/RadarChart').then((m) => ({ default: m.RadarChart })));
+
+/**
+ * «Пошук партнера» (ідея 5): найсхожіші гравці своєї області за рівнем і навичками; далі гравці домовляються в Telegram.
+ * Pro — 5 за оцінкою системи й 5 за самооцінкою з радаром і розбором пари; Free — пробний підбір 3 гравців раз на день.
+ */
+export function PartnersPage() {
+  const { session, myPlayer, isPro, isSuperAdmin, loading } = useAuth();
+  if (loading) return <p className="muted page">Завантаження…</p>;
+
+  return (
+    <div className="page narrow partners">
+      <h1>
+        Пошук партнера {!(isPro || isSuperAdmin) && <span className="pro-tag">PRO</span>}
+      </h1>
+      <p className="muted">
+        Гравці вашої області, найсхожіші на вас за рівнем і навичками. Схожість: рівень важить більше (різниця понад дві
+        ступені — не підходить), навички — трохи менше. Контакти — у Telegram, домовляйтеся про гру напряму.
+      </p>
+      {!session ? (
+        <div className="card stack">
+          <p className="hint">Щоб шукати партнера, увійдіть через Telegram.</p>
+          <TelegramLogin size="medium" />
+        </div>
+      ) : !myPlayer ? (
+        <p className="card hint">
+          Щоб шукати партнера, <a href={href.me()}>створіть свій профіль гравця</a> — підбір іде за вашим рівнем і навичками.
+        </p>
+      ) : isPro || isSuperAdmin ? (
+        <ProSearch />
+      ) : (
+        <FreeTrial />
+      )}
+    </div>
+  );
+}
+
+function ProSearch() {
+  const [res, setRes] = useState<Extract<PartnerResult, { pro: true }> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    searchPartners()
+      .then((r) => {
+        if (!r.pro) return;
+        setRes(r);
+        track('partner_search', { pro: true, found: r.system.length + r.self.length });
+      })
+      .catch((e) => setError((e as Error).message));
+  }, []);
+
+  if (error) return <p className="error">{error}</p>;
+  if (!res) return <p className="muted">Підбираємо…</p>;
+
+  const region = res.me.city ? regionShort(res.me.city) : null;
+  return (
+    <>
+      <PartnerList
+        title="За оцінкою системи"
+        note={`Ваш рівень системи ${fmtNum(res.me.sys, 2)} проти рівня системи інших; навички — середні оцінки інших гравців.`}
+        empty={
+          res.me.sys == null ? (
+            <>
+              У вас ще немає оцінок рівня. <a href={href.player(res.me.id)}>Попросіть партнерів оцінити вас</a> — і тут з'являться
+              гравці, схожі за оцінками інших.
+            </>
+          ) : (
+            `Поки нікого: немає гравців${region ? ` (${region})` : ''} з оцінками рівня в межах двох ступенів від вашого.`
+          )
+        }
+        list={res.system}
+        mine={skillsFromArray(res.me.sk_others)}
+        mineLabel="Ви (оцінки інших)"
+        noSkills="Розбір пари з'явиться, коли навички обох оцінять інші гравці."
+      />
+      <PartnerList
+        title="За самооцінкою"
+        note="Ваша самооцінка проти самооцінки інших; навички — як гравці оцінили себе самі."
+        empty={
+          res.me.self_level == null ? (
+            <>
+              Ви ще не вказали самооцінку — <a href={href.me()}>додайте її в профілі</a>.
+            </>
+          ) : (
+            `Поки нікого: немає гравців${region ? ` (${region})` : ''} із самооцінкою в межах двох ступенів від вашої.`
+          )
+        }
+        list={res.self}
+        mine={skillsFromArray(res.me.sk_self)}
+        mineLabel="Ви (самооцінка)"
+        noSkills="Розбір пари з'явиться, коли обоє вкажуть самооцінку всіх шести навичок."
+      />
+    </>
+  );
+}
+
+function PartnerList(props: {
+  title: string;
+  note: string;
+  empty: React.ReactNode;
+  list: PartnerCandidate[];
+  mine: Skills | null;
+  mineLabel: string;
+  noSkills: string;
+}) {
+  const { title, note, empty, list, mine, mineLabel, noSkills } = props;
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <section className="card partners__list">
+      <h2>{title}</h2>
+      <p className="hint">{note}</p>
+      {list.length === 0 ? (
+        <p className="muted">{empty}</p>
+      ) : (
+        <ul className="partners__rows">
+          {list.map((c) => (
+            <li key={c.id} className={`partners__item${open === c.id ? ' is-open' : ''}`}>
+              <PartnerRow c={c}>
+                <button type="button" className="btn btn--sm" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+                  {open === c.id ? 'Згорнути' : 'Розбір пари'}
+                </button>
+              </PartnerRow>
+              {open === c.id && <PairPanel mine={mine} mineLabel={mineLabel} partner={c} noSkills={noSkills} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PartnerRow({ c, children }: { c: PartnerCandidate; children?: React.ReactNode }) {
+  return (
+    <div className="partners__row">
+      <Avatar src={c.photo_url} name={c.full_name} size={52} />
+      <div className="partners__who">
+        <a href={href.player(c.id)}>{c.full_name}</a>
+        <span className="muted small">
+          {c.city ? regionShort(c.city) : 'область не вказана'}
+          {c.basis && ` · ${c.basis === 'system' ? 'за оцінкою системи' : 'за самооцінкою'}`}
+        </span>
+        <a className="small" href={telegramUrl(c.telegram)} target="_blank" rel="noreferrer">
+          Написати @{c.telegram}
+        </a>
+      </div>
+      <LevelBadge value={c.level} showExact={c.basis !== 'self' && !Number.isInteger(c.level)} />
+      <span className="partners__score" title="Схожість за рівнем і навичками">
+        <b>{c.score}%</b>
+        <span className="muted small">схожість</span>
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/** Радар «ви / партнер / пара» і текстовий розбір: сильні сторони пари, над чим працювати, де доповнюєте одне одного. */
+function PairPanel({ mine, mineLabel, partner, noSkills }: { mine: Skills | null; mineLabel: string; partner: PartnerCandidate; noSkills: string }) {
+  const theirs = skillsFromArray(partner.skills);
+  const a = mine && theirs ? analysePair(mine, theirs) : null;
+  if (!mine || !theirs || !a) return <p className="hint partners__pair">{noSkills}</p>;
+  const first = partner.full_name.split(' ')[1] ?? partner.full_name;
+  return (
+    <div className="partners__pair">
+      <Suspense fallback={<p className="muted">Завантаження графіка…</p>}>
+        <RadarChart
+          series={[
+            { name: mineLabel, slot: 1, values: mine },
+            { name: partner.full_name, slot: 3, values: theirs },
+            { name: 'Пара (середнє)', slot: 4, dashed: true, values: a.pair },
+          ]}
+        />
+      </Suspense>
+      <dl className="partners__analysis">
+        <dt>Сильні сторони пари</dt>
+        <dd>{a.strong.map((s) => `${s.label} (${fmtNum(s.pair, 1)})`).join(', ')}</dd>
+        <dt>Над чим працювати разом</dt>
+        <dd>{a.weak.map((s) => `${s.label} (${fmtNum(s.pair, 1)})`).join(', ')}</dd>
+        <dt>Доповнюєте одне одного</dt>
+        <dd>
+          {a.complement.length === 0
+            ? 'Навички схожі — сильні й слабкі місця у вас спільні.'
+            : a.complement
+                .map((s) =>
+                  s.partner > s.me
+                    ? `${s.label}: сильніший ${first} (${fmtNum(s.partner, 1)} проти ${fmtNum(s.me, 1)})`
+                    : `${s.label}: сильніші ви (${fmtNum(s.me, 1)} проти ${fmtNum(s.partner, 1)})`,
+                )
+                .join('; ')}
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
+function FreeTrial() {
+  const [res, setRes] = useState<PartnerCandidate[] | null>(null);
+  const [repeat, setRepeat] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await searchPartners();
+      if (r.pro) return;
+      setRes(r.free);
+      setRepeat(r.repeat);
+      if (!r.repeat) track('partner_search', { pro: false, found: r.free.length });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <section className="card partners__list">
+        <h2>Пробний підбір</h2>
+        {!res ? (
+          <>
+            <p className="hint">
+              Раз на день безкоштовно — 3 гравці вашої області, найсхожіші за рівнем (оцінка системи, а якщо оцінок ще немає —
+              самооцінка) і навичками.
+            </p>
+            <button className="btn btn--primary" disabled={busy} onClick={run}>
+              {busy ? 'Підбираємо…' : 'Підібрати партнерів'}
+            </button>
+          </>
+        ) : res.length === 0 ? (
+          <p className="muted">Поки нікого: у вашій області немає гравців з рівнем у межах двох ступенів від вашого.</p>
+        ) : (
+          <>
+            {repeat && <p className="hint">Це ваш сьогоднішній підбір — новий буде доступний завтра.</p>}
+            <ul className="partners__rows">
+              {res.map((c) => (
+                <li key={c.id} className="partners__item">
+                  <PartnerRow c={c} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {error && <p className="error small">{error}</p>}
+      </section>
+      <section className="card partners__pro">
+        <h2>
+          У Pro <span className="pro-tag">PRO</span>
+        </h2>
+        <p className="hint">
+          Підбір без обмежень: 5 найсхожіших за оцінкою системи й 5 за самооцінкою, радар навичок пари й розбір — сильні сторони
+          пари, над чим працювати разом і де ви доповнюєте одне одного.
+        </p>
+        <a className="btn btn--primary" href={href.pro()} data-from="partners">
+          Оформити Pro
+        </a>
+      </section>
+    </>
+  );
+}

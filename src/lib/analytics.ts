@@ -39,7 +39,8 @@ export type EventName =
   | 'rate_request_profile_created' // створили профіль, прийшовши за проханням
   | 'rate_request_vote' // оцінили за проханням ({what: level|skills})
   | 'notify_prefs' // змінили налаштування сповіщень
-  | 'popular_open'; // відкрили «Популярні» / перемкнули вкладку ({category, period, gender})
+  | 'popular_open' // відкрили «Популярні» / перемкнули вкладку ({category, period, gender})
+  | 'partner_search'; // підібрали партнерів ({pro, found})
 
 export function track(name: EventName, props?: Record<string, string | number | boolean | null>) {
   if (typeof window === 'undefined') return;
