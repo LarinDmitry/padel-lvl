@@ -6,7 +6,7 @@ import { track } from '../lib/analytics';
 import { useAuth } from '../lib/auth';
 import { searchPartners, skillsFromArray, type PartnerCandidate, type PartnerResult } from '../lib/api';
 import { fmtNum } from '../lib/format';
-import { analysePair } from '../lib/partners';
+import { analysePair, complementTip } from '../lib/partners';
 import { regionShort } from '../lib/regions';
 import { href } from '../lib/router';
 import type { Skills } from '../lib/skills';
@@ -191,15 +191,15 @@ function PairPanel({ mine, mineLabel, partner, noSkills }: { mine: Skills | null
         <dd>{a.weak.map((s) => `${s.label} (${fmtNum(s.pair, 1)})`).join(', ')}</dd>
         <dt>Доповнюєте одне одного</dt>
         <dd>
-          {a.complement.length === 0
-            ? 'Навички схожі — сильні й слабкі місця у вас спільні.'
-            : a.complement
-                .map((s) =>
-                  s.partner > s.me
-                    ? `${s.label}: сильніший ${first} (${fmtNum(s.partner, 1)} проти ${fmtNum(s.me, 1)})`
-                    : `${s.label}: сильніші ви (${fmtNum(s.me, 1)} проти ${fmtNum(s.partner, 1)})`,
-                )
-                .join('; ')}
+          {a.complement.length === 0 ? (
+            'Навички схожі — сильні й слабкі місця у вас спільні, тож підтягуйте їх разом.'
+          ) : (
+            <ul className="partners__tips">
+              {a.complement.map((s) => (
+                <li key={s.key}>{complementTip(s, first)}</li>
+              ))}
+            </ul>
+          )}
         </dd>
       </dl>
     </div>

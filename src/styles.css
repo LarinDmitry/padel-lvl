@@ -633,3 +633,4 @@ td.right { text-align: right; }
   .partners__analysis { grid-template-columns: 1fr; }
   .partners__analysis dd { margin-bottom: .4rem; }
 }
+.partners__tips { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
