@@ -6,7 +6,7 @@ import { track } from '../lib/analytics';
 import { useAuth } from '../lib/auth';
 import { searchPartners, skillsFromArray, type PartnerCandidate, type PartnerResult } from '../lib/api';
 import { fmtNum } from '../lib/format';
-import { analysePair, complementTip } from '../lib/partners';
+import { summarisePair } from '../lib/partners';
 import { regionShort } from '../lib/regions';
 import { href } from '../lib/router';
 import type { Skills } from '../lib/skills';
@@ -167,12 +167,12 @@ function PartnerRow({ c, children }: { c: PartnerCandidate; children?: React.Rea
   );
 }
 
-/** Радар «ви / партнер / пара» і текстовий розбір: сильні сторони пари, над чим працювати, де доповнюєте одне одного. */
+/** Радар «ви / партнер / пара» і підсумок пари з шаблонних фраз (правила — docs/PARTNER_SUMMARY.md). */
 function PairPanel({ mine, mineLabel, partner, noSkills }: { mine: Skills | null; mineLabel: string; partner: PartnerCandidate; noSkills: string }) {
   const theirs = skillsFromArray(partner.skills);
-  const a = mine && theirs ? analysePair(mine, theirs) : null;
-  if (!mine || !theirs || !a) return <p className="hint partners__pair">{noSkills}</p>;
   const first = partner.full_name.split(' ')[1] ?? partner.full_name;
+  const a = mine && theirs ? summarisePair(mine, theirs, first) : null;
+  if (!mine || !theirs || !a) return <p className="hint partners__pair">{noSkills}</p>;
   return (
     <div className="partners__pair">
       <Suspense fallback={<p className="muted">Завантаження графіка…</p>}>
@@ -185,22 +185,34 @@ function PairPanel({ mine, mineLabel, partner, noSkills }: { mine: Skills | null
         />
       </Suspense>
       <dl className="partners__analysis">
-        <dt>Сильні сторони пари</dt>
-        <dd>{a.strong.map((s) => `${s.label} (${fmtNum(s.pair, 1)})`).join(', ')}</dd>
-        <dt>Над чим працювати разом</dt>
-        <dd>{a.weak.map((s) => `${s.label} (${fmtNum(s.pair, 1)})`).join(', ')}</dd>
-        <dt>Доповнюєте одне одного</dt>
-        <dd>
-          {a.complement.length === 0 ? (
-            'Навички схожі — сильні й слабкі місця у вас спільні, тож підтягуйте їх разом.'
-          ) : (
-            <ul className="partners__tips">
-              {a.complement.map((s) => (
-                <li key={s.key}>{complementTip(s, first)}</li>
-              ))}
-            </ul>
-          )}
-        </dd>
+        <dt>Стиль пари</dt>
+        <dd>{a.style.join(' ')}</dd>
+        <dt>Розстановка</dt>
+        <dd>{a.side}</dd>
+        {a.tips.length > 0 && (
+          <>
+            <dt>Доповнюєте одне одного</dt>
+            <dd>
+              <ul className="partners__tips">
+                {a.tips.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
+        {a.weak.length > 0 && (
+          <>
+            <dt>Над чим працювати разом</dt>
+            <dd>
+              <ul className="partners__tips">
+                {a.weak.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
       </dl>
     </div>
   );

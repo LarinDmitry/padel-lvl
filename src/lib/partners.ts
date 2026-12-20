@@ -1,82 +1,193 @@
-// Розбір пари (ідея 5): що в пари вже сильне, над чим працювати разом і де гравці доповнюють одне одного.
+// Розбір пари (ідея 5): підсумок із шаблонних фраз за ситуаціями — стиль пари, розстановка по квадратах,
+// де гравці доповнюють одне одного й над чим працювати разом. Правила й тексти описані в docs/PARTNER_SUMMARY.md —
+// міняючи щось тут, онови й таблицю там.
+//
+// Ім'я партнера підставляється лише в називному відмінку, а дієслова — в теперішньому часі, щоб не залежати від роду.
 import { SKILLS, type SkillKey, type Skills } from './skills';
 
-export interface PairSkill {
-  key: SkillKey;
-  label: string;
-  me: number;
-  partner: number;
-  /** середнє пари */
-  pair: number;
-}
+/** Пороги (шкала навичок 1–10). */
+export const PAIR_RULES = {
+  /** різниця між гравцями, з якої один «помітно сильніший» */
+  GAP: 2,
+  /** середнє пари, з якого навичка — спільний козир */
+  STRONG: 7,
+  /** середнє пари, до якого навичка — спільна зона росту */
+  WEAK: 4.5,
+  /** перевага атаки над захистом пари (чи навпаки), з якої стиль — атакувальний / захисний */
+  STYLE: 1,
+  /** різниця «нахилів» гравців, з якої радимо, кому в якому квадраті */
+  SIDE: 0.75,
+};
 
-export interface PairAnalysis {
-  /** середнє пари за кожною навичкою — для радара */
-  pair: Skills;
-  /** 2 найсильніші навички пари */
-  strong: PairSkill[];
-  /** 2 найслабші навички пари */
-  weak: PairSkill[];
-  /** де різниця ≥ 2 (до 3 найбільших): один закриває слабке місце іншого */
-  complement: PairSkill[];
-}
+/** Другий (лівий) квадрат — завершення: атака, швидкість. */
+const SECOND: SkillKey[] = ['attack', 'speed'];
+/** Перший (правий) квадрат — побудова й надійність: захист, психологія, тактика. Техніка потрібна обом — не враховуємо. */
+const FIRST: SkillKey[] = ['defense', 'mental', 'tactics'];
+/** Атака й захист пари — для стилю. */
+const ATTACK_SIDE: SkillKey[] = ['attack', 'speed'];
+const DEFENSE_SIDE: SkillKey[] = ['defense', 'tactics'];
 
-/** Різниця, з якої вважаємо, що один гравець помітно сильніший за іншого. */
-const COMPLEMENT_GAP = 2;
+/** Стиль пари за середніми навичками. */
+const STYLE_TEXT = {
+  attack: 'Ваша пара сильна в нападі й вирізнятиметься на корті — вам підійде агресивний стиль: займайте сітку першими, тисніть воллеями й смешем.',
+  defense: 'Ваша пара надійна в захисті — вам підійде терплячий стиль: тримайте задню лінію, грайте через скло й лоби та чекайте помилки суперника.',
+  balancedStrong: 'Ваша пара сильна і в атаці, і в захисті — можете змінювати темп за ходом гри й підлаштовуватися під суперника.',
+  balancedWeak: "Атака й захист у пари поки на одному, невисокому рівні — грайте простіше: менше ризику, більше м'ячів у корт.",
+  balanced: "Атака й захист у пари врівноважені — тримайте контроль розіграшу й атакуйте, коли суперник дає короткий м'яч.",
+};
 
-export function analysePair(me: Skills, partner: Skills): PairAnalysis | null {
-  const rows: PairSkill[] = [];
-  for (const { key, label } of SKILLS) {
-    const a = me[key];
-    const b = partner[key];
-    if (a == null || b == null) continue;
-    rows.push({ key, label, me: a, partner: b, pair: Math.round(((a + b) / 2) * 10) / 10 });
-  }
-  if (rows.length < SKILLS.length) return null;
-  const pair = Object.fromEntries(rows.map((r) => [r.key, r.pair])) as Skills;
-  const byPair = [...rows].sort((x, y) => y.pair - x.pair);
-  return {
-    pair,
-    strong: byPair.slice(0, 2),
-    weak: byPair.slice(-2).reverse(),
-    complement: rows
-      .filter((r) => Math.abs(r.me - r.partner) >= COMPLEMENT_GAP)
-      .sort((x, y) => Math.abs(y.me - y.partner) - Math.abs(x.me - x.partner))
-      .slice(0, 3),
-  };
-}
+/** Спільний козир (середнє пари ≥ STRONG, різниця < GAP). */
+const STRONG_TEXT: Record<SkillKey, string> = {
+  attack: 'Спільний козир — атака: обоє впевнено завершуєте біля сітки.',
+  defense: 'Спільний козир — захист: суперникам буде важко пробити вашу пару.',
+  technique: 'Спільний козир — техніка: можете грати складніші удари без зайвого ризику.',
+  tactics: 'Спільний козир — тактика: ви однаково читаєте гру, тож легко домовитеся про план.',
+  speed: 'Спільний козир — швидкість: удвох закриваєте весь корт і дотягуєтеся до укорочених.',
+  mental: "Спільний козир — психологія: на тай-брейках і «золотих» м'ячах ваша пара не посиплеться.",
+};
 
 /**
- * Порада для навички, де гравці помітно різняться: окремо «сильніші ви» і «сильніший партнер».
- * Ім'я партнера — лише в називному відмінку, а дієслова — в теперішньому часі, щоб не залежати від роду.
+ * Розстановка. {L} / {R} — «перевага в …» в навичках свого квадрата, де гравець сильніший за партнера
+ * (до двох), або запасна фраза, якщо таких немає.
  */
-const TIPS: Record<SkillKey, { me: string; partner: string }> = {
+const SIDE_TEXT = {
+  meSecond: 'Вам — другий квадрат (лівий): {L} — для смешів і завершальних ударів. {name} — перший (правий): {R} — це надійна побудова розіграшу.',
+  partnerSecond: '{name} — другий квадрат (лівий): {L} — для смешів і завершальних ударів. Вам — перший (правий): {R} — це надійна побудова розіграшу.',
+  similar: "Стиль у вас схожий — спробуйте обидві розстановки; у другий квадрат (лівий) зазвичай стає той, хто впевненіше б'є смеш.",
+  secondFallback: 'атакувальніший стиль',
+  firstFallback: 'стабільніша гра',
+};
+
+/** Навички в місцевому відмінку — для «перевага в …». */
+const LOC: Record<SkillKey, string> = {
+  attack: 'атаці',
+  defense: 'захисті',
+  technique: 'техніці',
+  tactics: 'тактиці',
+  speed: 'швидкості',
+  mental: 'психології',
+};
+
+/** Різниця ≥ GAP: окремо «сильніші ви» і «сильніший партнер». */
+const TIP_TEXT: Record<SkillKey, { me: string; partner: string }> = {
   attack: {
-    me: 'Атака — за вами: беріть на себе завершальні удари біля сітки, а {name} готує вам момент.',
-    partner: '{name} сильніше атакує: будуйте розіграш так, щоб завершувати біля сітки міг саме {name}.',
+    me: "Атака сильніша у вас — беріть на себе завершення, а від партнера чекайте підготовчих м'ячів.",
+    partner: '{name} сильніше атакує — грайте на підготовку й віддавайте завершення розіграшу.',
   },
   defense: {
-    me: 'У захисті надійніші ви: у важких розіграшах тримайте задню лінію й скло, поки {name} тисне біля сітки.',
-    partner: '{name} надійніше захищається — тож у важких розіграшах ви можете сміливіше йти до сітки.',
+    me: 'У захисті надійніші ви — у важких розіграшах страхуйте задню лінію.',
+    partner: '{name} надійніше захищається — можете сміливіше йти до сітки: тил прикритий.',
   },
   technique: {
-    me: 'Техніка — ваша сильна сторона: поділіться порадами щодо ударів — на спільному тренуванні це швидко дасть результат.',
-    partner: '{name} технічніший — попросіть порад щодо ударів: це найшвидший спосіб підтягнути власну техніку.',
+    me: 'Техніка сильніша у вас — можете підтягнути партнера: підкажіть постановку ударів на спільному тренуванні.',
+    partner: '{name} має кращу техніку — попросіть порад щодо ударів: у такого партнера можна багато чого навчитися.',
   },
   tactics: {
-    me: 'Тактично ви сильніші: беріть на себе план на гру — куди грати й коли міняти темп.',
-    partner: '{name} краще читає гру: обговорюйте план перед матчем і прислухайтеся до підказок під час розіграшу.',
+    me: 'Тактично сильніші ви — беріть на себе план на гру й підказки між розіграшами.',
+    partner: '{name} краще читає гру — обговорюйте план перед матчем і довіряйте підказкам.',
   },
   speed: {
-    me: 'Ви швидші: беріть на себе м\'ячі по центру й укорочені — так пара закриє більше корту.',
-    partner: '{name} швидше рухається: м\'ячі по центру й укорочені можна віддавати — так пара закриє більше корту.',
+    me: 'Ви швидші — закривайте центр і укорочені, страхуйте партнера на виходах до сітки.',
+    partner: "{name} швидше рухається — віддавайте м'ячі по центру й не бійтеся укорочених.",
   },
   mental: {
-    me: 'Ви стійкіші психологічно: на важких рахунках тримайте настрій пари — підбадьорюйте й не давайте поспішати.',
-    partner: '{name} спокійніше тримає тиск: на важких рахунках спирайтеся на цей спокій і не поспішайте.',
+    me: 'Психологічно стійкіші ви — підтримуйте партнера після помилок і тримайте спокій пари на важких рахунках.',
+    partner: '{name} стійкіше тримає тиск — на важких рахунках спирайтеся на цей спокій, а після помилок не закривайтеся.',
   },
 };
 
-export function complementTip(s: PairSkill, name: string): string {
-  return TIPS[s.key][s.me > s.partner ? 'me' : 'partner'].split('{name}').join(name);
+/**
+ * Спільна зона росту: до двох навичок із середнім пари ≤ WEAK. Якщо таких немає — найслабша з тих, де гравці приблизно рівні
+ * (різниця < GAP) і яка не є спільним козирем; немає й такої — блок не показуємо.
+ */
+const WEAK_TEXT: Record<SkillKey, string> = {
+  attack: 'Атака: тренуйте разом смеш і воллеї біля сітки.',
+  defense: 'Захист: відпрацьовуйте гру від скла й лоби.',
+  technique: 'Техніка: кілька занять із тренером удвох дадуть швидкий результат.',
+  tactics: 'Тактика: перед матчем домовляйтеся, куди граєте й хто бере центр.',
+  speed: 'Швидкість: додайте роботу ніг і вихід до сітки після подачі.',
+  mental: 'Психологія: домовтеся про підтримку після помилок і короткі паузи між розіграшами.',
+};
+
+export interface PairSummary {
+  /** середнє пари за кожною навичкою — для радара */
+  pair: Skills;
+  /** стиль пари + спільний козир */
+  style: string[];
+  /** розстановка по квадратах */
+  side: string;
+  /** де доповнюєте одне одного (до 3 речень; навички, вже названі в розстановці, не повторюємо) */
+  tips: string[];
+  /** над чим працювати разом (0–2 речення) */
+  weak: string[];
+}
+
+const avg = (s: Skills, keys: SkillKey[]) => keys.reduce((t, k) => t + (s[k] ?? 0), 0) / keys.length;
+const fill = (t: string, name: string) => t.split('{name}').join(name);
+
+/** Навички з набору, де a сильніший за b (від найбільшої різниці), не більше двох. */
+function edges(a: Skills, b: Skills, keys: SkillKey[]): SkillKey[] {
+  return keys
+    .filter((k) => a[k]! > b[k]!)
+    .sort((x, y) => a[y]! - b[y]! - (a[x]! - b[x]!))
+    .slice(0, 2);
+}
+
+/** Підсумок пари; null — якщо в когось заповнені не всі шість навичок. */
+export function summarisePair(me: Skills, partner: Skills, name: string): PairSummary | null {
+  if (SKILLS.some(({ key }) => me[key] == null || partner[key] == null)) return null;
+  const R = PAIR_RULES;
+  const keys = SKILLS.map((s) => s.key);
+  const pair = Object.fromEntries(keys.map((k) => [k, Math.round(((me[k]! + partner[k]!) / 2) * 10) / 10])) as Skills;
+  const p = (k: SkillKey) => pair[k]!;
+  const gap = (k: SkillKey) => me[k]! - partner[k]!;
+
+  // 1. Стиль пари + спільний козир
+  const att = avg(pair, ATTACK_SIDE);
+  const def = avg(pair, DEFENSE_SIDE);
+  const style = [
+    att - def >= R.STYLE
+      ? STYLE_TEXT.attack
+      : def - att >= R.STYLE
+        ? STYLE_TEXT.defense
+        : att >= R.STRONG && def >= R.STRONG
+          ? STYLE_TEXT.balancedStrong
+          : att <= R.WEAK && def <= R.WEAK
+            ? STYLE_TEXT.balancedWeak
+            : STYLE_TEXT.balanced,
+  ];
+  const strong = keys.filter((k) => p(k) >= R.STRONG && Math.abs(gap(k)) < R.GAP).sort((x, y) => p(y) - p(x))[0];
+  if (strong) style.push(STRONG_TEXT[strong]);
+
+  // 2. Розстановка: у другий квадрат — той, у кого більший нахил до атаки й швидкості відносно захисту/психології/тактики
+  const lean = (s: Skills) => avg(s, SECOND) - avg(s, FIRST);
+  const d = lean(me) - lean(partner);
+  let side = SIDE_TEXT.similar;
+  let named: SkillKey[] = [];
+  if (Math.abs(d) >= R.SIDE) {
+    const meSecond = d > 0;
+    const [l, r] = meSecond ? [me, partner] : [partner, me];
+    const lEdge = edges(l, r, SECOND);
+    const rEdge = edges(r, l, FIRST);
+    named = [...lEdge, ...rEdge];
+    const adv = (ks: SkillKey[], mine: boolean, fallback: string) =>
+      ks.length ? `${mine ? 'ваша перевага' : 'перевага'} в ${ks.map((k) => LOC[k]).join(' та ')}` : fallback;
+    const L = adv(lEdge, meSecond, SIDE_TEXT.secondFallback);
+    const Rt = adv(rEdge, !meSecond, SIDE_TEXT.firstFallback);
+    side = fill(meSecond ? SIDE_TEXT.meSecond : SIDE_TEXT.partnerSecond, name).replace('{L}', L).replace('{R}', Rt);
+  }
+
+  // 3. Доповнюєте одне одного
+  const tips = keys
+    .filter((k) => Math.abs(gap(k)) >= R.GAP && !named.includes(k))
+    .sort((x, y) => Math.abs(gap(y)) - Math.abs(gap(x)))
+    .slice(0, 3)
+    .map((k) => fill(TIP_TEXT[k][gap(k) > 0 ? 'me' : 'partner'], name));
+
+  // 4. Над чим працювати разом
+  const low = keys.filter((k) => p(k) <= R.WEAK).sort((x, y) => p(x) - p(y));
+  const even = keys.filter((k) => Math.abs(gap(k)) < R.GAP && p(k) < R.STRONG).sort((x, y) => p(x) - p(y));
+  const weak = (low.length ? low.slice(0, 2) : even.slice(0, 1)).map((k) => WEAK_TEXT[k]);
+
+  return { pair, style, side, tips, weak };
 }
