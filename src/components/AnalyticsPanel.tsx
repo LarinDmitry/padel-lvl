@@ -84,7 +84,7 @@ export function AnalyticsPanel() {
             <option value={60}>60 днів</option>
           </select>
           <label className="small">
-            <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> враховувати мене й тестові акаунти
+            <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> враховувати мене
           </label>
         </div>
       </div>

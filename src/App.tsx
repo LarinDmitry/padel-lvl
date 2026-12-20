@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Avatar } from './components/Avatar';
-import { TestAccounts } from './components/TestAccounts';
 import { trackPageView } from './lib/analytics';
 import { useAuth } from './lib/auth';
 import { setSentryRole } from './lib/sentry';
@@ -21,12 +20,11 @@ const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => (
 export function App() {
   const route = useRoute();
   const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout } = useAuth();
-  const isQa = !!profile?.telegram.startsWith('qa_');
 
   useEffect(() => trackPageView(route), [route]);
   useEffect(
-    () => setSentryRole(!session ? 'guest' : isQa ? 'test' : isSuperAdmin ? 'super' : isAdmin ? 'admin' : isPro ? 'pro' : 'free'),
-    [session, isQa, isSuperAdmin, isAdmin, isPro],
+    () => setSentryRole(!session ? 'guest' : isSuperAdmin ? 'super' : isAdmin ? 'admin' : isPro ? 'pro' : 'free'),
+    [session, isSuperAdmin, isAdmin, isPro],
   );
 
   const nav = (names: string[], link: string, label: string) => (
@@ -72,12 +70,6 @@ export function App() {
           )}
         </div>
       </header>
-      {isQa && (
-        <div className="qa-banner" role="status">
-          Тестовий акаунт <b>{profile!.display_name}</b> (@{profile!.telegram})
-          <TestAccounts compact />
-        </div>
-      )}
       <main>
         <Suspense fallback={<p className="muted page">Завантаження…</p>}>
         {route.name === 'players' && <PlayersPage />}

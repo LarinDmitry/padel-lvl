@@ -368,9 +368,6 @@ td.right { text-align: right; }
 .tg-facade:hover { background: #185f95; }
 
 /* ---------- Тестовий вхід ---------- */
-.qa-banner { background: #fff4d6; border-bottom: 1px solid #f0d78c; text-align: center; padding: .35rem 1rem; font-size: .88rem; }
-.qa-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .6rem; }
-.qa-role { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; padding: .6rem .8rem; }
 .ok { color: #1f7a35; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -420,7 +417,6 @@ td.right { text-align: right; }
 .players th:first-child { position: sticky; left: 0; z-index: 2; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .moderation__words-head { margin-bottom: .6rem; }
-.qa-roles { margin-bottom: 1.4rem; }
 .page h2 { margin-top: 1.4rem; }
 .page .card > h2:first-child, .page section > h2:first-child { margin-top: 0; }
 .analytics { gap: 1rem; margin-top: 1rem; align-items: start; }
@@ -441,7 +437,6 @@ td.right { text-align: right; }
   .topbar nav a { flex: none; padding: .45rem .7rem; font-size: .9rem; }
   .userbox { margin-left: auto; gap: .4rem; }
   .userbox__me span { display: none; }
-  .qa-banner { font-size: .8rem; }
 
   .page { padding: 1rem .9rem; }
   .card { padding: 1rem; }
@@ -473,7 +468,6 @@ td.right { text-align: right; }
   .tariff__price { font-size: 1.4rem; }
   .hero__actions { flex-wrap: wrap; }
   .comment textarea { min-height: 96px; }
-  .qa-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .add-admin input { min-width: 0; flex: 1 1 100%; }
   .add-admin .btn { flex: 1 1 auto; }
 }

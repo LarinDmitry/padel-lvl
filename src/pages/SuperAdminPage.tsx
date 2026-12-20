@@ -5,7 +5,6 @@ import { botWebhook, type BotWebhookState } from '../lib/api';
 import { recompressPhoto } from '../lib/image';
 import { useAuth } from '../lib/auth';
 import { AnalyticsPanel } from '../components/AnalyticsPanel';
-import { TestAccounts } from '../components/TestAccounts';
 import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
 import { reportError } from '../lib/sentry';
@@ -158,15 +157,6 @@ export function SuperAdminPage() {
         <button className="btn btn--sm" onClick={() => reportError(new Error('Тестова помилка з панелі суперадміна'))}>
           Надіслати тестову помилку
         </button>
-      </section>
-      <section className="superadmin-section">
-        <h2>Тестові акаунти</h2>
-        <p className="hint">
-          Вхід без Telegram, щоб перевірити, що бачить кожна роль. Pro й права адміністратора їм видаються тут, як звичайним
-          користувачам. Тестових гравців бачать лише тестові акаунти й суперадмін; оцінювати й коментувати вони можуть лише
-          одне одного. Повернутися до свого акаунта — у жовтій смузі вгорі.
-        </p>
-        <TestAccounts />
       </section>
     </div>
   );
