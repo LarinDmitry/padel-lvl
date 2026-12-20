@@ -38,22 +38,19 @@ select id, 'test', now() + interval '30 days', 'QA: тест рейтингу'
 from public.profiles where telegram in ('qa_free_1', 'qa_pro_1', 'qa_admin_1', 'qa_free_2', 'qa_pro_2', 'qa_admin_2');
 
 -- ---------- гравці ----------
--- фото — аватар-літери SVG у data: (CSP дозволяє data: для зображень), без файлів у Storage
-create temp table seed_p (tg text, name text, grp text, gender text, self_level smallint, color text) on commit drop;
+-- фото — аватар-літери PNG у Storage: photos/test/<нік>.png (завантажені вручну в Dashboard → Storage; прибрати разом із даними)
+create temp table seed_p (tg text, name text, grp text, gender text, self_level smallint) on commit drop;
 insert into seed_p values
-  ('qa_free_1',  'Тест-Фрі Перший',   'C', 'm', 4, '2e8b57'),
-  ('qa_pro_1',   'Тест-Про Перший',   'C', 'f', 4, '1f7a8c'),
-  ('qa_admin_1', 'Тест-Адмін Перший', 'C', 'm', 5, '3d6b2f'),
-  ('qa_free_2',  'Тест-Фрі Другий',   'B', 'm', 7, '6a4fb3'),
-  ('qa_pro_2',   'Тест-Про Другий',   'B', 'f', 7, '8e44ad'),
-  ('qa_admin_2', 'Тест-Адмін Другий', 'B', 'm', 8, '4b3b8f');
+  ('qa_free_1',  'Тест-Фрі Перший',   'C', 'm', 4),
+  ('qa_pro_1',   'Тест-Про Перший',   'C', 'f', 4),
+  ('qa_admin_1', 'Тест-Адмін Перший', 'C', 'm', 5),
+  ('qa_free_2',  'Тест-Фрі Другий',   'B', 'm', 7),
+  ('qa_pro_2',   'Тест-Про Другий',   'B', 'f', 7),
+  ('qa_admin_2', 'Тест-Адмін Другий', 'B', 'm', 8);
 
 insert into public.players (full_name, telegram, photo_url, city, gender, self_level, owner_id, created_by, is_test)
 select s.name, s.tg,
-       'data:image/svg+xml;utf8,<svg xmlns=''http://www.w3.org/2000/svg'' width=''256'' height=''256''>'
-         || '<rect width=''256'' height=''256'' fill=''%23' || s.color || '''/>'
-         || '<text x=''128'' y=''164'' font-size=''104'' font-family=''Arial,sans-serif'' font-weight=''700'' text-anchor=''middle'' fill=''white''>'
-         || upper(left(split_part(s.tg, '_', 2), 1)) || right(s.tg, 1) || '</text></svg>',
+       'https://ukqflzakelwvxioghlsg.supabase.co/storage/v1/object/public/photos/test/' || s.tg || '.png',
        'Київська область', s.gender, s.self_level, pr.id, pr.id, true
 from seed_p s join public.profiles pr on pr.telegram = s.tg;
 
