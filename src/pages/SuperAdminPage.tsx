@@ -435,7 +435,7 @@ function PaymentsSection() {
     <section className="superadmin-section">
       <h2>Оплати</h2>
       <p className="hint">
-        monobank, разова покупка: 250 грн / 31 день, 2500 грн / 365 днів. Вмикайте, коли в секретах Supabase є MONO_TOKEN і
+        monobank, разова покупка: 150 грн / 31 день, 1500 грн / 365 днів. Вмикайте, коли в секретах Supabase є MONO_TOKEN і
         перевірено тестову оплату.
       </p>
       <div className="row gap">
