@@ -19,6 +19,8 @@
 const DATA = window.MATCH;
 const OPTS = new URLSearchParams(location.search);
 if (OPTS.has('overlay')) document.documentElement.classList.add('overlay');
+/** Тема фону: poster/themes/<тема>/ (bg.webp для PNG, bg.mp4 для відео). */
+const THEME = /^[a-z0-9-]+$/.test(OPTS.get('theme') || '') ? OPTS.get('theme') : 'led-vogon';
 
 const CODES = ['D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A'];
 const SK = ['АТК', 'ЗАХ', 'ТЕХ', 'ТАК', 'ШВД', 'ПСХ'];

@@ -1,14 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="440" viewBox="0 0 400 440">
-<!-- Силует-заглушка: гравця немає в Padel LVL або в нього немає фото. Світіння кольору пари додає шаблон. -->
-<defs>
-  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#3b4352"/><stop offset=".55" stop-color="#1c2029"/><stop offset="1" stop-color="#0b0d12"/>
-  </linearGradient>
-  <radialGradient id="lit" cx=".5" cy=".3" r=".6">
-    <stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-  </radialGradient>
-</defs>
-<path d="M200 36c-46 0-78 36-78 88 0 34 12 62 30 80l-2 34c-62 12-118 50-132 120l-6 82h376l-6-82c-14-70-70-108-132-120l-2-34c18-18 30-46 30-80 0-52-32-88-78-88z" fill="url(#body)"/>
-<path d="M200 36c-46 0-78 36-78 88 0 34 12 62 30 80l-2 34c-62 12-118 50-132 120l-6 82h376l-6-82c-14-70-70-108-132-120l-2-34c18-18 30-46 30-80 0-52-32-88-78-88z" fill="url(#lit)"/>
-<text x="200" y="160" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="104" fill="#fff" fill-opacity=".22">?</text>
+<!-- Силует-заглушка «невідомий гравець»: гравця немає в Padel LVL або в нього немає фото. Світіння кольору пари додає шаблон. -->
+<g fill="#060606">
+  <path d="M128 150C124 120 130 100 140 92L134 72L160 78L162 52L186 68L200 40L214 64L240 36L244 62L276 50L264 76L292 76L270 98C282 112 281 136 277 160C291 158 297 173 293 196C289 218 281 228 272 230C266 262 248 290 222 302C210 307 190 307 178 302C152 290 134 262 128 230C119 228 111 218 107 196C103 172 110 158 124 160Z"/>
+  <path d="M166 288H234L238 340H162Z"/>
+  <path d="M0 440V412C12 372 60 350 120 336C140 332 158 326 166 316H234C242 326 260 332 280 336C340 350 388 372 400 412V440Z"/>
+</g>
+<g fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M168 190C168 158 232 152 233 189C234 214 200 220 200 250"/>
+</g>
+<circle cx="200" cy="281" r="12.5" fill="#fff"/>
 </svg>

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8"><title>Постер — горизонтальний 16:9</title>
-<!-- 1600×900, тема «лід і вогонь». Пари по краях з табличками, у центрі «VS», радар пара проти пари й голоси. -->
+<!-- 1600×900; фон — тема з ?theme= (poster/themes/<тема>/), типово «лід і вогонь». Пари по краях з табличками, у центрі «VS», радар пара проти пари й голоси. -->
 <link rel="stylesheet" href="../../common.css">
 <script src="../../match.js"></script>
 <script>if (!window.MATCH) document.write('<script src="../../sample/match.js"><\/script>');</script>
 <style>
 html, body { width: 1600px; height: 900px; }
-#bg { background: url(bg.webp) center 55% / cover; }
+#bg { background-position: center 55%; background-size: cover; }
 .shade { background:
   linear-gradient(180deg, rgba(0,0,0,.65) 0%, rgba(0,0,0,.1) 22%, rgba(0,0,0,.15) 55%, rgba(0,0,0,.85) 100%),
   radial-gradient(ellipse 30% 60% at 50% 55%, rgba(0,0,0,.45), transparent 75%); }
@@ -51,6 +51,7 @@ html, body { width: 1600px; height: 900px; }
 <script src="../../common.js"></script>
 <script>
 document.body.insertAdjacentHTML('afterbegin', CUT_FILTER);
+$('bg').style.backgroundImage = `url(../../themes/${THEME}/bg.webp)`;
 $('emb').innerHTML = embers(1600, 900, 70, 0.45);
 $('sub').textContent = DATA.event;
 const card = (p, s) => `<div class="panel card ${s}"><div class="head"><div>${nameHtml(p, 26, 11)}<div class="first">${p.first || '&nbsp;'}</div></div>${badge(p)}</div><div class="note">${srcNote(p)}</div><div class="stats">${bars(p)}</div></div>`;
