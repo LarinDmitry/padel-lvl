@@ -57,7 +57,7 @@ function srcNote(p) {
 }
 
 /** Силует-заглушка: гравця немає в базі або в нього немає вирізаного фото. */
-const SILHOUETTE = '../../assets/silhouette.svg';
+const SILHOUETTE = '../../assets/silhouette.webp';
 const photo = (p) => p.cut || SILHOUETTE;
 
 /** Ім'я на табличці: нік (@…) без великих літер; довге — дрібніше, щоб влізло. */

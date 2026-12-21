@@ -24,7 +24,7 @@ poster/
   common.css, common.js     — спільне: буква рівня, шкали, радар, голоси, фільтр країв фото, силует
   templates/wide/index.html — шаблон (?theme=<тема>, ?overlay — лише гравці й таблички на прозорому тлі)
   themes/<тема>/            — bg.mp4 (анімований фон зі звуком), bg.webp (кадр для PNG)
-  assets/silhouette.svg     — заглушка для гравця без фото або якого немає в Padel LVL
+  assets/silhouette.webp    — заглушка для гравця без фото або якого немає в Padel LVL
   sample/match.js           — приклад даних (вигадані гравці)
   prompts/                  — промпти для генерації фонів нових тем
   render.mjs                — рендер у MP4 або PNG
