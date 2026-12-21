@@ -879,3 +879,39 @@ export async function botInvite(playerId: string, card: Blob | null): Promise<Bo
   }
   return data as BotInviteResult;
 }
+
+// ============ Ручна заміна вирізаного фото (суперадмін) ============
+
+export interface CutoutInfo {
+  photo_url: string | null;
+  cutout_url: string | null;
+  /** вирізане фото зроблене з поточного фото профілю */
+  current: boolean;
+  /** чекає на автоматичне вирізання */
+  pending: boolean;
+  manual_at: string | null;
+  error: string | null;
+  updated_at: string | null;
+}
+
+export async function getCutoutInfo(playerId: string): Promise<CutoutInfo> {
+  const { data, error } = await db().rpc('cutout_info', { p_player: playerId });
+  fail(error);
+  return data as CutoutInfo;
+}
+
+/** Кладе WebP у cutouts/<player_id>/…, підміняє вирізане фото в базі й видаляє попередній файл. */
+export async function replaceCutout(playerId: string, webp: Blob): Promise<void> {
+  const bucket = db().storage.from('cutouts');
+  const path = `${playerId}/${crypto.randomUUID().replace(/-/g, '')}.webp`;
+  const { error } = await bucket.upload(path, webp, { contentType: 'image/webp', cacheControl: '31536000' });
+  fail(error);
+  const url = bucket.getPublicUrl(path).data.publicUrl;
+  const { data: old, error: e2 } = await db().rpc('cutout_set_manual', { p_player: playerId, p_url: url });
+  if (e2) {
+    await bucket.remove([path]).catch(() => undefined);
+    fail(e2);
+  }
+  const marker = '/object/public/cutouts/';
+  if (typeof old === 'string' && old.includes(marker)) await bucket.remove([old.split(marker)[1]]).catch(() => undefined);
+}

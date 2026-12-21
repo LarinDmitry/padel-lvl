@@ -634,3 +634,15 @@ td.right { text-align: right; }
   .partners__analysis dd { margin-bottom: .4rem; }
 }
 .partners__tips { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
+
+/* Вирізане фото гравця — ручна заміна (суперадмін) */
+.cutout-admin__row { display: flex; flex-wrap: wrap; gap: 1rem; margin: .6rem 0; }
+.cutout-admin__row figure { margin: 0; width: 160px; display: grid; gap: .3rem; }
+.cutout-admin__row img { display: block; width: 160px; height: 160px; object-fit: contain; border-radius: 8px; }
+.cutout-admin__row figcaption { font-size: .8rem; color: var(--muted); text-align: center; }
+.cutout-admin__checker { width: 160px; height: 160px; border-radius: 8px;
+  background: repeating-conic-gradient(#d9d9d9 0 25%, #f4f4f4 0 50%) 0 0 / 16px 16px; }
+.cutout-admin__checker--new { box-shadow: 0 0 0 2px var(--accent, #2f6fed); }
+.cutout-admin__empty { width: 160px; height: 160px; display: grid; place-items: center; color: var(--muted); border: 1px dashed var(--muted); border-radius: 8px; }
+.cutout-admin__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cutout-admin details ol { margin: .4rem 0; padding-left: 1.2rem; }

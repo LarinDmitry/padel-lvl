@@ -14,6 +14,7 @@ import { RoleBadges } from '../components/RoleBadges';
 import { PopularCup } from '../components/PopularCup';
 import { PlayerRank } from '../components/PlayerRank';
 import { ProfileViews } from '../components/ProfileViews';
+import { CutoutAdmin } from '../components/CutoutAdmin';
 import { TelegramLogin } from '../components/TelegramLogin';
 import { castVote, getCardPreview, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
 import { CardCanvas, CardEditor, CardLightbox, cardFromRow, cardOutdated } from '../components/PlayerCard';
@@ -562,6 +563,10 @@ export function PlayerPage({ id }: { id: string }) {
           setRatedNow(true);
         }}
       />
+
+      {isSuperAdmin && player.photo_url && (
+        <CutoutAdmin playerId={player.id} surname={player.full_name.split(' ')[0]} onChanged={() => void load()} />
+      )}
 
       {inviting && <InviteModal player={player} onClose={() => setInviting(false)} />}
       {rateAsk && (isOwner || myPlayer) && (
