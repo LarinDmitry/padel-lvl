@@ -1006,3 +1006,18 @@ export async function getBotStats(days: number): Promise<BotStats> {
   fail(error);
   return data as BotStats;
 }
+
+/** Суперадмін: тестове нагадування про переоцінку собі в Telegram (кнопки нічого не змінюють). */
+export async function sendRerateTest(query: string): Promise<string> {
+  const { data, error } = await db().functions.invoke('bot-webhook', { body: { rerate_test: query } });
+  if (error) {
+    let msg = 'Не вдалося звернутися до функції бота';
+    try {
+      msg = ((await (error as { context?: Response }).context?.json()) as { error?: string })?.error ?? msg;
+    } catch {
+      /* залишаємо загальне повідомлення */
+    }
+    throw new Error(msg);
+  }
+  return (data as { player: string }).player;
+}

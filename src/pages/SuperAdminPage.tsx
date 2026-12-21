@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addAdmin, grantPro, listAdmins, listPlayers, listPro, removeAdmin, revokePro, updatePlayer, uploadPhoto, type AdminEntry, type ProEntry } from '../lib/api';
 import { listOrders, paymentsEnabled, setPaymentsEnabled, type OrderEntry } from '../lib/api';
-import { botWebhook, type BotWebhookState } from '../lib/api';
+import { botWebhook, sendRerateTest, type BotWebhookState } from '../lib/api';
 import { addClub, addCoach, deleteClub, listClubs, removeCoach, updateClub, type ClubWithCoaches } from '../lib/api';
 import { REGIONS } from '../lib/regions';
 import { recompressPhoto } from '../lib/image';
@@ -12,8 +12,82 @@ import { href } from '../lib/router';
 import { reportError } from '../lib/sentry';
 import { normalizeTelegram } from '../lib/telegram';
 
-/** Суперадмін призначає й знімає адміністраторів за Telegram-ніком. */
+const TABS = [
+  { id: 'analytics', label: 'Аналітика' },
+  { id: 'admins', label: 'Адміністратори' },
+  { id: 'coaches', label: 'Тренери й клуби' },
+  { id: 'pro', label: 'Pro й оплати' },
+  { id: 'bot', label: 'Бот' },
+  { id: 'service', label: 'Фото й помилки' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
+
+/** Вкладка з адреси: #/superadmin/<вкладка> — щоб після оновлення сторінки лишатися там само. */
+const tabFromHash = (): TabId => {
+  const t = location.hash.split('/')[2] as TabId | undefined;
+  return TABS.some((x) => x.id === t) ? t! : 'analytics';
+};
+
+/** Сторінка суперадміна: розділи на вкладках. */
 export function SuperAdminPage() {
+  const { isSuperAdmin } = useAuth();
+  const [tab, setTab] = useState<TabId>(tabFromHash);
+  if (!isSuperAdmin) return <p className="page muted">Сторінка доступна лише суперадміністратору.</p>;
+
+  const choose = (id: TabId) => {
+    setTab(id);
+    history.replaceState(null, '', `${location.pathname}${location.search}#/superadmin/${id}`);
+  };
+
+  return (
+    <div className="page narrow">
+      <h1>Суперадмін</h1>
+      <div className="sa-tabs" role="tablist">
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : undefined} onClick={() => choose(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'analytics' && <AnalyticsPanel />}
+      {tab === 'admins' && <AdminsSection />}
+      {tab === 'coaches' && <ClubsSection />}
+      {tab === 'pro' && (
+        <>
+          <ProSection />
+          <PaymentsSection />
+        </>
+      )}
+      {tab === 'bot' && (
+        <>
+          <BotSection />
+          <RerateTestSection />
+        </>
+      )}
+      {tab === 'service' && (
+        <>
+          <PhotosSection />
+          <section className="superadmin-section">
+            <h2>Помилки (Sentry)</h2>
+            <p className="hint">
+              Помилки JavaScript у користувачів автоматично потрапляють у{' '}
+              <a href="https://padel-lvl.sentry.io/issues/" target="_blank" rel="noreferrer">
+                Sentry
+              </a>
+              . Кнопка нижче надсилає тестову помилку, щоб перевірити, що все працює.
+            </p>
+            <button className="btn btn--sm" onClick={() => reportError(new Error('Тестова помилка з панелі суперадміна'))}>
+              Надіслати тестову помилку
+            </button>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Адміністратори: суперадмін призначає й знімає за Telegram-ніком. */
+function AdminsSection() {
   const { isSuperAdmin, refresh } = useAuth();
   const [admins, setAdmins] = useState<AdminEntry[] | null>(null);
   const [adding, setAdding] = useState(false);
@@ -29,8 +103,6 @@ export function SuperAdminPage() {
   useEffect(() => {
     if (isSuperAdmin) void load();
   }, [isSuperAdmin]);
-
-  if (!isSuperAdmin) return <p className="page muted">Сторінка доступна лише суперадміністратору.</p>;
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -58,9 +130,6 @@ export function SuperAdminPage() {
   };
 
   return (
-    <div className="page narrow">
-      <h1>Суперадмін</h1>
-      <AnalyticsPanel />
       <section className="superadmin-section">
       <div className="row between">
         <h2>Адміністратори</h2>
@@ -143,25 +212,6 @@ export function SuperAdminPage() {
         </div>
       )}
       </section>
-      <ClubsSection />
-      <ProSection />
-      <PaymentsSection />
-      <PhotosSection />
-      <BotSection />
-      <section className="superadmin-section">
-        <h2>Помилки (Sentry)</h2>
-        <p className="hint">
-          Помилки JavaScript у користувачів автоматично потрапляють у{' '}
-          <a href="https://padel-lvl.sentry.io/issues/" target="_blank" rel="noreferrer">
-            Sentry
-          </a>
-          . Кнопка нижче надсилає тестову помилку, щоб перевірити, що все працює.
-        </p>
-        <button className="btn btn--sm" onClick={() => reportError(new Error('Тестова помилка з панелі суперадміна'))}>
-          Надіслати тестову помилку
-        </button>
-      </section>
-    </div>
   );
 }
 
@@ -715,5 +765,44 @@ function ClubForm({
         Скасувати
       </button>
     </form>
+  );
+}
+
+/** Тестове нагадування про переоцінку (#11): бот надсилає його вам в особисті про вказаного гравця. */
+function RerateTestSection() {
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const name = await sendRerateTest(query.trim());
+      setResult(`Надіслано вам у Telegram: нагадування про ${name}.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="superadmin-section">
+      <h2>Тест: нагадування про переоцінку</h2>
+      <p className="hint">
+        Бот надішле вам в особисті таке саме повідомлення, як справжнє щотижневе нагадування, але про одного гравця. Кнопки «Без змін» і
+        «Не граємо» в тесті нічого не змінюють, «Переоцінити» відкриває профіль гравця.
+      </p>
+      <form className="card add-admin" onSubmit={send}>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Прізвище або @нік гравця" required />
+        <button type="submit" className="btn btn--primary" disabled={busy || !query.trim()}>
+          {busy ? 'Надсилаю…' : 'Надіслати мені'}
+        </button>
+      </form>
+      {result && <p className="notice">{result}</p>}
+      {error && <p className="error">{error}</p>}
+    </section>
   );
 }

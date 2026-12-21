@@ -278,6 +278,13 @@ table.sources { width: 100%; border-collapse: collapse; background: var(--card);
 input[readonly], input:disabled, select:disabled { background: #f4f6f2; color: var(--muted); cursor: not-allowed; }
 .role-badges { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; vertical-align: middle; }
 .admin-badge path { fill: #8b5cf6; stroke: #6d28d9; stroke-width: 1.4; }
+.badge-tip { position: relative; display: inline-flex; align-items: center; outline: none; }
+.badge-tip::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+  background: var(--navy); color: #fff; font-size: .75rem; font-weight: 600; letter-spacing: 0; text-transform: none;
+  white-space: nowrap; padding: .2rem .5rem; border-radius: 6px; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 20;
+}
+.badge-tip:hover::after, .badge-tip:focus-visible::after { opacity: 1; }
 .admin-badge text { fill: #fff; }
 .coach-badge path { fill: var(--accent); stroke: #a5c91c; }
 .coach-badge text { fill: var(--accent-ink); }
@@ -660,3 +667,9 @@ td.right { text-align: right; }
 .cutout-admin__empty { width: 160px; height: 160px; display: grid; place-items: center; color: var(--muted); border: 1px dashed var(--muted); border-radius: 8px; }
 .cutout-admin__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .cutout-admin details ol { margin: .4rem 0; padding-left: 1.2rem; }
+
+/* Суперадмін: вкладки */
+.sa-tabs { display: flex; gap: .35rem; flex-wrap: wrap; margin: 0 0 1.2rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+.sa-tabs button { font: inherit; font-size: .9rem; border: 1px solid var(--line); background: var(--card, #fff); color: inherit; padding: .4rem .85rem; border-radius: 999px; cursor: pointer; }
+.sa-tabs button:hover { border-color: #a5c91c; }
+.sa-tabs button.active { background: var(--navy); border-color: var(--navy); color: var(--accent); font-weight: 600; }
