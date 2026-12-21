@@ -61,10 +61,13 @@ const SILHOUETTE = '../../assets/silhouette.webp';
 const photo = (p) => p.cut || SILHOUETTE;
 
 /** Ім'я на табличці: нік (@…) без великих літер; довге — дрібніше, щоб влізло. */
+/** Текст у HTML: імена й ніки приходять від людей (нік у /match — будь-який). */
+const escHtml = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 function nameHtml(p, size, fit) {
   const nick = p.surname.startsWith('@');
   const fs = p.surname.length > fit ? Math.max(14, Math.floor((size * fit) / p.surname.length)) : size;
-  return `<div class="name${nick ? ' nick' : ''}" style="font-size:${fs}px">${p.surname}</div>`;
+  return `<div class="name${nick ? ' nick' : ''}" style="font-size:${fs}px">${escHtml(p.surname)}</div>`;
 }
 
 function badge(p) {

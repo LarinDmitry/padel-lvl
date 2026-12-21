@@ -54,7 +54,7 @@ document.body.insertAdjacentHTML('afterbegin', CUT_FILTER);
 $('bg').style.backgroundImage = `url(../../themes/${THEME}/bg.webp)`;
 $('emb').innerHTML = embers(1600, 900, 70, 0.45);
 $('sub').textContent = DATA.event;
-const card = (p, s) => `<div class="panel card ${s}"><div class="head"><div>${nameHtml(p, 26, 11)}<div class="first">${p.first || '&nbsp;'}</div></div>${badge(p)}</div><div class="note">${srcNote(p)}</div><div class="stats">${bars(p)}</div></div>`;
+const card = (p, s) => `<div class="panel card ${s}"><div class="head"><div>${nameHtml(p, 26, 11)}<div class="first">${p.first ? escHtml(p.first) : '&nbsp;'}</div></div>${badge(p)}</div><div class="note">${srcNote(p)}</div><div class="stats">${bars(p)}</div></div>`;
 for (const s of ['a', 'b']) {
   $('f' + s).innerHTML = DATA[s].map((p) => `<div class="fighter"><img src="${photo(p)}"></div>`).join('');
   $('c' + s).innerHTML = DATA[s].map((p) => card(p, s)).join('');

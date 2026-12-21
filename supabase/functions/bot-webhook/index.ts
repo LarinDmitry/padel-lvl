@@ -279,9 +279,12 @@ function parseMatch(args: string): MatchCmd | { error: string } {
     i = 1;
   }
   const nicks: string[] = [];
+  // нік — будь-який текст після @ (людини може не бути в Telegram чи в базі — тоді вона буде силуетом);
+  // чи стане він тегом із сповіщенням, вирішує сам Telegram
   for (; nicks.length < 4 && i < tokens.length && tokens[i].startsWith('@'); i++) {
     const nick = tokens[i].slice(1).toLowerCase();
-    if (!/^[a-z0-9_]{4,32}$/.test(nick)) return { error: `Некоректний нік «${tokens[i]}».\n\n${MATCH_USAGE}` };
+    if (!nick) return { error: `Після @ потрібен нік.\n\n${MATCH_USAGE}` };
+    if (nick.length > 32) return { error: `Занадто довгий нік «${tokens[i]}» (до 32 символів).` };
     nicks.push(nick);
   }
   if (nicks.length < 4) return { error: `Потрібно чотири ніки через @.\n\n${MATCH_USAGE}` };
@@ -297,7 +300,7 @@ function parseMatch(args: string): MatchCmd | { error: string } {
 
 type MatchPlayer = { nick: string; id: string | null; full_name: string | null };
 const matchName = (p: MatchPlayer) =>
-  p.id && p.full_name ? `<a href="${matchRateUrl(p.id)}">${esc(p.full_name.trim().split(/\s+/)[0])}</a>` : `@${p.nick}`;
+  p.id && p.full_name ? `<a href="${matchRateUrl(p.id)}">${esc(p.full_name.trim().split(/\s+/)[0])}</a>` : esc('@' + p.nick);
 const matchPairs = (ps: MatchPlayer[]) => `${matchName(ps[0])} / ${matchName(ps[1])} 🆚 ${matchName(ps[2])} / ${matchName(ps[3])}`;
 const MATCH_RATE_LINE = `⭐ Оцініть гравців у <a href="${SITE}?from=match">Padel LVL</a> — натисніть на прізвище.`;
 
@@ -310,7 +313,7 @@ function matchPost(ps: MatchPlayer[], event: string | null): string {
     '🆚',
     `🔴 ${matchName(ps[2])} / ${matchName(ps[3])}`,
     '',
-    `👥 ${ps.map((p) => '@' + p.nick).join(' ')}`,
+    `👥 ${ps.map((p) => esc('@' + p.nick)).join(' ')}`,
     MATCH_RATE_LINE,
   ].join('\n');
 }
