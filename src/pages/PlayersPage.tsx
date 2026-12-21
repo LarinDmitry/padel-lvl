@@ -16,7 +16,6 @@ import { fmtNum, pluralVotes } from '../lib/format';
 import { LEVELS } from '../lib/levels';
 import { upfCategoryLabel } from '../lib/rankedin';
 import { href } from '../lib/router';
-import { regionShort } from '../lib/regions';
 import { isConfident } from '../lib/score';
 import type { PlayerRow } from '../lib/types';
 
@@ -251,10 +250,7 @@ export function PlayersPage() {
                       </a>
                       <RoleBadges badges={p.badges} />
                       <PopularCup playerId={p.id} />
-                      <div className="muted small">
-                        @{p.telegram}
-                        {p.city && ` · ${regionShort(p.city)}`}
-                      </div>
+                      <div className="muted small player-cell__nick">@{p.telegram}</div>
                     </div>
                   </td>
                   <td>

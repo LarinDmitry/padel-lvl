@@ -473,6 +473,12 @@ td.right { text-align: right; }
   .toolbar select { flex: 1 1 100%; width: 100%; }
   .toolbar > label, .toolbar > .btn { flex: 1 1 auto; justify-content: center; }
   .players th, .players td { padding: .55rem .6rem; }
+  /* колонка «Гравець» вужча: ім'я переноситься на другий рядок, довгий нік обрізається — більше місця для оцінок */
+  .players td.player-cell { white-space: normal; max-width: 10.5rem; gap: .5rem; }
+  .player-cell .avatar { width: 32px !important; height: 32px !important; font-size: 12px !important; }
+  .player-cell > div { min-width: 0; }
+  .player-cell a { font-size: .88rem; line-height: 1.2; }
+  .player-cell__nick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* модалки й форми: менше вкладених відступів */
   .modal-backdrop { padding: .5rem; }
