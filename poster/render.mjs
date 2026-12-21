@@ -1,33 +1,55 @@
-// Рендер постера в PNG через headless Chrome.
-//   node poster/render.mjs <шаблон: faceoff|wide> <вихід.png> [дані.json]
+// Рендер постера «Прогноз матчу» (#13), тема «лід і вогонь» (templates/wide).
+//   node poster/render.mjs <вихід.mp4|вихід.png> [дані.json] [фон.mp4]
+// .mp4 — відео 1920×1080 зі звуком: анімований фон templates/wide/bg.mp4 (петля 7 с) + гравці й таблички поверх.
+// Інший фон-відео (16:9, зі звуком) — третім аргументом, напр. для пробних тем.
+// .png — статичний постер 1600×900 на фоні bg.webp.
 // Без файлу даних — приклад poster/sample/match.js. З файлом — він стає poster/match.js (у .gitignore).
-// Chrome: змінна CHROME або стандартний шлях (Windows / Linux GitHub Actions).
+// Потрібні Chrome (змінна CHROME або стандартний шлях) і ffmpeg (змінна FFMPEG або в PATH) — для .mp4.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const SIZES = { faceoff: [1080, 1350], wide: [1600, 900] };
 const here = dirname(fileURLToPath(import.meta.url));
-const [tpl, out, dataFile] = process.argv.slice(2);
-if (!SIZES[tpl] || !out) {
-  console.error('node poster/render.mjs <faceoff|wide> <вихід.png> [дані.json]');
+const [out, dataArg, bgArg] = process.argv.slice(2);
+const dataFile = dataArg && dataArg !== '-' ? dataArg : null;
+if (!out || !/\.(mp4|png)$/i.test(out)) {
+  console.error('node poster/render.mjs <вихід.mp4|вихід.png> [дані.json|-] [фон.mp4]');
   process.exit(1);
 }
+const video = /\.mp4$/i.test(out);
 
 const chrome =
   process.env.CHROME ||
   ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
 if (!chrome) throw new Error('Не знайдено Chrome — задайте змінну CHROME');
+const ffmpeg = process.env.FFMPEG || 'ffmpeg';
 
 const matchJs = resolve(here, 'match.js');
 if (dataFile) writeFileSync(matchJs, `window.MATCH = ${readFileSync(dataFile, 'utf8')};\n`);
 else rmSync(matchJs, { force: true });
 
-const [w, h] = SIZES[tpl];
-const page = pathToFileURL(resolve(here, 'templates', tpl, 'index.html')).href;
-execFileSync(chrome, [
-  '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
-  `--window-size=${w},${h}`, '--virtual-time-budget=10000', `--screenshot=${resolve(out)}`, page,
-], { stdio: 'inherit' });
-if (dataFile) rmSync(matchJs, { force: true });
+const tpl = resolve(here, 'templates', 'wide');
+const tmp = mkdtempSync(join(tmpdir(), 'poster-'));
+try {
+  // для відео — лише гравці й таблички на прозорому тлі (?overlay) у 1920×1080
+  const shot = video ? join(tmp, 'overlay.png') : resolve(out);
+  execFileSync(chrome, [
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=1600,900', '--virtual-time-budget=10000',
+    `--force-device-scale-factor=${video ? 1.2 : 1}`,
+    ...(video ? ['--default-background-color=00000000'] : []),
+    `--screenshot=${shot}`, pathToFileURL(join(tpl, 'index.html')).href + (video ? '?overlay' : ''),
+  ], { stdio: 'inherit' });
+  if (video) {
+    execFileSync(ffmpeg, [
+      '-loglevel', 'error', '-y', '-i', bgArg ? resolve(bgArg) : join(tpl, 'bg.mp4'), '-i', shot,
+      '-filter_complex', '[0:v]scale=1920:1080:flags=lanczos[b];[b][1:v]overlay=format=auto,format=yuv420p[v]',
+      '-map', '[v]', '-map', '0:a?', '-c:v', 'libx264', '-profile:v', 'high', '-crf', '20', '-preset', 'slow',
+      '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', resolve(out),
+    ], { stdio: 'inherit' });
+  }
+} finally {
+  rmSync(tmp, { recursive: true, force: true });
+  if (dataFile) rmSync(matchJs, { force: true });
+}

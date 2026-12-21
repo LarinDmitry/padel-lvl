@@ -36,6 +36,7 @@ body { font-family: Oswald, sans-serif; color: #f3e6d0; position: relative; }
 .panel { background: linear-gradient(180deg, rgba(20,10,8,.86), rgba(10,5,4,.93)); border: 2px solid #5a3a22; box-shadow: inset 0 0 0 1px rgba(255,210,150,.08), 0 6px 18px rgba(0,0,0,.6); }
 .panel.a { border-top: 4px solid #39b4ff; } .panel.b { border-top: 4px solid #ff4a2e; }
 .name { font-weight: 700; text-transform: uppercase; line-height: 1.05; color: #fff1da; letter-spacing: 1px; }
+.name.nick { text-transform: none; letter-spacing: 0; white-space: nowrap; }
 .first { font-weight: 500; color: #b89c7a; letter-spacing: 1px; }
 .note { font-weight: 500; font-size: 13px; letter-spacing: 1px; color: #c9a77a; }
 
@@ -71,3 +72,7 @@ body { font-family: Oswald, sans-serif; color: #f3e6d0; position: relative; }
 .legend { display: flex; justify-content: center; gap: 18px; font-weight: 500; font-size: 13px; letter-spacing: 2px; }
 .legend span::before { content: ''; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; }
 .legend .la::before { background: #39b4ff; } .legend .lb::before { background: #ff4a2e; }
+
+/* Режим оверлею для анімованого фону (?overlay): лише гравці й таблички на прозорому тлі, фон — відео. */
+html.overlay, html.overlay body { background: transparent; }
+html.overlay #bg, html.overlay #emb { display: none; }

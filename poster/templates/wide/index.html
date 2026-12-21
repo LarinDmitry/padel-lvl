@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8"><title>Постер — горизонтальний 16:9</title>
-<!-- 1600×900. Пари по краях з табличками, у центрі «VS», радар пара проти пари й голоси. -->
+<!-- 1600×900, тема «лід і вогонь». Пари по краях з табличками, у центрі «VS», радар пара проти пари й голоси. -->
 <link rel="stylesheet" href="../../common.css">
 <script src="../../match.js"></script>
 <script>if (!window.MATCH) document.write('<script src="../../sample/match.js"><\/script>');</script>
@@ -53,9 +53,9 @@ html, body { width: 1600px; height: 900px; }
 document.body.insertAdjacentHTML('afterbegin', CUT_FILTER);
 $('emb').innerHTML = embers(1600, 900, 70, 0.45);
 $('sub').textContent = DATA.event;
-const card = (p, s) => `<div class="panel card ${s}"><div class="head"><div><div class="name">${p.surname}</div><div class="first">${p.first}</div></div>${badge(p)}</div><div class="note">${srcNote(p)}</div><div class="stats">${bars(p)}</div></div>`;
+const card = (p, s) => `<div class="panel card ${s}"><div class="head"><div>${nameHtml(p, 26, 11)}<div class="first">${p.first || '&nbsp;'}</div></div>${badge(p)}</div><div class="note">${srcNote(p)}</div><div class="stats">${bars(p)}</div></div>`;
 for (const s of ['a', 'b']) {
-  $('f' + s).innerHTML = DATA[s].map((p) => `<div class="fighter"><img src="${p.cut}"></div>`).join('');
+  $('f' + s).innerHTML = DATA[s].map((p) => `<div class="fighter"><img src="${photo(p)}"></div>`).join('');
   $('c' + s).innerHTML = DATA[s].map((p) => card(p, s)).join('');
 }
 $('rad').innerHTML = radar(290, 92, [{ vals: pairAvg(DATA.a), color: COL.a }, { vals: pairAvg(DATA.b), color: COL.b }], SK_FULL, 13);

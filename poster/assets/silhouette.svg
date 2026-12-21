@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="440" viewBox="0 0 400 440">
+<!-- Силует-заглушка: гравця немає в Padel LVL або в нього немає фото. Світіння кольору пари додає шаблон. -->
+<defs>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3b4352"/><stop offset=".55" stop-color="#1c2029"/><stop offset="1" stop-color="#0b0d12"/>
+  </linearGradient>
+  <radialGradient id="lit" cx=".5" cy=".3" r=".6">
+    <stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<path d="M200 36c-46 0-78 36-78 88 0 34 12 62 30 80l-2 34c-62 12-118 50-132 120l-6 82h376l-6-82c-14-70-70-108-132-120l-2-34c18-18 30-46 30-80 0-52-32-88-78-88z" fill="url(#body)"/>
+<path d="M200 36c-46 0-78 36-78 88 0 34 12 62 30 80l-2 34c-62 12-118 50-132 120l-6 82h376l-6-82c-14-70-70-108-132-120l-2-34c18-18 30-46 30-80 0-52-32-88-78-88z" fill="url(#lit)"/>
+<text x="200" y="160" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="104" fill="#fff" fill-opacity=".22">?</text>
+</svg>

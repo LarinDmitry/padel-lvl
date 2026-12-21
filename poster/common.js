@@ -6,7 +6,7 @@
 //   event: 'ТУРНІР · 21.12',                 // підзаголовок
 //   asOf: 'Дані Padel LVL на 21.12, 20:15',   // момент, на який узято дані
 //   votes: { a: 14, b: 9 },                   // голоси за перемогу
-//   a: [гравець, гравець], b: [гравець, гравець], // перший у парі — лідер (у faceoff стоїть попереду)
+//   a: [гравець, гравець], b: [гравець, гравець], // перший у парі — лідер (стоїть ближче до краю)
 // }
 // гравець = {
 //   surname, first,             // «Прізвище Ім'я»: перше слово — прізвище
@@ -17,6 +17,8 @@
 //   cut: 'https://…/cutouts/…webp',  // вирізане фото (прозорий фон)
 // }
 const DATA = window.MATCH;
+const OPTS = new URLSearchParams(location.search);
+if (OPTS.has('overlay')) document.documentElement.classList.add('overlay');
 
 const CODES = ['D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A'];
 const SK = ['АТК', 'ЗАХ', 'ТЕХ', 'ТАК', 'ШВД', 'ПСХ'];
@@ -45,10 +47,22 @@ function pairAvg(pair) {
 
 /** Дрібна позначка джерела даних: «самооцінка» / «оцінок ще немає». */
 function srcNote(p) {
+  if (p.inBase === false) return 'немає в Padel LVL';
   const c = code(p.level);
   const lv = !c ? 'оцінок ще немає' : p.levelSrc === 'self' ? 'самооцінка' : '';
   const sk = p.skills && p.skillsSrc === 'self' ? 'навички — самооцінка' : '';
   return [lv, sk].filter(Boolean).join(' · ');
+}
+
+/** Силует-заглушка: гравця немає в базі або в нього немає вирізаного фото. */
+const SILHOUETTE = '../../assets/silhouette.svg';
+const photo = (p) => p.cut || SILHOUETTE;
+
+/** Ім'я на табличці: нік (@…) без великих літер; довге — дрібніше, щоб влізло. */
+function nameHtml(p, size, fit) {
+  const nick = p.surname.startsWith('@');
+  const fs = p.surname.length > fit ? Math.max(14, Math.floor((size * fit) / p.surname.length)) : size;
+  return `<div class="name${nick ? ' nick' : ''}" style="font-size:${fs}px">${p.surname}</div>`;
 }
 
 function badge(p) {
