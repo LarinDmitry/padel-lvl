@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { addAdmin, grantPro, listAdmins, listPlayers, listPro, removeAdmin, revokePro, updatePlayer, uploadPhoto, type AdminEntry, type ProEntry } from '../lib/api';
 import { listOrders, paymentsEnabled, setPaymentsEnabled, type OrderEntry } from '../lib/api';
 import { botWebhook, type BotWebhookState } from '../lib/api';
+import { addClub, addCoach, deleteClub, listClubs, removeCoach, updateClub, type ClubWithCoaches } from '../lib/api';
+import { REGIONS } from '../lib/regions';
 import { recompressPhoto } from '../lib/image';
 import { useAuth } from '../lib/auth';
 import { AnalyticsPanel } from '../components/AnalyticsPanel';
@@ -141,6 +143,7 @@ export function SuperAdminPage() {
         </div>
       )}
       </section>
+      <ClubsSection />
       <ProSection />
       <PaymentsSection />
       <PhotosSection />
@@ -479,5 +482,238 @@ function PaymentsSection() {
         </div>
       )}
     </section>
+  );
+}
+
+/** Тренери й довідник клубів (#12): клуби додає й видаляє лише суперадмін; тренер — гравець з бази, прив'язаний до клубу. */
+function ClubsSection() {
+  const [clubs, setClubs] = useState<ClubWithCoaches[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [coachFor, setCoachFor] = useState<number | null>(null);
+  const [coachNick, setCoachNick] = useState('');
+
+  const load = () =>
+    listClubs()
+      .then(setClubs)
+      .catch((e) => setError((e as Error).message));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const q = query.trim().toLowerCase();
+  const visible = (clubs ?? []).filter((c) =>
+    q
+      ? [c.name, c.city, ...c.coaches.map((x) => `${x.full_name} @${x.telegram}`)].some((t) => t.toLowerCase().includes(q))
+      : showAll || c.coaches.length > 0,
+  );
+  // Київ першим, далі міста за абеткою
+  const cities = [...new Set(visible.map((c) => c.city))].sort((a, b) => (a === 'Київ' ? -1 : b === 'Київ' ? 1 : a.localeCompare(b, 'uk')));
+  const coachCount = new Set((clubs ?? []).flatMap((c) => c.coaches.map((x) => x.player_id))).size;
+
+  const submitCoach = (e: React.FormEvent, clubId: number) => {
+    e.preventDefault();
+    const tg = normalizeTelegram(coachNick);
+    if (!tg) return setError('Вкажіть Telegram тренера: @username або посилання t.me/…');
+    void run(async () => {
+      await addCoach(clubId, tg);
+      setCoachNick('');
+      setCoachFor(null);
+    });
+  };
+
+  return (
+    <section className="superadmin-section">
+      <div className="row between wrap">
+        <h2>Тренери й клуби</h2>
+        {!adding && (
+          <button className="btn btn--primary" onClick={() => setAdding(true)}>
+            + Додати клуб
+          </button>
+        )}
+      </div>
+      <p className="hint">
+        Тренер — гравець з бази, прив'язаний до одного чи кількох клубів: біля його імені з'являється значок «T», а в профілі — назва
+        клубу. Щоб зняти плашку, приберіть тренера з усіх клубів. Довідник клубів ведете лише ви.
+      </p>
+      {adding && (
+        <ClubForm
+          busy={busy}
+          onCancel={() => setAdding(false)}
+          onSave={(name, city, region) =>
+            run(async () => {
+              await addClub(name, city, region);
+              setAdding(false);
+            })
+          }
+        />
+      )}
+      {error && <p className="error">{error}</p>}
+      {!clubs && !error && <p className="muted">Завантаження…</p>}
+      {clubs && (
+        <>
+          <div className="row gap wrap">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Пошук: клуб, місто чи тренер"
+              style={{ flex: 1, minWidth: 200 }}
+            />
+            <span className="muted small">
+              Клубів: {clubs.length} · тренерів: {coachCount}
+            </span>
+            {!q && (
+              <button className="btn btn--sm" onClick={() => setShowAll((v) => !v)}>
+                {showAll ? 'Лише клуби з тренерами' : `Показати всі клуби (${clubs.length})`}
+              </button>
+            )}
+          </div>
+          {visible.length === 0 && <p className="muted">{q ? 'Нічого не знайдено.' : 'Тренерів ще немає. Знайдіть клуб і додайте тренера.'}</p>}
+          {cities.map((city) => (
+            <div key={city}>
+              <h3 className="clubs-city">{city}</h3>
+              <div className="card">
+                {visible
+                  .filter((c) => c.city === city)
+                  .map((c) =>
+                    editId === c.id ? (
+                      <ClubForm
+                        key={c.id}
+                        club={c}
+                        busy={busy}
+                        onCancel={() => setEditId(null)}
+                        onSave={(name, cty, region) =>
+                          run(async () => {
+                            await updateClub(c.id, name, cty, region);
+                            setEditId(null);
+                          })
+                        }
+                      />
+                    ) : (
+                      <div key={c.id} className="club-row">
+                        <div>
+                          <div className="club-row__name">{c.name}</div>
+                          {c.coaches.length > 0 && (
+                            <div className="club-row__coaches">
+                              {c.coaches.map((x) => (
+                                <span key={x.player_id} className="coach-chip">
+                                  <a href={href.player(x.player_id)}>{x.full_name}</a>
+                                  <button
+                                    title="Прибрати тренера з клубу"
+                                    aria-label={`Прибрати ${x.full_name} з клубу`}
+                                    disabled={busy}
+                                    onClick={() => run(() => removeCoach(c.id, x.player_id))}
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {coachFor === c.id && (
+                            <form className="row gap wrap" style={{ marginTop: '.4rem' }} onSubmit={(e) => submitCoach(e, c.id)}>
+                              <input autoFocus value={coachNick} onChange={(e) => setCoachNick(e.target.value)} placeholder="@нік тренера" />
+                              <button type="submit" className="btn btn--sm btn--primary" disabled={busy}>
+                                Додати
+                              </button>
+                              <button type="button" className="btn btn--sm" onClick={() => setCoachFor(null)}>
+                                Скасувати
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                        <div className="club-row__actions">
+                          <button
+                            className="btn btn--sm"
+                            onClick={() => {
+                              setCoachFor(c.id);
+                              setCoachNick('');
+                            }}
+                          >
+                            + Тренер
+                          </button>
+                          <button className="btn btn--sm btn--ghost" onClick={() => setEditId(c.id)}>
+                            Змінити
+                          </button>
+                          <button
+                            className="btn btn--sm btn--ghost"
+                            disabled={busy}
+                            onClick={() => {
+                              const msg = c.coaches.length
+                                ? `Видалити клуб «${c.name}»? Тренери (${c.coaches.length}) втратять прив'язку до нього.`
+                                : `Видалити клуб «${c.name}»?`;
+                              if (confirm(msg)) void run(() => deleteClub(c.id));
+                            }}
+                          >
+                            Видалити
+                          </button>
+                        </div>
+                      </div>
+                    ),
+                  )}
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+function ClubForm({
+  club,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  club?: ClubWithCoaches;
+  busy: boolean;
+  onSave: (name: string, city: string, region: string | null) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(club?.name ?? '');
+  const [city, setCity] = useState(club?.city ?? '');
+  const [region, setRegion] = useState(club?.region ?? 'Київська область');
+  return (
+    <form
+      className="card club-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(name.trim(), city.trim(), region || null);
+      }}
+    >
+      <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Назва клубу" required minLength={2} />
+      <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Місто" required minLength={2} />
+      <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Область">
+        {REGIONS.map((r) => (
+          <option key={r} value={r}>
+            {r}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="btn btn--primary" disabled={busy}>
+        Зберегти
+      </button>
+      <button type="button" className="btn" onClick={onCancel}>
+        Скасувати
+      </button>
+    </form>
   );
 }

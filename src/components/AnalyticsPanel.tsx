@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getAnalytics, type AnalyticsSummary, type AnalyticsDay } from '../lib/api';
+import { getAnalytics, getBotStats, type AnalyticsSummary, type AnalyticsDay, type BotStats } from '../lib/api';
 import { href } from '../lib/router';
 
 // Панель аналітики суперадміна: відвідувачі, активність, воронка Pro, популярні сторінки й гравці.
@@ -39,7 +39,17 @@ const ACTION_LABELS: Record<string, string> = {
   rate_request_vote: 'Оцінили за проханням',
   notify_prefs: 'Змінили сповіщення',
   popular_open: 'Переглянули «Популярні»',
+  rerate_open: 'Відкрили переоцінку з бота',
 };
+const BOT_CMD_LABELS: Record<string, string> = {
+  lvl: '/lvl — пошук гравця',
+  check: '/check — перевірка заявок',
+  limit: 'Відкинуто лімітом',
+  rerate_prompt: 'Нагадування про переоцінку',
+  rerate_keep: 'Переоцінка: «Без змін»',
+  rerate_skip: 'Переоцінка: «Не граємо»',
+};
+const CHAT_LABELS: Record<string, string> = { private: 'особисті', group: 'група', supergroup: 'група' };
 const ROLE_LABELS: Record<string, string> = {
   guest: 'Гості',
   free: 'Free',
@@ -94,6 +104,7 @@ export function AnalyticsPanel() {
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Завантаження…</p>}
       {data && <Report data={data} />}
+      <BotBlock days={days} />
     </section>
   );
 }
@@ -317,5 +328,75 @@ function DailyBars({ days, pick, unit, compact = false }: { days: AnalyticsDay[]
       {!compact && <figcaption className="small muted">Усього {n(total)} за період. Наведіть на стовпчик, щоб побачити день.</figcaption>}
       {compact && <figcaption className="small muted">Усього {n(total)}</figcaption>}
     </figure>
+  );
+}
+
+/** Бот у чатах (#10) і переоцінка (#11): скільки чатів підключили, як часто користуються командами. */
+function BotBlock({ days }: { days: number }) {
+  const [d, setD] = useState<BotStats | null>(null);
+  useEffect(() => {
+    let stop = false;
+    getBotStats(days)
+      .then((x) => !stop && setD(x))
+      .catch(() => !stop && setD(null));
+    return () => {
+      stop = true;
+    };
+  }, [days]);
+  if (!d) return null;
+  // групи й супергрупи — разом
+  const rows = new Map<string, { label: string; n: number; found: number }>();
+  for (const c of d.commands) {
+    const chat = CHAT_LABELS[c.chat ?? ''] ?? c.chat ?? '';
+    const key = `${c.cmd}|${chat}`;
+    const r = rows.get(key) ?? { label: `${BOT_CMD_LABELS[c.cmd] ?? c.cmd}${c.cmd.startsWith('rerate') || c.cmd === 'limit' ? '' : ` · ${chat}`}`, n: 0, found: 0 };
+    r.n += c.n;
+    r.found += c.found;
+    rows.set(key, r);
+  }
+  return (
+    <>
+      <h3>Бот у чатах</h3>
+      <div className="stat-tiles">
+        <Tile label="Груп з ботом зараз" value={n(d.groups_active)} />
+        <Tile label="Груп за весь час" value={n(d.groups_total)} />
+      </div>
+      {rows.size > 0 ? (
+        <table className="players stats-table">
+          <thead>
+            <tr>
+              <th>Команда</th>
+              <th className="right">Разів</th>
+              <th className="right">Знайдено</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...rows.values()]
+              .sort((a, b) => b.n - a.n)
+              .map((r) => (
+                <tr key={r.label} className="no-hover">
+                  <td>{r.label}</td>
+                  <td className="right">{n(r.n)}</td>
+                  <td className="right">{n(r.found)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="muted small">Команд бота за період ще не було.</p>
+      )}
+      {d.chats.length > 0 && (
+        <p className="small muted">
+          Групи:{' '}
+          {d.chats.map((c, i) => (
+            <span key={i}>
+              {i > 0 && ', '}
+              {c.title ?? 'без назви'}
+              {c.removed ? ' (бота прибрали)' : ''} — {n(c.commands)}
+            </span>
+          ))}
+        </p>
+      )}
+    </>
   );
 }

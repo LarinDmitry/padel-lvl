@@ -16,7 +16,7 @@ import { PlayerRank } from '../components/PlayerRank';
 import { ProfileViews } from '../components/ProfileViews';
 import { CutoutAdmin } from '../components/CutoutAdmin';
 import { TelegramLogin } from '../components/TelegramLogin';
-import { castVote, getCardPreview, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
+import { castVote, getCardPreview, getCoachClubs, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
 import { CardCanvas, CardEditor, CardLightbox, cardFromRow, cardOutdated } from '../components/PlayerCard';
 import { useAuth } from '../lib/auth';
 import { upfRankingUrl } from '../lib/dropball';
@@ -52,12 +52,15 @@ export function PlayerPage({ id }: { id: string }) {
   // дія з адреси: /rate — прохання оцінити (ідея 6), /notify — налаштування сповіщень, /card — картка (посилання з бота)
   const hashAction = location.hash.match(/^#\/player\/[^/?]+\/([a-z]+)/)?.[1] ?? '';
   const cameByRate = hashAction === 'rate';
+  // /rerate — нагадування бота про переоцінку (#11)
+  const cameByRerate = hashAction === 'rerate';
   const [rateAsk, setRateAsk] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [ratedNow, setRatedNow] = useState(false);
 
   useEffect(() => {
     if (cameByInvite) track('invite_open');
+    if (cameByRerate) track('rerate_open');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -258,6 +261,24 @@ export function PlayerPage({ id }: { id: string }) {
         </div>
       )}
 
+      {cameByRerate && session && !isOwner && (
+        <div className="invite-banner rate-banner">
+          <div className="rate-banner__who">
+            <Avatar src={player.photo_url} name={player.full_name} size={48} />
+            <div>
+              <b>Чи змінився рівень гравця {player.full_name}?</b>
+              <p className="small">Ви оцінювали понад 3 місяці тому. Змініть оцінку рівня й навичок нижче — або збережіть ту саму, щоб підтвердити.</p>
+            </div>
+          </div>
+          <button
+            className="btn btn--primary"
+            onClick={() => document.getElementById('vote')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            До оцінки
+          </button>
+        </div>
+      )}
+
       {cameByRate && !isOwner && (
         <div className="invite-banner rate-banner">
           <div className="rate-banner__who">
@@ -326,6 +347,7 @@ export function PlayerPage({ id }: { id: string }) {
             {player.gender && ` · ${player.gender === 'm' ? 'Ч' : 'Ж'}`}
             {player.owner_id ? <span className="tag tag--ok">зареєстрований</span> : <span className="tag">внесений іншим</span>}
           </p>
+          {player.badges.is_coach && <CoachClubs playerId={player.id} />}
           <div className="hero__levels">
             <div>
               <span className="label">Система</span>
@@ -631,5 +653,21 @@ function Rating(props: { name: string; value: string; sub?: string | null; link?
         )}
       </dd>
     </div>
+  );
+}
+
+/** Клуби тренера (#12): лише назви, без адрес. */
+function CoachClubs({ playerId }: { playerId: string }) {
+  const [clubs, setClubs] = useState<string[] | null>(null);
+  useEffect(() => {
+    getCoachClubs(playerId)
+      .then((c) => setClubs(c.map((x) => x.name)))
+      .catch(() => setClubs(null));
+  }, [playerId]);
+  if (!clubs?.length) return null;
+  return (
+    <p className="coach-clubs">
+      <span className="muted">{clubs.length > 1 ? 'Тренер у клубах:' : 'Тренер у клубі:'}</span> <b>{clubs.join(', ')}</b>
+    </p>
   );
 }

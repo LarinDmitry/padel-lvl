@@ -62,7 +62,10 @@ function assemble(
 /** Список гравців. Pro-дані приходять лише тим, кому їх можна бачити (інакше порожня вибірка). */
 function badgeIndex(data: unknown): Map<string, PlayerBadges> {
   return new Map(
-    ((data ?? []) as Array<PlayerBadges & { player_id: string }>).map((b) => [b.player_id, { is_admin: b.is_admin, is_pro: b.is_pro }]),
+    ((data ?? []) as Array<PlayerBadges & { player_id: string }>).map((b) => [
+      b.player_id,
+      { is_admin: b.is_admin, is_pro: b.is_pro, is_coach: !!b.is_coach },
+    ]),
   );
 }
 
@@ -107,7 +110,7 @@ export async function getPlayer(id: string): Promise<PlayerRow | null> {
     new Map(pro.data ? [[id, pro.data as PlayerPro]] : []),
   );
   const b = badge.data as (PlayerBadges & { player_id: string }) | null;
-  return { ...row, badges: { is_admin: !!b?.is_admin, is_pro: !!b?.is_pro } };
+  return { ...row, badges: { is_admin: !!b?.is_admin, is_pro: !!b?.is_pro, is_coach: !!b?.is_coach } };
 }
 
 export async function getMyPlayer(userId: string): Promise<Player | null> {
@@ -760,6 +763,8 @@ export interface NotifyPrefs {
   votes: boolean;
   card: boolean;
   level: boolean;
+  /** нагадування про переоцінку (#11) */
+  rerate: boolean;
   /** вимкнено командою /stop у боті або тут */
   stopped: boolean;
   /** Telegram не дає боту писати (заблоковано або не дозволено) */
@@ -775,6 +780,11 @@ export async function getNotifyPrefs(): Promise<NotifyPrefs> {
 
 export async function setNotifyPrefs(p: Pick<NotifyPrefs, 'votes' | 'card' | 'level' | 'stopped'>): Promise<void> {
   const { error } = await db().rpc('set_notify_prefs', { p_votes: p.votes, p_card: p.card, p_level: p.level, p_stopped: p.stopped });
+  fail(error);
+}
+
+export async function setNotifyRerate(on: boolean): Promise<void> {
+  const { error } = await db().rpc('set_notify_rerate', { p_on: on });
   fail(error);
 }
 
@@ -914,4 +924,85 @@ export async function replaceCutout(playerId: string, webp: Blob): Promise<void>
   }
   const marker = '/object/public/cutouts/';
   if (typeof old === 'string' && old.includes(marker)) await bucket.remove([old.split(marker)[1]]).catch(() => undefined);
+}
+
+// ============ Тренери й клуби (#12) ============
+
+export interface Club {
+  id: number;
+  name: string;
+  city: string;
+  region: string | null;
+}
+
+export interface ClubWithCoaches extends Club {
+  coaches: Array<{ player_id: string; full_name: string; telegram: string }>;
+}
+
+/** Суперадмін: довідник клубів разом із тренерами. */
+export async function listClubs(): Promise<ClubWithCoaches[]> {
+  const { data, error } = await db()
+    .from('clubs')
+    .select('id, name, city, region, coach_clubs(player_id, players(full_name, telegram))')
+    .order('city')
+    .order('name');
+  fail(error);
+  type Raw = Club & { coach_clubs: Array<{ player_id: string; players: { full_name: string; telegram: string } | null }> };
+  return ((data ?? []) as unknown as Raw[]).map(({ coach_clubs, ...c }) => ({
+    ...c,
+    coaches: coach_clubs
+      .filter((x) => x.players)
+      .map((x) => ({ player_id: x.player_id, full_name: x.players!.full_name, telegram: x.players!.telegram }))
+      .sort((a, b) => a.full_name.localeCompare(b.full_name, 'uk')),
+  }));
+}
+
+/** Клуби тренера (видно всім, лише в профілі тренера). */
+export async function getCoachClubs(playerId: string): Promise<Club[]> {
+  const { data, error } = await db().from('coach_clubs').select('clubs(id, name, city, region)').eq('player_id', playerId);
+  fail(error);
+  return ((data ?? []) as unknown as Array<{ clubs: Club | null }>)
+    .map((x) => x.clubs)
+    .filter((c): c is Club => !!c)
+    .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+}
+
+export async function addClub(name: string, city: string, region: string | null): Promise<void> {
+  const { error } = await db().rpc('superadmin_add_club', { p_name: name, p_city: city, p_region: region });
+  fail(error);
+}
+
+export async function updateClub(id: number, name: string, city: string, region: string | null): Promise<void> {
+  const { error } = await db().rpc('superadmin_update_club', { p_id: id, p_name: name, p_city: city, p_region: region });
+  fail(error);
+}
+
+export async function deleteClub(id: number): Promise<void> {
+  const { error } = await db().rpc('superadmin_delete_club', { p_id: id });
+  fail(error);
+}
+
+export async function addCoach(clubId: number, telegram: string): Promise<void> {
+  const { error } = await db().rpc('superadmin_add_coach', { p_club: clubId, p_telegram: telegram });
+  fail(error);
+}
+
+export async function removeCoach(clubId: number, playerId: string): Promise<void> {
+  const { error } = await db().rpc('superadmin_remove_coach', { p_club: clubId, p_player: playerId });
+  fail(error);
+}
+
+// ============ Бот у чатах (#10) ============
+
+export interface BotStats {
+  groups_active: number;
+  groups_total: number;
+  commands: Array<{ cmd: string; chat: string | null; n: number; found: number }>;
+  chats: Array<{ title: string | null; added_at: string; removed: boolean; commands: number }>;
+}
+
+export async function getBotStats(days: number): Promise<BotStats> {
+  const { data, error } = await db().rpc('bot_stats', { p_days: days });
+  fail(error);
+  return data as BotStats;
 }

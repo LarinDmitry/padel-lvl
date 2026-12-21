@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getNotifyPrefs, setNotifyPrefs, type NotifyPrefs } from '../lib/api';
+import { getNotifyPrefs, setNotifyPrefs, setNotifyRerate, type NotifyPrefs } from '../lib/api';
 import { TELEGRAM_BOT } from '../config';
 import { Modal } from './Modal';
 
@@ -24,7 +24,8 @@ export function NotifyModal({ onClose }: { onClose: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      await setNotifyPrefs(next);
+      if ('rerate' in patch) await setNotifyRerate(next.rerate);
+      else await setNotifyPrefs(next);
     } catch (e) {
       setError((e as Error).message);
       setP(p);
@@ -33,7 +34,7 @@ export function NotifyModal({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const toggle = (key: 'votes' | 'card' | 'level', label: string, hint: string) =>
+  const toggle = (key: 'votes' | 'card' | 'level' | 'rerate', label: string, hint: string) =>
     p && (
       <label className="switch-row">
         <input type="checkbox" checked={p[key]} disabled={saving || p.stopped} onChange={(e) => update({ [key]: e.target.checked })} />
@@ -74,6 +75,7 @@ export function NotifyModal({ onClose }: { onClose: () => void }) {
             {toggle('votes', 'Вас оцінили', 'Нові оцінки рівня й навичок.')}
             {toggle('card', 'Картка гравця', 'Один раз — коли оцінок вистачить для картки.')}
             {toggle('level', 'Зміна категорії', 'Коли змінюється буква: D, C, B чи A.')}
+            {toggle('rerate', 'Переоцінка', 'Раз на тиждень — гравці, яких ви оцінювали понад 3 місяці тому: чи змінився їхній рівень.')}
           </div>
           {error && <p className="error small">{error}</p>}
         </div>

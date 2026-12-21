@@ -1,5 +1,7 @@
-// Розсилка сповіщень у Telegram (ідея 4). Викликає pg_cron через notify_kick() раз на 5 хвилин, коли є що слати.
-// Усі правила (кому, коли, не частіше разу на годину, тиша 22:00–10:00) — у базі (notify_take). Тут лише текст і відправка.
+// Розсилка сповіщень у Telegram (ідея 4) і нагадувань про переоцінку (#11).
+// Викликає pg_cron через notify_kick() раз на 5 хвилин, коли є що слати.
+// Усі правила (кому, коли, не частіше разу на годину, тиша 22:00–10:00, переоцінка — раз на тиждень) — у базі
+// (notify_take, rerate_take). Тут лише текст і відправка.
 // Verify JWT — вимкнено: функція нічого не приймає ззовні, лише розсилає чергу за правилами; повторний виклик нічого не дублює.
 // Секрет: TELEGRAM_BOT_TOKEN (вже є). SITE_URL — адреса сайту (за замовчуванням GitHub Pages).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -33,6 +35,33 @@ function plural(n: number, one: string, few: string, many: string) {
   return `${n} ${many}`;
 }
 const link = (path: string) => `${SITE}?from=tg#/player/${path}`;
+
+// ---- переоцінка (#11) ----
+interface RerateRow {
+  user_id: string;
+  telegram_id: number;
+  players: { id: string; name: string; level: number | null }[];
+}
+
+/** Звичайний текст (без HTML): кнопки бота потім позначають рядки ✅ / 💤, редагуючи цей самий текст. */
+function buildRerate(r: RerateRow) {
+  const lines = ['🔄 Ви оцінювали цих гравців понад 3 місяці тому. Чи змінився їхній рівень?', ''];
+  r.players.forEach((p, i) => {
+    lines.push(`${i + 1}. ${p.name} — ${p.level ? `ви ставили ${LEVEL_CODES[p.level - 1]}` : 'ви оцінювали навички'}`);
+  });
+  lines.push(
+    '',
+    '«Без змін» — оцінка лишається, нагадаю через 3 місяці. «Переоцінити» — відкриє профіль з оцінкою рівня й навичок. «Не граємо» — більше не нагадувати про гравця.',
+    '',
+    '/stop — вимкнути сповіщення',
+  );
+  const buttons = r.players.map((p, i) => [
+    { text: `${i + 1}: Без змін`, callback_data: `rk:${p.id}` },
+    { text: `${i + 1}: Переоцінити`, url: `${SITE}?from=tg#/player/${p.id}/rerate` },
+    { text: `${i + 1}: Не граємо`, callback_data: `rs:${p.id}` },
+  ]);
+  return { text: lines.join('\n'), buttons };
+}
 
 function build(r: Row): { text: string; buttons: { text: string; url: string }[][] } {
   const lines: string[] = [];
@@ -122,6 +151,40 @@ Deno.serve(async () => {
     await new Promise((ok) => setTimeout(ok, 50)); // Telegram: ≤ 30 повідомлень на секунду
   }
 
-  console.log(JSON.stringify(count));
-  return new Response(JSON.stringify(count), { headers: { 'Content-Type': 'application/json' } });
+  // нагадування про переоцінку: після звичайних сповіщень (тим, кому щойно написали, база дасть годину перерви)
+  const rr = await admin.rpc('rerate_take', { p_limit: 30 });
+  if (rr.error) console.error(rr.error);
+  const rerate = { ok: 0, blocked: 0, retry: 0 };
+  for (const r of (rr.data ?? []) as RerateRow[]) {
+    const msg = buildRerate(r);
+    let result: 'ok' | 'blocked' | 'retry' = 'retry';
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: r.telegram_id,
+          text: msg.text,
+          link_preview_options: { is_disabled: true },
+          reply_markup: { inline_keyboard: msg.buttons },
+        }),
+      });
+      if (res.ok) result = 'ok';
+      else {
+        const body = await res.json().catch(() => ({}));
+        const desc = String(body?.description ?? '');
+        if (res.status === 403 || (res.status === 400 && /chat not found|user is deactivated/i.test(desc))) result = 'blocked';
+        else console.warn('telegram rerate', res.status, desc);
+      }
+    } catch (e) {
+      console.warn('telegram rerate fetch', e);
+    }
+    if (result !== 'ok') await admin.rpc('rerate_done', { p_user: r.user_id, p_result: result });
+    else await admin.from('bot_log').insert({ chat_id: r.telegram_id, chat_type: 'private', cmd: 'rerate_prompt', found: r.players.length });
+    rerate[result]++;
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+
+  console.log(JSON.stringify({ ...count, rerate }));
+  return new Response(JSON.stringify({ ...count, rerate }), { headers: { 'Content-Type': 'application/json' } });
 });

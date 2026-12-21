@@ -123,6 +123,8 @@ export interface PlayerRow extends Player {
 export interface PlayerBadges {
   is_admin: boolean;
   is_pro: boolean;
+  /** Тренер (#12): плашку й клуби призначає суперадмін. */
+  is_coach?: boolean;
 }
 
 export function emptyStats(playerId: string): PlayerStats {

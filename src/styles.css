@@ -279,6 +279,19 @@ input[readonly], input:disabled, select:disabled { background: #f4f6f2; color: v
 .role-badges { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; vertical-align: middle; }
 .admin-badge path { fill: #8b5cf6; stroke: #6d28d9; stroke-width: 1.4; }
 .admin-badge text { fill: #fff; }
+.coach-badge path { fill: var(--accent); stroke: #a5c91c; }
+.coach-badge text { fill: var(--accent-ink); }
+.coach-clubs { margin: .35rem 0 0; }
+.clubs-city { margin: 1rem 0 .4rem; font-size: .95rem; }
+.club-row { display: flex; gap: .5rem; align-items: flex-start; justify-content: space-between; padding: .55rem .7rem; border-bottom: 1px solid var(--line, #e6e8e3); flex-wrap: wrap; }
+.club-row__name { font-weight: 600; }
+.club-row__coaches { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
+.club-row__actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+.coach-chip { display: inline-flex; align-items: center; gap: .25rem; background: #f1f8d6; border-radius: 999px; padding: .1rem .2rem .1rem .55rem; font-size: .85rem; }
+.coach-chip button { border: 0; background: transparent; cursor: pointer; color: #6b7280; padding: 0 .3rem; font-size: 1rem; line-height: 1; }
+.club-form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; padding: .8rem; margin-bottom: 1rem; }
+.club-form input { flex: 1; min-width: 160px; }
+.club-form select { min-width: 160px; }
 .pro-tag--inline { margin-left: 0; }
 .hero__info h1 .role-badges { margin-left: .6rem; }
 .plan--admin { background: #8b5cf6; color: #fff; }

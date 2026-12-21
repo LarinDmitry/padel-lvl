@@ -1,12 +1,20 @@
-// Бот @padel_lvl_bot: команди /start і /stop для сповіщень (ідея 4) і блокування/розблокування бота;
-// «Попросити оцінку» через бота (ідея 6): запрошення власнику в особисті й вбудований режим (@padel_lvl_bot у будь-якому чаті).
+// Бот @padel_lvl_bot.
+// • Особисті: /start і /stop — сповіщення (ідея 4); блокування/розблокування бота.
+// • «Попросити оцінку» (ідея 6): запрошення власнику в особисті й вбудований режим (@padel_lvl_bot у будь-якому чаті).
+// • Чати (#10): /lvl Прізвище — рівень гравця; /check C + список пар — перевірка заявок (лише Pro й адміни);
+//   ті самі команди — в особистих. У вбудованому режимі «@padel_lvl_bot Прізвище» — знайти гравця й надіслати в чат.
+//   У чат іде лише те, що бачить гість на сайті: рівень системи, кількість оцінок, самооцінка, область, тренер.
+//   Не більше 20 команд на годину на один чат.
+// • Переоцінка (#11): кнопки «Без змін» / «Давно не грали» під нагадуванням (callback_query).
 // Verify JWT — вимкнено: Telegram надсилає оновлення без JWT. Справжність перевіряємо секретом вебхука
 // (заголовок X-Telegram-Bot-Api-Secret-Token); секрет виводиться з TELEGRAM_BOT_TOKEN, окремо зберігати нічого не треба.
 // Підключення вебхука: суперадмін на сайті («Суперадмін» → «Бот Telegram») — POST {setup: true} зі своїм JWT.
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 
 const SITE = (Deno.env.get('SITE_URL') ?? 'https://larindmitry.github.io/padel-lvl/').replace(/\/?$/, '/');
 const SELF_URL = `${Deno.env.get('SUPABASE_URL')}/functions/v1/bot-webhook`;
+const BOT_USERNAME = (Deno.env.get('BOT_USERNAME') ?? 'padel_lvl_bot').toLowerCase();
+const CHAT_LIMIT = 20; // команд на годину на один чат
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -21,11 +29,26 @@ async function webhookSecret(token: string) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 48);
 }
 
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 const TEXT = {
   on: '✅ Сповіщення увімкнено. Напишу, коли вас оцінять, коли зміниться категорія й коли вистачить оцінок для картки гравця. Не частіше разу на годину й не вночі.\n\n/stop — вимкнути. Окремі події налаштовуються у вашому профілі на сайті.',
   off: '🔕 Сповіщення вимкнено.\n\n/start — увімкнути знову.',
   none: `👋 Це бот Padel LVL — бази рівнів гравців у падел.\n\nУвійдіть на сайті через Telegram і створіть свій профіль — тоді я повідомлятиму, коли вас оцінять:\n${SITE}`,
-  help: '/start — увімкнути сповіщення\n/stop — вимкнути сповіщення',
+  help:
+    '/lvl Прізвище — рівень гравця (або @нік)\n' +
+    '/check C і далі список пар — перевірка заявок на турнір (Pro)\n' +
+    '/start — увімкнути сповіщення\n/stop — вимкнути сповіщення',
+  group:
+    '👋 Привіт! Я бот Padel LVL — відкритої бази рівнів гравців у падел.\n\n' +
+    '/lvl Прізвище — рівень гравця (або @нік)\n' +
+    '/check C і з нового рядка список пар — перевірка заявок на турнір (для Pro)\n\n' +
+    `Сайт: ${SITE}`,
+  lvlUsage: 'Напишіть прізвище або @нік після команди, наприклад:\n/lvl Гущак',
+  checkUsage:
+    'Вкажіть категорію турніру, а з нового рядка — список пар (один рядок — пара, гравці через «/», «+», «—» або «&»). Наприклад:\n\n' +
+    '/check C\nГущак / Петренко\n@nick + Іваненко',
+  checkPro: '🔒 Перевірка заявок — функція Pro. Її можуть запускати користувачі Pro й адміністратори Padel LVL.',
   // те, що отримає знайомий
   invite: 'Привіт! Оціни, будь ласка, мій рівень у паделі — це займе хвилину 🎾',
   // власнику в особисті, над карткою / текстом запрошення
@@ -35,7 +58,169 @@ const TEXT = {
 const rateUrl = (playerId: string) => `${SITE}?from=tg#/player/${playerId}/rate`;
 const profileUrl = (playerId: string) => `${SITE}?from=tg#/player/${playerId}`;
 const rateKeyboard = (playerId: string) => ({ inline_keyboard: [[{ text: '⭐ Оцінити', url: rateUrl(playerId) }]] });
+const profileKeyboard = (playerId: string) => ({ inline_keyboard: [[{ text: 'Профіль', url: profileUrl(playerId) }]] });
 
+// ================= Гравці: пошук і текст =================
+const LEVEL_CODES = ['D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A'];
+const MIN_CONFIDENT = 3;
+const levelIdx = (v: number) => Math.min(9, Math.max(1, Math.round(v)));
+const levelCode = (v: number) => LEVEL_CODES[levelIdx(v) - 1];
+
+interface BotPlayer {
+  id: string;
+  full_name: string;
+  telegram: string;
+  city: string | null;
+  self_level: number | null;
+  n_votes: number;
+  level: number | null;
+  clubs: string | null;
+}
+
+/** Рівень, яким судимо (як на сторінці перевірки): система з ≥3 оцінок, інакше самооцінка, інакше що є. */
+function effective(p: BotPlayer): { level: number | null; bySelf: boolean } {
+  if (p.level != null && p.n_votes >= MIN_CONFIDENT) return { level: Number(p.level), bySelf: false };
+  if (p.self_level != null) return { level: p.self_level, bySelf: true };
+  return { level: p.level == null ? null : Number(p.level), bySelf: false };
+}
+
+function plural(n: number, one: string, few: string, many: string) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return `${n} ${one}`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} ${few}`;
+  return `${n} ${many}`;
+}
+const votesText = (n: number) => plural(n, 'оцінка', 'оцінки', 'оцінок');
+const regionShort = (r: string | null) => (r ? r.replace(/ область$/, ' обл.') : '');
+
+/** Коротко в один рядок: «C+ · 5 оцінок» / «C · самооцінка» */
+function levelLine(p: BotPlayer): string {
+  if (p.level != null && p.n_votes >= MIN_CONFIDENT) return `<b>${levelCode(Number(p.level))}</b> · ${votesText(p.n_votes)}`;
+  if (p.self_level != null) return `<b>${levelCode(p.self_level)}</b> · самооцінка${p.n_votes ? `, ${votesText(p.n_votes)} від інших` : ''}`;
+  if (p.level != null) return `<b>${levelCode(Number(p.level))}</b> · лише ${votesText(p.n_votes)}`;
+  return 'оцінок ще немає';
+}
+
+function playerText(p: BotPlayer): string {
+  const lines = [`<b>${esc(p.full_name)}</b>${p.city ? ` · ${esc(regionShort(p.city))}` : ''}`];
+  if (p.level != null && p.n_votes >= MIN_CONFIDENT) {
+    lines.push(`Рівень: <b>${levelCode(Number(p.level))}</b> — ${votesText(p.n_votes)}`);
+  } else if (p.self_level != null) {
+    lines.push(`Самооцінка: <b>${levelCode(p.self_level)}</b> <i>(самооцінка; оцінок від інших: ${p.n_votes})</i>`);
+  } else if (p.level != null) {
+    lines.push(`Рівень: <b>${levelCode(Number(p.level))}</b> <i>(мало оцінок: ${p.n_votes})</i>`);
+  } else {
+    lines.push('Оцінок ще немає');
+  }
+  if (p.clubs) lines.push(`🎾 Тренер · ${esc(p.clubs)}`);
+  return lines.join('\n');
+}
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[^\p{L}\p{N}@_\s'-]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+/** Той самий пошук, що на сторінці #/check: @нік / t.me — точно; інакше кожне слово запиту — початок слова в імені. */
+function search(query: string, players: BotPlayer[]): BotPlayer[] {
+  const q = query.trim();
+  const nick = q.match(/(?:t\.me\/|@)([a-z0-9_]{3,})/i)?.[1]?.toLowerCase();
+  if (nick) return players.filter((p) => p.telegram.toLowerCase() === nick);
+  const tokens = norm(q);
+  if (!tokens.length) return [];
+  return players.filter((p) => {
+    const words = norm(p.full_name);
+    return tokens.every((t) => words.some((w) => w.startsWith(t)));
+  });
+}
+
+async function loadPlayers(admin: SupabaseClient): Promise<BotPlayer[]> {
+  const { data, error } = await admin.rpc('bot_players');
+  if (error) throw error;
+  return ((data ?? []) as BotPlayer[]).sort((a, b) => a.full_name.localeCompare(b.full_name, 'uk'));
+}
+
+// ================= /check =================
+type Verdict = 'ok' | 'above' | 'below' | 'unknown';
+const ICON: Record<Verdict, string> = { ok: '✓', above: '▲', below: '▼', unknown: '?' };
+function verdictOf(level: number | null, category: number): Verdict {
+  if (level == null) return 'unknown';
+  const r = Math.round(level);
+  if (r > category) return 'above';
+  if (r < category - 1) return 'below';
+  return 'ok';
+}
+
+/** «C», «c+», «С-» (кирилиця), «C−» → індекс 1..9 */
+function parseCategory(s: string): number | null {
+  const t = s
+    .trim()
+    .toUpperCase()
+    .replace(/С/g, 'C')
+    .replace(/В/g, 'B')
+    .replace(/А/g, 'A')
+    .replace(/Д/g, 'D')
+    .replace(/[−–—]/g, '-');
+  const i = LEVEL_CODES.indexOf(t);
+  return i < 0 ? null : i + 1;
+}
+
+function checkReport(category: number, lines: string[], players: BotPlayer[]): { text: string; found: number } {
+  const rows = lines
+    .map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim())
+    .filter(Boolean)
+    .slice(0, 40)
+    .map((line) =>
+      line
+        .split(/\s+(?:\/|\+|—|–|-|&)\s+|\s*;\s*/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((q) => {
+          const c = search(q, players);
+          const p = c.length === 1 ? c[0] : null;
+          return { query: q, p, many: c.length > 1, ...(p ? effective(p) : { level: null, bySelf: false }) };
+        }),
+    );
+  const all = rows.flat();
+  const seen = new Map<string, number>();
+  for (const m of all) if (m.p) seen.set(m.p.id, (seen.get(m.p.id) ?? 0) + 1);
+  const count = (v: Verdict) => all.filter((m) => m.p && verdictOf(m.level, category) === v).length;
+  const found = all.filter((m) => m.p).length;
+
+  const out: string[] = [];
+  const code = LEVEL_CODES[category - 1];
+  out.push(`<b>Перевірка заявок · категорія ${code}</b>`);
+  out.push(`Гравців: ${all.length} · ✓ ${count('ok')} · ▲ ${count('above')} · ▼ ${count('below')} · ? ${all.length - found}`);
+  out.push('');
+  rows.forEach((pair, i) => {
+    const parts = pair.map((m) => {
+      if (!m.p) return `? ${esc(m.query)} <i>(${m.many ? 'кілька збігів' : 'немає в базі'})</i>`;
+      const v = verdictOf(m.level, category);
+      const lvl = m.level == null ? '—' : levelCode(m.level) + (m.bySelf ? ' сам.' : '');
+      const diff = v === 'above' && m.level != null ? ` +${Math.round(m.level) - category}` : '';
+      const dup = (seen.get(m.p.id) ?? 0) > 1 ? ' ⚠️ заявлений кілька разів' : '';
+      return `${ICON[v]} ${esc(m.p.full_name)} — ${lvl}${diff}${dup}`;
+    });
+    let line = `${i + 1}. ${parts.join(' / ')}`;
+    const lv = pair.map((m) => m.level).filter((v): v is number => v != null);
+    if (pair.length === 2 && lv.length === 2) {
+      const avg = (lv[0] + lv[1]) / 2;
+      line += ` · пара ${levelCode(avg)} ${ICON[verdictOf(avg, category)]}`;
+    }
+    out.push(line);
+  });
+  out.push('');
+  out.push(`<i>▲ — вище за ${code}; ▼ — на 2+ сходинки нижче; «сам.» — самооцінка (оцінок від інших ще мало).</i>`);
+  let text = out.join('\n');
+  if (text.length > 4000) text = text.slice(0, 3990) + '\n…';
+  return { text, found };
+}
+
+// ================= Сервер =================
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -59,15 +244,38 @@ Deno.serve(async (req) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then((r) => r.json());
+  const log = (chatId: number, chatType: string, cmd: string, found: number | null = null) =>
+    admin.from('bot_log').insert({ chat_id: chatId, chat_type: chatType, cmd, found });
 
   // ---- оновлення від Telegram ----
   if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== null) {
     if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== secret) return json({ error: 'forbidden' }, 403);
     try {
       const upd = await req.json();
-      // вбудований режим: людина набрала @padel_lvl_bot у будь-якому чаті
+
+      // ---- вбудований режим: @padel_lvl_bot у будь-якому чаті ----
       if (upd.inline_query?.id) {
         const q = upd.inline_query;
+        const query = String(q.query ?? '').trim();
+        // з текстом — пошук гравця (для всіх)
+        if (query.length >= 2) {
+          const found = search(query, await loadPlayers(admin)).slice(0, 10);
+          await tg('answerInlineQuery', {
+            inline_query_id: q.id,
+            cache_time: 60,
+            results: found.map((p) => ({
+              type: 'article',
+              id: p.id,
+              title: `${p.full_name} — ${effective(p).level == null ? 'без оцінок' : levelCode(effective(p).level!)}`,
+              description: [regionShort(p.city), levelLine(p).replace(/<[^>]+>/g, ''), p.clubs ? 'тренер' : ''].filter(Boolean).join(' · '),
+              input_message_content: { message_text: playerText(p), parse_mode: 'HTML', link_preview_options: { is_disabled: true } },
+              reply_markup: profileKeyboard(p.id),
+            })),
+            ...(found.length ? {} : { button: { text: 'Гравця не знайдено — додати на сайті', start_parameter: 'add' } }),
+          });
+          return json({ ok: true });
+        }
+        // порожній запит — власне запрошення оцінити (ідея 6)
         const pl = await ownPlayer(q.from?.id);
         if (!pl) {
           await tg('answerInlineQuery', {
@@ -95,24 +303,164 @@ Deno.serve(async (req) => {
         await tg('answerInlineQuery', { inline_query_id: q.id, results, cache_time: 30, is_personal: true });
         return json({ ok: true });
       }
-      // користувач заблокував або розблокував бота
-      const member = upd.my_chat_member;
-      if (member?.chat?.type === 'private' && member.from?.id) {
-        const status = member.new_chat_member?.status;
-        if (status === 'kicked') await admin.rpc('bot_set_notify', { p_telegram_id: member.from.id, p_blocked: true });
-        if (status === 'member') await admin.rpc('bot_set_notify', { p_telegram_id: member.from.id, p_blocked: false });
+
+      // ---- кнопки під нагадуванням про переоцінку (#11) ----
+      const cb = upd.callback_query;
+      if (cb?.id) {
+        const m = String(cb.data ?? '').match(/^r([ks]):([0-9a-f-]{36})$/);
+        if (!m || !cb.from?.id) {
+          await tg('answerCallbackQuery', { callback_query_id: cb.id });
+          return json({ ok: true });
+        }
+        const action = m[1] === 'k' ? 'keep' : 'skip';
+        const { data: name } = await admin.rpc('rerate_action', { p_telegram_id: cb.from.id, p_player: m[2], p_action: action });
+        if (!name) {
+          await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Не вдалося: гравця чи вашого акаунта вже немає' });
+          return json({ ok: true });
+        }
+        await log(cb.from.id, 'private', action === 'keep' ? 'rerate_keep' : 'rerate_skip');
+        await tg('answerCallbackQuery', {
+          callback_query_id: cb.id,
+          text: action === 'keep' ? `Оцінку ${name} підтверджено. Нагадаю через 3 місяці.` : `Більше не нагадуватиму про ${name}.`,
+        });
+        // прибрати кнопки цього гравця й позначити рядок у тексті
+        const msg = cb.message;
+        if (msg?.chat?.id && msg.message_id) {
+          const rows = (msg.reply_markup?.inline_keyboard ?? []) as { text: string; callback_data?: string; url?: string }[][];
+          const row = rows.find((r) => r.some((b) => b.callback_data?.endsWith(m[2])));
+          const num = row?.[0]?.text.match(/^(\d+)/)?.[1];
+          const keep = rows.filter((r) => r !== row);
+          let text = String(msg.text ?? '');
+          if (num) text = text.replace(new RegExp(`^${num}\\. `, 'm'), `${num}. ${action === 'keep' ? '✅' : '💤'} `);
+          await tg('editMessageText', {
+            chat_id: msg.chat.id,
+            message_id: msg.message_id,
+            text,
+            link_preview_options: { is_disabled: true },
+            reply_markup: { inline_keyboard: keep },
+          });
+        }
         return json({ ok: true });
       }
-      const msg = upd.message;
-      if (!msg || msg.chat?.type !== 'private' || !msg.from?.id) return json({ ok: true });
-      const cmd = String(msg.text ?? '').trim().split(/[\s@]/)[0].toLowerCase();
-      let reply = TEXT.help;
-      if (cmd === '/start' || cmd === '/stop') {
-        const stop = cmd === '/stop';
-        const { data } = await admin.rpc('bot_set_notify', { p_telegram_id: msg.from.id, p_stopped: stop, p_blocked: false });
-        reply = data === 'none' ? TEXT.none : stop ? TEXT.off : TEXT.on;
+
+      // ---- бота додали в чат / прибрали з чату; користувач заблокував або розблокував бота ----
+      const member = upd.my_chat_member;
+      if (member?.chat?.id) {
+        const status = member.new_chat_member?.status;
+        if (member.chat.type === 'private' && member.from?.id) {
+          if (status === 'kicked') await admin.rpc('bot_set_notify', { p_telegram_id: member.from.id, p_blocked: true });
+          if (status === 'member') await admin.rpc('bot_set_notify', { p_telegram_id: member.from.id, p_blocked: false });
+          return json({ ok: true });
+        }
+        if (member.chat.type === 'group' || member.chat.type === 'supergroup') {
+          const inChat = status === 'member' || status === 'administrator';
+          const was = member.old_chat_member?.status;
+          await admin.from('bot_chats').upsert({
+            chat_id: member.chat.id,
+            type: member.chat.type,
+            title: String(member.chat.title ?? '').slice(0, 200) || null,
+            removed_at: inChat ? null : new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+          if (inChat && was !== 'member' && was !== 'administrator') {
+            await tg('sendMessage', { chat_id: member.chat.id, text: TEXT.group, link_preview_options: { is_disabled: true } });
+          }
+        }
+        return json({ ok: true });
       }
-      await tg('sendMessage', { chat_id: msg.chat.id, text: reply, link_preview_options: { is_disabled: true } });
+
+      // ---- повідомлення ----
+      const msg = upd.message;
+      const chatType = String(msg?.chat?.type ?? '');
+      if (!msg || !msg.from?.id || !['private', 'group', 'supergroup'].includes(chatType)) return json({ ok: true });
+      const isPrivate = chatType === 'private';
+      const raw = String(msg.text ?? '').trim();
+      if (!raw) return json({ ok: true });
+      // команда й адресат: /lvl@padel_lvl_bot — нам; /lvl@other_bot — не нам
+      const head = raw.match(/^\/([a-z_]+)(?:@([a-z0-9_]+))?/i);
+      if (head?.[2] && head[2].toLowerCase() !== BOT_USERNAME) return json({ ok: true });
+      let cmd = head ? head[1].toLowerCase() : '';
+      const args = head ? raw.slice(head[0].length) : raw;
+      // в особистих текст без команди — це пошук гравця
+      if (!head && isPrivate) cmd = 'lvl';
+      if (!head && !isPrivate) return json({ ok: true });
+
+      const reply = (text: string, extra: Record<string, unknown> = {}) =>
+        tg('sendMessage', {
+          chat_id: msg.chat.id,
+          text,
+          parse_mode: 'HTML',
+          link_preview_options: { is_disabled: true },
+          ...(isPrivate ? {} : { reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } }),
+          ...extra,
+        });
+
+      if (cmd === 'lvl' || cmd === 'check') {
+        if (!(await admin.rpc('bot_allowed', { p_chat: msg.chat.id, p_max: CHAT_LIMIT })).data) {
+          await log(msg.chat.id, chatType, 'limit');
+          return json({ ok: true }); // ліміт на чат: мовчимо, щоб бот не став спамом
+        }
+      }
+
+      if (cmd === 'lvl') {
+        const query = args.trim().split('\n')[0].trim();
+        if (!query) {
+          await reply(esc(TEXT.lvlUsage));
+          return json({ ok: true });
+        }
+        const found = search(query, await loadPlayers(admin));
+        await log(msg.chat.id, chatType, 'lvl', found.length);
+        if (!found.length) {
+          await reply(`Такого гравця ще немає. Додайте його: ${SITE}?from=tg#/`);
+        } else if (found.length === 1) {
+          await reply(playerText(found[0]), { reply_markup: profileKeyboard(found[0].id) });
+        } else {
+          const top = found.slice(0, 5);
+          const lines = top.map((p, i) => `${i + 1}. ${esc(p.full_name)}${p.city ? ` · ${esc(regionShort(p.city))}` : ''} — ${levelLine(p)}${p.clubs ? ' · тренер' : ''}`);
+          if (found.length > 5) lines.push(`…і ще ${found.length - 5}. Уточніть ім'я.`);
+          await reply(`Знайдено ${found.length}:\n\n${lines.join('\n')}`, {
+            reply_markup: { inline_keyboard: top.map((p, i) => [{ text: `${i + 1}. ${p.full_name}`, url: profileUrl(p.id) }]) },
+          });
+        }
+        return json({ ok: true });
+      }
+
+      if (cmd === 'check') {
+        const { data: prof } = await admin.from('profiles').select('is_admin, pro_until').eq('telegram_id', msg.from.id).maybeSingle();
+        const allowed = !!prof && (prof.is_admin || (prof.pro_until && new Date(prof.pro_until) > new Date()));
+        if (!allowed) {
+          await log(msg.chat.id, chatType, 'check', -1);
+          await reply(esc(TEXT.checkPro), { reply_markup: { inline_keyboard: [[{ text: 'Що дає Pro', url: `${SITE}?from=tg#/pro` }]] } });
+          return json({ ok: true });
+        }
+        // «/check C» і список з нового рядка; або «/check C Гущак / Петренко» в одному рядку
+        const lines = args.trimStart().split('\n');
+        const [first = '', ...restOfFirst] = (lines[0] ?? '').trim().split(/\s+/);
+        const category = parseCategory(first);
+        const list = [restOfFirst.join(' '), ...lines.slice(1)].filter((l) => l.trim());
+        if (!category || !list.length) {
+          await reply(esc(TEXT.checkUsage));
+          return json({ ok: true });
+        }
+        const res = checkReport(category, list, await loadPlayers(admin));
+        await log(msg.chat.id, chatType, 'check', res.found);
+        await reply(res.text);
+        return json({ ok: true });
+      }
+
+      if (!isPrivate) {
+        // у групі відповідаємо лише на свої команди; /start і /help — коротка довідка
+        if (cmd === 'start' || cmd === 'help') await tg('sendMessage', { chat_id: msg.chat.id, text: TEXT.group, link_preview_options: { is_disabled: true } });
+        return json({ ok: true });
+      }
+
+      let text = TEXT.help;
+      if (cmd === 'start' || cmd === 'stop') {
+        const stop = cmd === 'stop';
+        const { data } = await admin.rpc('bot_set_notify', { p_telegram_id: msg.from.id, p_stopped: stop, p_blocked: false });
+        text = data === 'none' ? TEXT.none : stop ? TEXT.off : TEXT.on;
+      }
+      await tg('sendMessage', { chat_id: msg.chat.id, text, link_preview_options: { is_disabled: true } });
     } catch (e) {
       console.error(e);
     }
@@ -178,13 +526,22 @@ Deno.serve(async (req) => {
     const set = await tg('setWebhook', {
       url: SELF_URL,
       secret_token: secret,
-      allowed_updates: ['message', 'my_chat_member', 'inline_query'],
+      allowed_updates: ['message', 'my_chat_member', 'inline_query', 'callback_query'],
       drop_pending_updates: true,
     });
     await tg('setMyCommands', {
       commands: [
+        { command: 'lvl', description: 'Рівень гравця: /lvl Прізвище' },
+        { command: 'check', description: 'Перевірка заявок: /check C + список пар (Pro)' },
         { command: 'start', description: 'Увімкнути сповіщення' },
         { command: 'stop', description: 'Вимкнути сповіщення' },
+      ],
+    });
+    await tg('setMyCommands', {
+      scope: { type: 'all_group_chats' },
+      commands: [
+        { command: 'lvl', description: 'Рівень гравця: /lvl Прізвище' },
+        { command: 'check', description: 'Перевірка заявок: /check C + список пар (Pro)' },
       ],
     });
     return json({ connected: !!set?.ok, current: SELF_URL, message: set?.description ?? null });
