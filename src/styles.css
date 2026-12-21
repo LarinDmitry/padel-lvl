@@ -636,6 +636,7 @@ td.right { text-align: right; }
 .partners__tips { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
 
 /* Вирізане фото гравця — ручна заміна (суперадмін) */
+.cutout-admin { margin-top: 1rem; }
 .cutout-admin__row { display: flex; flex-wrap: wrap; gap: 1rem; margin: .6rem 0; }
 .cutout-admin__row figure { margin: 0; width: 160px; display: grid; gap: .3rem; }
 .cutout-admin__row img { display: block; width: 160px; height: 160px; object-fit: contain; border-radius: 8px; }
