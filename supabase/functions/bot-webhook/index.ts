@@ -260,7 +260,7 @@ const MATCH_THEMES: Record<string, string> = {
 const MATCH_USAGE =
   'Формат: /match [тема] @a1 @a2 @b1 @b2 хвилини [заголовок]\n' +
   'Наприклад: /match lazer @a1 @a2 @b1 @b2 20 Фінал Kyiv Open\n\n' +
-  'Перші два ніки — пара А, наступні два — пара Б. Тема — led-vogon (типова) або lazer. Таймер — 10–30 хвилин. ' +
+  'Перші два ніки — пара А, наступні два — пара Б. Тема — led-vogon (типова) або lazer. Таймер — від 1 до 60 хвилин. ' +
   'Заголовок постера — необов’язково (без нього — назва чату й дата).';
 const matchRateUrl = (playerId: string) => `${SITE}?from=match#/player/${playerId}/rate`;
 const kyivTime = (d: Date) => d.toLocaleTimeString('uk-UA', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' });
@@ -288,8 +288,8 @@ function parseMatch(args: string): MatchCmd | { error: string } {
   const dup = nicks.find((n, k) => nicks.indexOf(n) !== k);
   if (dup) return { error: `@${dup} стоїть у матчі двічі.` };
   const minutes = Number(tokens[i]);
-  if (!/^\d+$/.test(tokens[i] ?? '') || minutes < 10 || minutes > 30) {
-    return { error: `Після ніків — таймер у хвилинах, від 10 до 30.\n\n${MATCH_USAGE}` };
+  if (!/^\d+$/.test(tokens[i] ?? '') || minutes < 1 || minutes > 60) {
+    return { error: `Після ніків — таймер у хвилинах, від 1 до 60.\n\n${MATCH_USAGE}` };
   }
   const event = tokens.slice(i + 1).join(' ').slice(0, 40).trim();
   return { theme, nicks, minutes, event };
