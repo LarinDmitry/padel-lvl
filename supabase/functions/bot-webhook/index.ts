@@ -4,7 +4,7 @@
 // • Чати (#10): /lvl Прізвище — рівень гравця; /check C + список пар — перевірка заявок (лише Pro й адміни);
 //   ті самі команди — в особистих. У вбудованому режимі «@padel_lvl_bot Прізвище» — знайти гравця й надіслати в чат.
 //   У чат іде лише те, що бачить гість на сайті: рівень системи, кількість оцінок, самооцінка, область, тренер.
-//   Не більше 20 команд на годину на один чат.
+//   Ліміти (bot_allowed): суперадмін — без обмежень; Pro й адміни — 30 команд на добу; решта — 20 на годину в чаті.
 // • Переоцінка (#11): кнопки «Без змін» / «Давно не грали» під нагадуванням (callback_query).
 // Verify JWT — вимкнено: Telegram надсилає оновлення без JWT. Справжність перевіряємо секретом вебхука
 // (заголовок X-Telegram-Bot-Api-Secret-Token); секрет виводиться з TELEGRAM_BOT_TOKEN, окремо зберігати нічого не треба.
@@ -14,7 +14,6 @@ import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 const SITE = (Deno.env.get('SITE_URL') ?? 'https://larindmitry.github.io/padel-lvl/').replace(/\/?$/, '/');
 const SELF_URL = `${Deno.env.get('SUPABASE_URL')}/functions/v1/bot-webhook`;
 const BOT_USERNAME = (Deno.env.get('BOT_USERNAME') ?? 'padel_lvl_bot').toLowerCase();
-const CHAT_LIMIT = 20; // команд на годину на один чат
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -270,8 +269,8 @@ Deno.serve(async (req) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then((r) => r.json());
-  const log = (chatId: number, chatType: string, cmd: string, found: number | null = null) =>
-    admin.from('bot_log').insert({ chat_id: chatId, chat_type: chatType, cmd, found });
+  const log = (chatId: number, chatType: string, cmd: string, found: number | null = null, user: number | null = null) =>
+    admin.from('bot_log').insert({ chat_id: chatId, chat_type: chatType, cmd, found, tg_user: user });
 
   // ---- оновлення від Telegram ----
   if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== null) {
@@ -432,9 +431,15 @@ Deno.serve(async (req) => {
         });
 
       if (cmd === 'lvl' || cmd === 'check') {
-        if (!(await admin.rpc('bot_allowed', { p_chat: msg.chat.id, p_max: CHAT_LIMIT })).data) {
-          await log(msg.chat.id, chatType, 'limit');
+        const allowed = (await admin.rpc('bot_allowed', { p_chat: msg.chat.id, p_user: msg.from.id })).data as string | null;
+        if (allowed === 'chat') {
+          await log(msg.chat.id, chatType, 'limit', null, msg.from.id);
           return json({ ok: true }); // ліміт на чат: мовчимо, щоб бот не став спамом
+        }
+        if (allowed === 'user') {
+          await log(msg.chat.id, chatType, 'limit', null, msg.from.id);
+          await reply('⏳ Ліміт — 30 команд на добу. Спробуйте завтра.');
+          return json({ ok: true });
         }
       }
 
@@ -445,7 +450,7 @@ Deno.serve(async (req) => {
           return json({ ok: true });
         }
         const found = search(query, await loadPlayers(admin));
-        await log(msg.chat.id, chatType, 'lvl', found.length);
+        await log(msg.chat.id, chatType, 'lvl', found.length, msg.from.id);
         if (!found.length) {
           await reply(`Такого гравця ще немає. Додайте його: ${SITE}?from=tg#/`);
         } else if (found.length === 1) {
@@ -465,7 +470,7 @@ Deno.serve(async (req) => {
         const { data: prof } = await admin.from('profiles').select('is_admin, pro_until').eq('telegram_id', msg.from.id).maybeSingle();
         const allowed = !!prof && (prof.is_admin || (prof.pro_until && new Date(prof.pro_until) > new Date()));
         if (!allowed) {
-          await log(msg.chat.id, chatType, 'check', -1);
+          await log(msg.chat.id, chatType, 'check', -1, msg.from.id);
           await reply(esc(TEXT.checkPro), { reply_markup: { inline_keyboard: [[{ text: 'Що дає Pro', url: `${SITE}?from=tg#/pro` }]] } });
           return json({ ok: true });
         }
@@ -479,7 +484,7 @@ Deno.serve(async (req) => {
           return json({ ok: true });
         }
         const res = checkReport(category, list, await loadPlayers(admin));
-        await log(msg.chat.id, chatType, 'check', res.found);
+        await log(msg.chat.id, chatType, 'check', res.found, msg.from.id);
         await reply(res.text);
         return json({ ok: true });
       }
