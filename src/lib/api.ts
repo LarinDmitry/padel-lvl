@@ -257,7 +257,7 @@ export interface ProEntry {
   telegram: string;
   display_name: string;
   player_id: string | null;
-  source: 'payment' | 'promo' | 'test';
+  source: 'payment' | 'promo';
   starts_at: string;
   ends_at: string;
   note: string | null;
@@ -574,10 +574,6 @@ export async function playerByTelegram(telegram: string): Promise<Pick<Player, '
   const { data } = await db().from('players').select('id, full_name').eq('telegram', telegram).maybeSingle();
   return (data as Pick<Player, 'id' | 'full_name'>) ?? null;
 }
-
-// ---------- Тестовий вхід (QA) ----------
-
-
 
 // ---------- Оплата Pro (monobank) ----------
 

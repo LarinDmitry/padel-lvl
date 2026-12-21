@@ -295,7 +295,7 @@ function MatchHelpSection() {
   );
 }
 
-const SOURCE_LABEL: Record<ProEntry['source'], string> = { payment: 'оплата', promo: 'промо', test: 'тест' };
+const SOURCE_LABEL: Record<ProEntry['source'], string> = { payment: 'оплата', promo: 'промо' };
 const DURATIONS = [
   { days: 30, label: '1 місяць' },
   { days: 90, label: '3 місяці' },

@@ -59,7 +59,6 @@ const ROLE_LABELS: Record<string, string> = {
   pro: 'Pro',
   admin: 'Адміни',
   super: 'Суперадмін',
-  test: 'Тестові',
 };
 
 const n = (v: number | null | undefined) => (v ?? 0).toLocaleString('uk-UA');

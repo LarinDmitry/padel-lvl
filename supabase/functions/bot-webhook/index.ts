@@ -328,12 +328,12 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },
   });
-  // власний (не тестовий) профіль гравця за Telegram id
+  // власний профіль гравця за Telegram id
   const ownPlayer = async (telegramId: number | undefined) => {
     if (!telegramId) return null;
-    const { data: prof } = await admin.from('profiles').select('id, is_test').eq('telegram_id', telegramId).maybeSingle();
-    if (!prof || prof.is_test) return null;
-    const { data: pl } = await admin.from('players').select('id').eq('owner_id', prof.id).eq('is_test', false).limit(1).maybeSingle();
+    const { data: prof } = await admin.from('profiles').select('id').eq('telegram_id', telegramId).maybeSingle();
+    if (!prof) return null;
+    const { data: pl } = await admin.from('players').select('id').eq('owner_id', prof.id).limit(1).maybeSingle();
     return pl as { id: string } | null;
   };
   const tg = (method: string, body: unknown) =>
@@ -522,8 +522,8 @@ Deno.serve(async (req) => {
 
       // ---- прогноз матчу (#13): лише суперадмін; від інших — мовчки ігноруємо ----
       if (cmd === 'match') {
-        const { data: sa } = await admin.from('profiles').select('is_superadmin, is_test').eq('telegram_id', msg.from.id).maybeSingle();
-        if (!sa?.is_superadmin || sa.is_test) return json({ ok: true });
+        const { data: sa } = await admin.from('profiles').select('is_superadmin').eq('telegram_id', msg.from.id).maybeSingle();
+        if (!sa?.is_superadmin) return json({ ok: true });
         // суперадміну — в особисті; якщо не вийшло (бот у нього не запущений) — відповіддю в чат
         const dm = async (text: string) => {
           const r = await tg('sendMessage', { chat_id: msg.from.id, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });

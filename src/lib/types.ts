@@ -102,8 +102,6 @@ export interface Profile {
   is_admin: boolean;
   /** Власник проєкту: призначає адміністраторів. */
   is_superadmin: boolean;
-  /** Тестовий акаунт. */
-  is_test: boolean;
   created_at: string;
 }
 
