@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Постер — горизонтальний 16:9</title>
+<!-- 1600×900. Пари по краях з табличками, у центрі «VS», радар пара проти пари й голоси. -->
+<link rel="stylesheet" href="../../common.css">
+<script src="../../match.js"></script>
+<script>if (!window.MATCH) document.write('<script src="../../sample/match.js"><\/script>');</script>
+<style>
+html, body { width: 1600px; height: 900px; }
+#bg { background: url(bg.webp) center 55% / cover; }
+.shade { background:
+  linear-gradient(180deg, rgba(0,0,0,.65) 0%, rgba(0,0,0,.1) 22%, rgba(0,0,0,.15) 55%, rgba(0,0,0,.85) 100%),
+  radial-gradient(ellipse 30% 60% at 50% 55%, rgba(0,0,0,.45), transparent 75%); }
+.top { position: absolute; top: 20px; left: 0; right: 0; text-align: center; }
+.top .metal { font-size: 66px; letter-spacing: 3px; }
+.top .sub { font-size: 18px; margin-top: 4px; }
+.side { position: absolute; top: 0; width: 600px; height: 900px; }
+.side.a { left: 16px; } .side.b { right: 16px; }
+.tag { position: absolute; top: 28px; padding: 3px 18px; font-weight: 700; font-size: 22px; letter-spacing: 6px; color: #fff; }
+.a .tag { left: 0; background: linear-gradient(90deg, #0f62c9, #39b4ff); clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%); }
+.b .tag { right: 0; background: linear-gradient(270deg, #a30f0f, #ff4a2e); clip-path: polygon(0 0, 100% 0, 100% 100%, 8% 100%); }
+.fighters { position: absolute; top: 120px; left: 0; right: 0; height: 380px; display: flex; justify-content: center; align-items: flex-end; }
+.fighter { width: 300px; height: 380px; margin: 0 -10px; display: flex; align-items: flex-end; justify-content: center; }
+.fighter img { max-width: 100%; max-height: 100%; }
+.cards { position: absolute; top: 505px; left: 0; right: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { padding: 10px 14px 12px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.card .name { font-size: 26px; } .card .first { font-size: 15px; }
+.card .note { min-height: 16px; margin: 2px 0 8px; }
+.center { position: absolute; left: 632px; width: 336px; top: 130px; bottom: 22px; display: flex; flex-direction: column; align-items: center; }
+.vs { font-size: 170px; transform: rotate(-6deg); margin-top: 10px; }
+.radwrap { margin-top: 6px; }
+.legend { margin-top: -6px; }
+.votes { width: 100%; margin-top: auto; padding: 12px 16px 14px; }
+.vrow { display: flex; justify-content: space-between; align-items: flex-end; }
+.pct { font-size: 64px; }
+.cnt { font-weight: 500; font-size: 15px; color: #c9a77a; }
+.tug { margin-top: 10px; height: 30px; }
+.total { margin-top: 8px; text-align: center; font-weight: 500; font-size: 13px; letter-spacing: 1px; color: #b89c7a; }
+</style></head>
+<body>
+<div class="layer" id="bg"></div><div class="layer shade"></div><div id="emb"></div>
+<div class="top"><div class="metal">ПРОГНОЗ МАТЧУ</div><div class="sub" id="sub"></div></div>
+<div class="side a"><div class="tag">ПАРА А</div><div class="fighters fa" id="fa"></div><div class="cards" id="ca"></div></div>
+<div class="side b"><div class="tag">ПАРА Б</div><div class="fighters fb" id="fb"></div><div class="cards" id="cb"></div></div>
+<div class="center">
+  <div class="vs">VS</div>
+  <div class="radwrap" id="rad"></div>
+  <div class="legend"><span class="la">ПАРА А</span><span class="lb">ПАРА Б</span></div>
+  <div class="panel votes" id="votes"></div>
+</div>
+<script src="../../common.js"></script>
+<script>
+document.body.insertAdjacentHTML('afterbegin', CUT_FILTER);
+$('emb').innerHTML = embers(1600, 900, 70, 0.45);
+$('sub').textContent = DATA.event;
+const card = (p, s) => `<div class="panel card ${s}"><div class="head"><div><div class="name">${p.surname}</div><div class="first">${p.first}</div></div>${badge(p)}</div><div class="note">${srcNote(p)}</div><div class="stats">${bars(p)}</div></div>`;
+for (const s of ['a', 'b']) {
+  $('f' + s).innerHTML = DATA[s].map((p) => `<div class="fighter"><img src="${p.cut}"></div>`).join('');
+  $('c' + s).innerHTML = DATA[s].map((p) => card(p, s)).join('');
+}
+$('rad').innerHTML = radar(290, 92, [{ vals: pairAvg(DATA.a), color: COL.a }, { vals: pairAvg(DATA.b), color: COL.b }], SK_FULL, 13);
+const v = votes();
+$('votes').innerHTML = `<div class="ttl" style="font-size:16px">ГОЛОСИ ЗА ПЕРЕМОГУ</div>
+  <div class="vrow"><div><div class="pct a">${v.pa}%</div><div class="cnt">${v.a} ${word(v.a)}</div></div>
+  <div style="text-align:right"><div class="pct b">${v.pb}%</div><div class="cnt">${v.b} ${word(v.b)}</div></div></div>
+  <div class="tug"><div class="ta" style="width:${v.pa}%"></div><div class="tb"></div></div>
+  <div class="total">${DATA.asOf}</div>`;
+whenImagesReady();
+</script>
+</body></html>

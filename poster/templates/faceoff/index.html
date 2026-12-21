@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Постер — «стінка на стінку» 4:5</title>
+<!-- 1080×1350. Лідер пари (перший гравець) — попереду й ближче до центру, другий — позаду в тіні. -->
+<link rel="stylesheet" href="../../common.css">
+<script src="../../match.js"></script>
+<script>if (!window.MATCH) document.write('<script src="../../sample/match.js"><\/script>');</script>
+<style>
+html, body { width: 1080px; height: 1350px; }
+#bg { background: url(bg.webp) center / cover; }
+.tint { background: linear-gradient(90deg, rgba(30,120,255,.38) 0%, rgba(30,120,255,.12) 45%, rgba(255,40,20,.12) 55%, rgba(255,40,20,.38) 100%); mix-blend-mode: soft-light; }
+.shade { background: linear-gradient(180deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.1) 20%, rgba(0,0,0,0) 45%, rgba(0,0,0,.65) 66%, rgba(0,0,0,.9) 100%); }
+.top { position: absolute; top: 28px; left: 0; right: 0; text-align: center; z-index: 6; }
+.top .metal { font-size: 84px; letter-spacing: 3px; }
+.top .sub { font-size: 22px; margin-top: 6px; }
+.bolt { position: absolute; left: 0; top: 0; z-index: 2; }
+.f { position: absolute; display: flex; align-items: flex-end; justify-content: center; }
+.f img { max-width: 100%; max-height: 100%; }
+.f.back img { filter: url(#cut) brightness(.62) drop-shadow(0 0 2px rgba(255,255,255,.4)) drop-shadow(0 0 14px var(--c)); }
+.vsbox { position: absolute; left: 50%; top: 430px; transform: translateX(-50%) rotate(-8deg); z-index: 7; }
+.vsbox .vs { font-size: 210px; }
+.pair { position: absolute; top: 880px; width: 410px; height: 360px; padding: 0 0 12px; }
+.pair.a { left: 20px; } .pair.b { right: 20px; }
+.phead { font-weight: 700; font-size: 24px; letter-spacing: 6px; color: #fff; padding: 4px 18px; }
+.pair.a .phead { background: linear-gradient(90deg, #0f62c9, rgba(57,180,255,0)); }
+.pair.b .phead { background: linear-gradient(270deg, #a30f0f, rgba(255,74,46,0)); text-align: right; }
+.pbody { display: grid; grid-template-columns: 140px 1fr; gap: 6px; padding: 8px 12px 0; align-items: start; }
+.pair.b .pbody { grid-template-columns: 1fr 140px; }
+.pair.b .prad { order: 2; }
+.prad { display: grid; place-items: center; padding-top: 40px; }
+.prad .cap { font-weight: 500; font-size: 13px; letter-spacing: 2px; color: #c9a77a; text-align: center; margin-top: 2px; }
+.pl { padding: 6px 0 8px; border-bottom: 1px solid rgba(233,199,154,.15); }
+.pl:last-child { border: 0; }
+.plh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pl .name { font-size: 22px; }
+.pl .badge { width: 52px; height: 45px; font-size: 22px; }
+.pl .note { font-size: 12px; min-height: 14px; }
+.mini { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; margin-top: 4px; }
+.mini .stat { grid-template-columns: 28px 1fr 20px; font-size: 12px; gap: 3px; }
+.mini .bar { height: 10px; }
+.medal { position: absolute; left: 50%; top: 950px; transform: translateX(-50%); width: 230px; height: 230px; z-index: 8; }
+.medal .in { position: absolute; inset: 22px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #2a150d, #0b0504 70%); box-shadow: 0 0 0 3px #5a3a22, 0 10px 30px rgba(0,0,0,.8); display: grid; place-items: center; text-align: center; }
+.medal .lbl { font-weight: 700; font-size: 15px; letter-spacing: 4px; color: #e9c79a; }
+.medal .nums { font-weight: 700; font-size: 56px; line-height: 1; margin-top: 2px; }
+.medal .cnts { font-weight: 500; font-size: 14px; color: #b89c7a; letter-spacing: 1px; margin-top: 4px; }
+.foot { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; font-weight: 500; font-size: 16px; letter-spacing: 2px; color: #b89c7a; }
+</style></head>
+<body>
+<div class="layer" id="bg"></div><div class="layer tint"></div><div class="layer shade"></div><div id="emb"></div>
+<svg class="bolt" width="1080" height="1350" id="bolt"></svg>
+<div class="top"><div class="metal">ПРОГНОЗ МАТЧУ</div><div class="sub" id="sub"></div></div>
+<div id="fighters"></div>
+<div class="vsbox"><div class="vs">VS</div></div>
+<div class="pair panel a" id="pa"></div><div class="pair panel b" id="pb"></div>
+<div class="medal" id="medal"></div>
+<div class="foot" id="foot"></div>
+<script src="../../common.js"></script>
+<script>
+document.body.insertAdjacentHTML('afterbegin', CUT_FILTER);
+$('emb').innerHTML = embers(1080, 1350, 70, 0.35);
+$('sub').textContent = DATA.event;
+
+// Блискавка по центру
+(function () {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pts = []; for (let y = 160; y <= 900; y += 34) pts.push([540 + (rnd() - 0.5) * 70, y]);
+  const d = pts.map((p) => p.join(',')).join(' ');
+  $('bolt').innerHTML = `<defs><filter id="g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+    <polyline points="${d}" fill="none" stroke="#ffb347" stroke-width="18" opacity=".55" filter="url(#g)"/>
+    <polyline points="${d}" fill="none" stroke="#fff3c4" stroke-width="4"/>`;
+})();
+
+// Лідер пари попереду й ближче до центру, другий — позаду, вище й у тіні (не перекриває обличчя лідера).
+const F = [
+  { p: DATA.a[1], cls: 'fa back', c: 'rgba(57,180,255,.7)', x: 0, w: 300, h: 380, bottom: 520, z: 3 },
+  { p: DATA.a[0], cls: 'fa', c: '', x: 215, w: 360, h: 450, bottom: 470, z: 4 },
+  { p: DATA.b[1], cls: 'fb back', c: 'rgba(255,74,46,.7)', x: 780, w: 300, h: 380, bottom: 520, z: 3 },
+  { p: DATA.b[0], cls: 'fb', c: '', x: 505, w: 360, h: 450, bottom: 470, z: 4 },
+];
+$('fighters').innerHTML = F.map((f) => `<div class="f ${f.cls}" style="--c:${f.c};left:${f.x}px;width:${f.w}px;height:${f.h}px;bottom:${f.bottom}px;z-index:${f.z}"><img src="${f.p.cut}"></div>`).join('');
+
+const pl = (p) => `<div class="pl"><div class="plh"><div class="name">${p.surname}</div>${badge(p)}</div><div class="note">${srcNote(p)}</div><div class="mini">${bars(p)}</div></div>`;
+for (const s of ['a', 'b']) {
+  $('p' + s).innerHTML = `<div class="phead">ПАРА ${s === 'a' ? 'А' : 'Б'}</div><div class="pbody">
+    <div class="prad">${radar(140, 44, [{ vals: pairAvg(DATA[s]), color: COL[s] }], SK, 11)}<div class="cap">СИЛА ПАРИ</div></div>
+    <div>${pl(DATA[s][0])}${pl(DATA[s][1])}</div></div>`;
+}
+
+const v = votes();
+const R = 104, C = 2 * Math.PI * R;
+$('medal').innerHTML = `<svg width="230" height="230" style="position:absolute;inset:0;transform:rotate(-90deg)">
+    <circle cx="115" cy="115" r="${R}" fill="none" stroke="#c8160a" stroke-width="14"/>
+    <circle cx="115" cy="115" r="${R}" fill="none" stroke="#39b4ff" stroke-width="14" stroke-dasharray="${(C * v.pa) / 100} ${C}"/></svg>
+  <div class="in"><div><div class="lbl">ГОЛОСИ</div>
+  <div class="nums"><span class="pct a">${v.pa}</span><span style="color:#5a3a22">:</span><span class="pct b">${v.pb}</span></div>
+  <div class="cnts">${v.a} : ${v.b} · усього ${v.t}</div></div></div>`;
+$('foot').textContent = DATA.asOf;
+whenImagesReady();
+</script>
+</body></html>

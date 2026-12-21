@@ -6,3 +6,4 @@ dist/
 .idea/
 supabase/.temp/
 deno.lock
+poster/match.js

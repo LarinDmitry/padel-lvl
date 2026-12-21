@@ -1,0 +1,73 @@
+/* Постер «Прогноз матчу»: спільні стилі шаблонів. Шрифт — Oswald із @fontsource (є в node_modules). */
+@font-face { font-family: Oswald; font-weight: 500; src: url(../node_modules/@fontsource/oswald/files/oswald-cyrillic-500-normal.woff2) format('woff2'); unicode-range: U+0400-04FF; }
+@font-face { font-family: Oswald; font-weight: 700; src: url(../node_modules/@fontsource/oswald/files/oswald-cyrillic-700-normal.woff2) format('woff2'); unicode-range: U+0400-04FF; }
+@font-face { font-family: Oswald; font-weight: 500; src: url(../node_modules/@fontsource/oswald/files/oswald-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Oswald; font-weight: 700; src: url(../node_modules/@fontsource/oswald/files/oswald-latin-700-normal.woff2) format('woff2'); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { overflow: hidden; background: #0b0605; }
+body { font-family: Oswald, sans-serif; color: #f3e6d0; position: relative; }
+.layer { position: absolute; inset: 0; }
+.embers { position: absolute; inset: 0; pointer-events: none; }
+
+/* метал + вогонь */
+.metal {
+  font-weight: 700; line-height: 1;
+  background: linear-gradient(180deg, #fffbe0 0%, #ffd34d 38%, #ff8a1c 62%, #b52a00 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 2px #3a0d00;
+  filter: drop-shadow(0 4px 0 #2a0800) drop-shadow(0 0 22px rgba(255,120,30,.55));
+}
+.vs {
+  font-weight: 700; line-height: 1; letter-spacing: -6px;
+  background: linear-gradient(180deg, #fff7c2 0%, #ffcf3a 35%, #ff6a00 65%, #8f1500 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 3px #2b0700;
+  filter: drop-shadow(0 6px 0 #1a0500) drop-shadow(0 0 30px rgba(255,110,0,.9));
+}
+.sub { font-weight: 500; letter-spacing: 6px; color: #e9c79a; }
+
+/* бійці: синє / червоне світіння, без напівпрозорих країв, низ фото розчиняється */
+.fa img, .fb img { -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%); mask-image: linear-gradient(180deg, #000 72%, transparent 100%); }
+.fa img { filter: url(#cut) drop-shadow(0 0 2px #bfe6ff) drop-shadow(0 0 16px rgba(57,180,255,.8)) contrast(1.08) saturate(.9); }
+.fb img { filter: url(#cut) drop-shadow(0 0 2px #ffd0c4) drop-shadow(0 0 16px rgba(255,74,46,.8)) contrast(1.08) saturate(.9); }
+
+/* панелі */
+.panel { background: linear-gradient(180deg, rgba(20,10,8,.86), rgba(10,5,4,.93)); border: 2px solid #5a3a22; box-shadow: inset 0 0 0 1px rgba(255,210,150,.08), 0 6px 18px rgba(0,0,0,.6); }
+.panel.a { border-top: 4px solid #39b4ff; } .panel.b { border-top: 4px solid #ff4a2e; }
+.name { font-weight: 700; text-transform: uppercase; line-height: 1.05; color: #fff1da; letter-spacing: 1px; }
+.first { font-weight: 500; color: #b89c7a; letter-spacing: 1px; }
+.note { font-weight: 500; font-size: 13px; letter-spacing: 1px; color: #c9a77a; }
+
+/* буква рівня — шестикутник у кольорах карток гравців (#7) */
+.badge {
+  flex: none; display: grid; place-items: center; font-weight: 700; color: #fff; width: 62px; height: 54px; font-size: 26px;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); text-shadow: 0 2px 2px rgba(0,0,0,.5);
+}
+.badge.D { background: linear-gradient(180deg, #d6ff9a, #7fcf3a); color: #1d3306; text-shadow: none; }
+.badge.C { background: linear-gradient(180deg, #7fd0ff, #1e63ff 55%, #0b2a8a); }
+.badge.B { background: linear-gradient(180deg, #e7a6ff, #9b30ff 55%, #4b0c99); }
+.badge.A { background: linear-gradient(180deg, #ffffff, #cfe6ff); color: #23406b; text-shadow: none; }
+.badge.none { background: #3a2c22; color: #8a7a6a; }
+
+/* шкали навичок — «смуги здоров'я» */
+.stats { display: grid; gap: 6px; }
+.stat { display: grid; grid-template-columns: 38px 1fr 28px; align-items: center; gap: 6px; font-weight: 500; font-size: 14px; letter-spacing: 1px; color: #d8bf98; }
+.bar { height: 13px; background: #3b0d06; border: 1px solid #1a0603; position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(180deg, #fff7a8, #ffd21c 45%, #e08a00); }
+.bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0,0,0,.55) calc(10% - 1px) 10%); }
+.bar.empty { background: #2a211b; }
+.val { text-align: right; font-weight: 700; color: #ffe2a8; }
+.val.none { color: #7b6a5a; }
+
+.pct { font-weight: 700; line-height: .95; }
+.pct.a { color: #7cd0ff; text-shadow: 0 0 18px rgba(57,180,255,.6); }
+.pct.b { color: #ff7a5e; text-shadow: 0 0 18px rgba(255,74,46,.6); }
+.tug { display: flex; border: 2px solid #1a0603; box-shadow: 0 0 0 2px #5a3a22; position: relative; }
+.tug .ta { background: linear-gradient(180deg, #9fe0ff, #1e78ff); }
+.tug .tb { background: linear-gradient(180deg, #ff9a80, #c8160a); flex: 1; }
+.tug::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), rgba(0,0,0,.35) calc(5% - 2px) 5%); }
+.ttl { font-weight: 700; letter-spacing: 5px; color: #e9c79a; text-align: center; }
+.legend { display: flex; justify-content: center; gap: 18px; font-weight: 500; font-size: 13px; letter-spacing: 2px; }
+.legend span::before { content: ''; display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; }
+.legend .la::before { background: #39b4ff; } .legend .lb::before { background: #ff4a2e; }
