@@ -40,7 +40,7 @@ try {
   // для відео — лише гравці й таблички на прозорому тлі (?overlay) у 1920×1080
   const shot = video ? join(tmp, 'overlay.png') : resolve(out);
   execFileSync(chrome, [
-    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=1600,900', '--virtual-time-budget=10000',
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', ...(process.env.CI ? ['--no-sandbox'] : []), '--window-size=1600,900', '--virtual-time-budget=10000',
     `--force-device-scale-factor=${video ? 1.2 : 1}`,
     ...(video ? ['--default-background-color=00000000'] : []),
     `--screenshot=${shot}`, pathToFileURL(join(tpl, 'index.html')).href + `?theme=${theme}` + (video ? '&overlay' : ''),

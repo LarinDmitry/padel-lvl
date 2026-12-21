@@ -6,6 +6,8 @@
 //   У чат іде лише те, що бачить гість на сайті: рівень системи, кількість оцінок, самооцінка, область, тренер.
 //   Ліміти (bot_allowed): суперадмін — без обмежень; Pro й адміни — 30 команд на добу; решта — 20 на годину в чаті.
 // • Переоцінка (#11): кнопки «Без змін» / «Давно не грали» під нагадуванням (callback_query).
+// • Прогноз матчу (#13): /match у групі (лише суперадмін) — пост із кнопками «Перемога пари А/Б» (callback mv:…).
+//   Таймер, рендер і відео-постер — функція match-tick і workflow poster.yml.
 // Verify JWT — вимкнено: Telegram надсилає оновлення без JWT. Справжність перевіряємо секретом вебхука
 // (заголовок X-Telegram-Bot-Api-Secret-Token); секрет виводиться з TELEGRAM_BOT_TOKEN, окремо зберігати нічого не треба.
 // Підключення вебхука: суперадмін на сайті («Суперадмін» → «Бот Telegram») — POST {setup: true} зі своїм JWT.
@@ -245,6 +247,74 @@ function buildRerate(players: { id: string; name: string; level: number | null }
   return { text: lines.join('\n'), buttons };
 }
 
+// ================= Прогноз матчу (#13) =================
+// /match [тема] @a1 @a2 @b1 @b2 <хвилини> [заголовок постера] — лише суперадмін і лише в групі.
+const MATCH_THEMES: Record<string, string> = {
+  'led-vogon': 'led-vogon',
+  led: 'led-vogon',
+  'лід-вогонь': 'led-vogon',
+  lazer: 'lazer',
+  laser: 'lazer',
+  'лазер': 'lazer',
+};
+const MATCH_USAGE =
+  'Формат: /match [тема] @a1 @a2 @b1 @b2 хвилини [заголовок]\n' +
+  'Наприклад: /match lazer @a1 @a2 @b1 @b2 20 Фінал Kyiv Open\n\n' +
+  'Перші два ніки — пара А, наступні два — пара Б. Тема — led-vogon (типова) або lazer. Таймер — 10–30 хвилин. ' +
+  'Заголовок постера — необов’язково (без нього — назва чату й дата).';
+const matchRateUrl = (playerId: string) => `${SITE}?from=match#/player/${playerId}/rate`;
+const kyivTime = (d: Date) => d.toLocaleTimeString('uk-UA', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' });
+const kyivDate = (d: Date) => d.toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv', day: '2-digit', month: '2-digit' });
+
+type MatchCmd = { theme: string; nicks: string[]; minutes: number; event: string };
+function parseMatch(args: string): MatchCmd | { error: string } {
+  const tokens = args.trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return { error: MATCH_USAGE };
+  let i = 0;
+  let theme = 'led-vogon';
+  if (!tokens[0].startsWith('@') && !/^\d+$/.test(tokens[0])) {
+    const t = MATCH_THEMES[tokens[0].toLowerCase()];
+    if (!t) return { error: `Невідома тема «${tokens[0]}». Є: led-vogon (типова), lazer.\n\n${MATCH_USAGE}` };
+    theme = t;
+    i = 1;
+  }
+  const nicks: string[] = [];
+  for (; nicks.length < 4 && i < tokens.length && tokens[i].startsWith('@'); i++) {
+    const nick = tokens[i].slice(1).toLowerCase();
+    if (!/^[a-z0-9_]{4,32}$/.test(nick)) return { error: `Некоректний нік «${tokens[i]}».\n\n${MATCH_USAGE}` };
+    nicks.push(nick);
+  }
+  if (nicks.length < 4) return { error: `Потрібно чотири ніки через @.\n\n${MATCH_USAGE}` };
+  const dup = nicks.find((n, k) => nicks.indexOf(n) !== k);
+  if (dup) return { error: `@${dup} стоїть у матчі двічі.` };
+  const minutes = Number(tokens[i]);
+  if (!/^\d+$/.test(tokens[i] ?? '') || minutes < 10 || minutes > 30) {
+    return { error: `Після ніків — таймер у хвилинах, від 10 до 30.\n\n${MATCH_USAGE}` };
+  }
+  const event = tokens.slice(i + 1).join(' ').slice(0, 40).trim();
+  return { theme, nicks, minutes, event };
+}
+
+type MatchPlayer = { nick: string; id: string | null; full_name: string | null };
+const matchName = (p: MatchPlayer) =>
+  p.id && p.full_name ? `<a href="${matchRateUrl(p.id)}">${esc(p.full_name.trim().split(/\s+/)[0])}</a>` : `@${p.nick}`;
+const matchPairs = (ps: MatchPlayer[]) => `${matchName(ps[0])} / ${matchName(ps[1])} 🆚 ${matchName(ps[2])} / ${matchName(ps[3])}`;
+const MATCH_RATE_LINE = `⭐ Оцініть гравців у <a href="${SITE}?from=match">Padel LVL</a> — натисніть на прізвище.`;
+
+/** Пост без рядка про голосування (його функція match-tick замінює на «закрито»). */
+function matchPost(ps: MatchPlayer[], event: string | null): string {
+  return [
+    `⚔️ <b>Прогноз матчу</b>${event ? ` · ${esc(event)}` : ''}`,
+    '',
+    `🔵 ${matchName(ps[0])} / ${matchName(ps[1])}`,
+    '🆚',
+    `🔴 ${matchName(ps[2])} / ${matchName(ps[3])}`,
+    '',
+    `👥 ${ps.map((p) => '@' + p.nick).join(' ')}`,
+    MATCH_RATE_LINE,
+  ].join('\n');
+}
+
 // ================= Сервер =================
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -329,8 +399,25 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
 
-      // ---- кнопки під нагадуванням про переоцінку (#11) ----
       const cb = upd.callback_query;
+      // ---- голос у прогнозі матчу (#13): mv:a:<id> / mv:b:<id> ----
+      const mv = String(cb?.data ?? '').match(/^mv:([ab]):([0-9a-f-]{36})$/);
+      if (cb?.id && mv && cb.from?.id) {
+        const res = (await admin.rpc('match_vote', { p_match: mv[2], p_user: cb.from.id, p_side: mv[1] })).data as string | null;
+        const pair = mv[1] === 'a' ? 'А' : 'Б';
+        const text =
+          res === 'new' ? `Ваш голос — за пару ${pair}` :
+          res === 'same' ? `Ви вже голосували за пару ${pair}` :
+          res === 'changed' ? `Голос змінено: тепер за пару ${pair}` :
+          'Голосування вже закрито';
+        await tg('answerCallbackQuery', { callback_query_id: cb.id, text });
+        if (res === 'new' || res === 'changed') {
+          await log(cb.message?.chat?.id ?? cb.from.id, String(cb.message?.chat?.type ?? 'group'), 'match_vote', null, cb.from.id);
+        }
+        return json({ ok: true });
+      }
+
+      // ---- кнопки під нагадуванням про переоцінку (#11) ----
       if (cb?.id) {
         const mm = String(cb.data ?? '').match(/^([rt])([ks]):([0-9a-f-]{36})$/);
         if (!mm || !cb.from?.id) {
@@ -429,6 +516,75 @@ Deno.serve(async (req) => {
           ...(isPrivate ? {} : { reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true } }),
           ...extra,
         });
+
+      // ---- прогноз матчу (#13): лише суперадмін; від інших — мовчки ігноруємо ----
+      if (cmd === 'match') {
+        const { data: sa } = await admin.from('profiles').select('is_superadmin, is_test').eq('telegram_id', msg.from.id).maybeSingle();
+        if (!sa?.is_superadmin || sa.is_test) return json({ ok: true });
+        // суперадміну — в особисті; якщо не вийшло (бот у нього не запущений) — відповіддю в чат
+        const dm = async (text: string) => {
+          const r = await tg('sendMessage', { chat_id: msg.from.id, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+          if (!r?.ok && !isPrivate) await reply(text);
+        };
+        if (isPrivate) {
+          await reply('Прогноз матчу запускається в групі: додайте бота в чат і напишіть там /match.\n\n' + esc(MATCH_USAGE));
+          return json({ ok: true });
+        }
+        const parsed = parseMatch(args);
+        if ('error' in parsed) {
+          await dm('⚠️ Прогноз не опубліковано.\n\n' + esc(parsed.error));
+          return json({ ok: true });
+        }
+        const { data: found, error: lookErr } = await admin.rpc('match_lookup', { p_nicks: parsed.nicks });
+        if (lookErr) throw lookErr;
+        const ps = (found ?? []) as MatchPlayer[];
+        const now = new Date();
+        const ends = new Date(now.getTime() + parsed.minutes * 60_000);
+        const chatTitle = String(msg.chat.title ?? '').trim();
+        const event = parsed.event || `${chatTitle.slice(0, 30) || 'Прогноз матчу'} · ${kyivDate(now)}`;
+        const post = matchPost(ps, parsed.event || null);
+        const id = crypto.randomUUID();
+        const { error: insErr } = await admin.from('matches').insert({
+          id,
+          chat_id: msg.chat.id,
+          chat_title: chatTitle.slice(0, 200) || null,
+          created_by: msg.from.id,
+          theme: parsed.theme,
+          event,
+          nicks: parsed.nicks,
+          post_text: post,
+          caption: `⚔️ Прогноз матчу: ${matchPairs(ps)}\n${MATCH_RATE_LINE}`,
+          ends_at: ends.toISOString(),
+        });
+        if (insErr) throw insErr;
+        const sent = await tg('sendMessage', {
+          chat_id: msg.chat.id,
+          text: `${post}\n\n🗳 Хто переможе? Голосування до <b>${kyivTime(ends)}</b> — результат покажемо на постері з характеристиками гравців.`,
+          parse_mode: 'HTML',
+          link_preview_options: { is_disabled: true },
+          reply_markup: {
+            inline_keyboard: [[
+              { text: '🔵 Перемога пари А', callback_data: `mv:a:${id}` },
+              { text: '🔴 Перемога пари Б', callback_data: `mv:b:${id}` },
+            ]],
+          },
+        });
+        if (!sent?.ok) {
+          await admin.from('matches').delete().eq('id', id);
+          await dm(`⚠️ Прогноз не опубліковано: ${esc(String(sent?.description ?? 'Telegram не прийняв повідомлення'))}`);
+          return json({ ok: true });
+        }
+        await admin.from('matches').update({ message_id: sent.result.message_id }).eq('id', id);
+        const missing = ps.filter((p) => !p.id);
+        await log(msg.chat.id, chatType, 'match_start', 4 - missing.length, msg.from.id);
+        const del = await tg('deleteMessage', { chat_id: msg.chat.id, message_id: msg.message_id });
+        const notes = [
+          ...missing.map((p) => `@${esc(p.nick)} немає в Padel LVL — буде силует.`),
+          ...(del?.ok ? [] : ['Не вдалося прибрати команду з чату — зробіть бота адміном із правом видаляти повідомлення.']),
+        ];
+        if (notes.length) await dm(`ℹ️ Прогноз опубліковано${chatTitle ? ` у «${esc(chatTitle)}»` : ''}.\n\n${notes.join('\n')}`);
+        return json({ ok: true });
+      }
 
       if (cmd === 'lvl' || cmd === 'check') {
         const allowed = (await admin.rpc('bot_allowed', { p_chat: msg.chat.id, p_user: msg.from.id })).data as string | null;

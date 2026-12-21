@@ -1,0 +1,46 @@
+name: Poster
+
+# Відео-постер «Прогноз матчу» (#13). Скрипт: poster/run.mjs.
+# Запускає Edge Function match-tick, коли в матчі сплив таймер (workflow_dispatch).
+# Раннер бере з бази всю чергу, рендерить MP4 (headless Chrome + ffmpeg), кладе файл у приватний бакет match-video
+# лише до відправки — функція надсилає відео в чат і одразу видаляє файл.
+# Репозиторій публічний: у лог пишемо лише кількість.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: poster
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  poster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://ukqflzakelwvxioghlsg.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: poster
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Шрифт Oswald (poster/common.css бере його з node_modules) — лише цей пакет, без решти залежностей сайту
+      - name: Font
+        run: |
+          npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/font" @fontsource/oswald@5
+          mkdir -p node_modules/@fontsource
+          cp -r "$RUNNER_TEMP/font/node_modules/@fontsource/oswald" node_modules/@fontsource/
+
+      - name: ffmpeg
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+
+      - name: Render
+        run: node poster/run.mjs

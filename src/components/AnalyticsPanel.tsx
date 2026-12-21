@@ -48,6 +48,9 @@ const BOT_CMD_LABELS: Record<string, string> = {
   rerate_prompt: 'Нагадування про переоцінку',
   rerate_keep: 'Переоцінка: «Без змін»',
   rerate_skip: 'Переоцінка: «Не граємо»',
+  match_start: 'Прогноз матчу: запущено (знайдено — гравців у базі)',
+  match_vote: 'Прогноз матчу: голоси',
+  match_poster: 'Прогноз матчу: постер (знайдено — надіслано)',
 };
 const CHAT_LABELS: Record<string, string> = { private: 'особисті', group: 'група', supergroup: 'група' };
 const ROLE_LABELS: Record<string, string> = {
@@ -349,7 +352,7 @@ function BotBlock({ days }: { days: number }) {
   for (const c of d.commands) {
     const chat = CHAT_LABELS[c.chat ?? ''] ?? c.chat ?? '';
     const key = `${c.cmd}|${chat}`;
-    const r = rows.get(key) ?? { label: `${BOT_CMD_LABELS[c.cmd] ?? c.cmd}${c.cmd.startsWith('rerate') || c.cmd === 'limit' ? '' : ` · ${chat}`}`, n: 0, found: 0 };
+    const r = rows.get(key) ?? { label: `${BOT_CMD_LABELS[c.cmd] ?? c.cmd}${c.cmd.startsWith('rerate') || c.cmd.startsWith('match') || c.cmd === 'limit' ? '' : ` · ${chat}`}`, n: 0, found: 0 };
     r.n += c.n;
     r.found += c.found;
     rows.set(key, r);
