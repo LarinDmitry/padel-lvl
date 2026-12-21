@@ -152,6 +152,41 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   // підказка про помилку застаріває, щойно користувач щось виправив
   useEffect(() => setError(null), [form, skills, photoBlob]);
 
+  // Фото з буфера обміну: Ctrl+V зі скриншотом / скопійованим зображенням одразу відкриває обрізку.
+  // Текст у поля вставляється як звичайно — перехоплюємо лише зображення.
+  const photoStep = !cropSource && !cameraOpen;
+  const [pasteError, setPasteError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!photoStep) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const img = [...(e.clipboardData?.items ?? [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
+      const file = img?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      setPasteError(null);
+      setCropSource(file);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [photoStep]);
+
+  const canReadClipboard = typeof navigator !== 'undefined' && typeof navigator.clipboard?.read === 'function';
+  const pasteFromClipboard = async () => {
+    setPasteError(null);
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) {
+          setCropSource(await item.getType(type));
+          return;
+        }
+      }
+      setPasteError('У буфері обміну немає зображення: скопіюйте фото або зробіть скриншот і спробуйте ще раз.');
+    } catch {
+      setPasteError('Браузер не дав прочитати буфер обміну. Натисніть Ctrl+V (на Mac — ⌘V) на цій сторінці.');
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -263,7 +298,16 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
                   }}
                 />
               </label>
-              <p className="hint">Фото обов'язкове: зробіть селфі або завантажте знімок, де добре видно обличчя.</p>
+              {canReadClipboard && (
+                <button type="button" className="btn" onClick={() => void pasteFromClipboard()}>
+                  📋 Вставити з буфера
+                </button>
+              )}
+              <p className="hint">
+                Фото обов'язкове: зробіть селфі або завантажте знімок, де добре видно обличчя. Скопійоване фото чи скриншот можна вставити
+                просто сюди — Ctrl+V (на Mac — ⌘V).
+              </p>
+              {pasteError && <p className="error small">{pasteError}</p>}
             </div>
           </section>
 
