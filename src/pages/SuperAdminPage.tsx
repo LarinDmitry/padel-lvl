@@ -130,10 +130,6 @@ function AdminsSection() {
           </button>
         )}
       </div>
-      <p className="hint">
-        Адміністратори ставлять оцінки з більшою вагою та позначки гравцям. Дані Pro вони бачать лише з підпискою. Права
-        можна видати й тому, хто ще не входив: вони ввімкнуться при першому вході з цим Telegram.
-      </p>
 
       {adding && (
         <form className="card add-admin" onSubmit={submit}>
@@ -503,10 +499,6 @@ function ProSection() {
           </button>
         )}
       </div>
-      <p className="hint">
-        Безкоштовний Pro для промо чи реклами. Якщо в людини вже є Pro, новий строк додається після його закінчення. Видати
-        можна лише тому, хто вже входив на сайт.
-      </p>
       {adding && (
         <form className="card add-admin" onSubmit={submit}>
           <input autoFocus value={nick} onChange={(e) => setNick(e.target.value)} placeholder="@username" />
@@ -603,10 +595,6 @@ function PaymentsSection() {
   return (
     <section className="superadmin-section">
       <h2>Оплати</h2>
-      <p className="hint">
-        monobank, разова покупка; ціни — у таблиці pro_plans. Вмикайте, коли в секретах Supabase є MONO_TOKEN і
-        перевірено тестову оплату.
-      </p>
       <div className="row gap">
         <span>
           Кнопки оплати: <b className={enabled ? 'ok' : undefined}>{enabled == null ? '…' : enabled ? 'увімкнено' : 'вимкнено'}</b>
@@ -724,10 +712,6 @@ function ClubsSection() {
           </button>
         )}
       </div>
-      <p className="hint">
-        Тренер — гравець з бази, прив'язаний до одного чи кількох клубів: біля його імені з'являється значок «T», а в профілі — назва
-        клубу. Щоб зняти плашку, приберіть тренера з усіх клубів. Довідник клубів ведете лише ви.
-      </p>
       {adding && (
         <ClubForm
           busy={busy}
