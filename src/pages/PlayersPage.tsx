@@ -172,7 +172,7 @@ export function PlayersPage() {
       {!authLoading && !session && (
         <div className="callout">
           <div>
-            <b>Увійдіть через Telegram</b>, щоб голосувати, створити свій профіль і додавати гравців.
+            <b>Увійдіть через Telegram</b>, щоб оцінювати гравців, створити свій профіль і додавати гравців.
           </div>
           <TelegramLogin size="medium" />
         </div>
@@ -180,7 +180,7 @@ export function PlayersPage() {
       {session && !myPlayer && (
         <div className="callout">
           <div>
-            <b>Створіть свій профіль гравця</b>: фото, самооцінка й голос. Без нього голосувати не можна.
+            <b>Створіть свій профіль гравця</b>: фото, самооцінка й запис голосу. Без нього оцінювати інших не можна.
           </div>
           <a className="btn btn--primary" href={href.me()}>
             Створити профіль
@@ -312,7 +312,7 @@ export function PlayersPage() {
       )}
       {!isPro && players && players.length > 0 && (
         <p className="hint">
-          🔒 Рейтинги з Rankedin, УПФ, Racket ID, PADO і DropBall та голос гравця доступні в <a href={href.pro()}>Pro</a>.
+          🔒 Рейтинги з Rankedin, УПФ, Racket ID, PADO і DropBall та запис голосу гравця доступні в <a href={href.pro()}>Pro</a>.
         </p>
       )}
 

@@ -26,7 +26,7 @@ export function InviteModal({ player, onClose }: { player: Player; onClose: () =
       <div className="stack">
         <p>
           Надішліть <b>{player.full_name}</b> посилання. Коли гравець увійде через Telegram як{' '}
-          <b>@{player.telegram}</b>, профіль автоматично стане його: він зможе додати самооцінку, голос і свої навички.
+          <b>@{player.telegram}</b>, профіль автоматично стане його: він зможе додати самооцінку, записати голос і вказати свої навички.
         </p>
         <div className="invite-preview">
           {text} <span className="invite-preview__url">{url}</span>

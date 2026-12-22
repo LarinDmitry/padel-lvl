@@ -196,16 +196,16 @@ export function PlayerPage({ id }: { id: string }) {
   } else if (!myPlayer) {
     voteBlock = (
       <p className="hint">
-        Щоб голосувати, <a href={href.me()}>створіть свій профіль гравця</a> з фото.
+        Щоб оцінювати, <a href={href.me()}>створіть свій профіль гравця</a> з фото.
       </p>
     );
   } else if (isOwner) {
-    voteBlock = <p className="hint">За себе не голосують: вкажіть самооцінку в редагуванні профілю.</p>;
+    voteBlock = <p className="hint">Себе не оцінюють: вкажіть самооцінку в редагуванні профілю.</p>;
   } else {
     voteBlock = (
       <>
         <p className="hint">
-          Оцінка прив'язана до вашого профілю. Інші гравці бачать лише розподіл, а користувачі Pro бачать, хто й як голосував.
+          Оцінка прив'язана до вашого профілю. Інші гравці бачать лише розподіл, а користувачі Pro бачать, хто й як оцінив.
         </p>
         <div className="level-grid">
           {LEVELS.map((l) => (
@@ -243,7 +243,7 @@ export function PlayerPage({ id }: { id: string }) {
             <b>{cameByInvite ? `Вас запросили в Padel LVL` : 'Це ваш профіль?'}</b>
             <p className="small">
               Увійдіть через Telegram як <b>@{player.telegram}</b> — профіль стане вашим. Зможете вказати самооцінку, записати голос,
-              оцінити свої навички й голосувати за інших.
+              оцінити свої навички й оцінювати інших.
             </p>
           </div>
           <TelegramLogin size="medium" />
@@ -253,7 +253,7 @@ export function PlayerPage({ id }: { id: string }) {
         <div className="invite-banner">
           <div>
             <b>Вітаємо! Тепер це ваш профіль.</b>
-            <p className="small">Доповніть його: самооцінка, голос і навички допоможуть іншим зрозуміти ваш рівень.</p>
+            <p className="small">Доповніть його: самооцінка, запис голосу й навички допоможуть іншим зрозуміти ваш рівень.</p>
           </div>
           <button className="btn btn--primary" onClick={() => setEditing(true)}>
             Доповнити профіль
@@ -479,7 +479,7 @@ export function PlayerPage({ id }: { id: string }) {
                 ))}
               </ul>
             ) : (
-              <p className="hint">Поки ніхто не голосував.</p>
+              <p className="hint">Поки ніхто не оцінював.</p>
             )
           ) : (
             <p className="hint">
@@ -502,7 +502,7 @@ export function PlayerPage({ id }: { id: string }) {
           {pro && <p className="hint">Оновлено: {fmtDate(pro.ext_updated_at)}</p>}
           {locked && (
             <p className="hint">
-              Рейтинги з Rankedin, УПФ, Racket ID, PADO, DropBall і голос гравця доступні в <a href={href.pro()}>Pro</a>.
+              Рейтинги з Rankedin, УПФ, Racket ID, PADO, DropBall і запис голосу гравця доступні в <a href={href.pro()}>Pro</a>.
             </p>
           )}
           {syncErrors.map((e) => (

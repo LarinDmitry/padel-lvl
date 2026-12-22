@@ -14,19 +14,3 @@ export function canvasToPhoto(canvas: HTMLCanvasElement): Promise<Blob> {
     );
   });
 }
-
-/** Перекодувати вже завантажене фото за URL: центр-кроп у квадрат і зменшення. */
-export async function recompressPhoto(url: string): Promise<Blob> {
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Фото недоступне (${res.status})`);
-  const bmp = await createImageBitmap(await res.blob());
-  const side = Math.min(bmp.width, bmp.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = Math.min(PHOTO_SIZE, side);
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
-  bmp.close();
-  return canvasToPhoto(canvas);
-}

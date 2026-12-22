@@ -8,7 +8,7 @@ import { fmtDate } from '../lib/format';
 const FEATURES: Array<[string, boolean, boolean]> = [
   ['Список гравців і пошук', true, true],
   ['Рівень від системи та самооцінка', true, true],
-  ['Голосування за рівень гравця', true, true],
+  ['Оцінка рівня гравця', true, true],
   ['Оцінка навичок інших гравців і відгуки про них', true, true],
   ['Запрошення гравця в Telegram', true, true],
   ['Позначка системи: самооцінка сильно не збігається з рівнем', true, true],
@@ -108,7 +108,7 @@ export function ProPage({ order }: { order?: string }) {
     <div className="page narrow">
       <h1>Підписка Pro</h1>
       <p>
-        Free дає основне: рівень від системи, самооцінку та голосування. Pro відкриває всі зібрані дані про гравця, щоб
+        Free дає основне: рівень від системи, самооцінку та оцінювання. Pro відкриває всі зібрані дані про гравця, щоб
         організатор турніру міг швидко перевірити заявку.
       </p>
 
@@ -150,7 +150,9 @@ export function ProPage({ order }: { order?: string }) {
             {isPro && (
               <p>
                 ✅ У вас активний <b>Pro</b>
-                {profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : '.'} Можна продовжити — новий строк додасться після поточного.
+                {profile?.is_superadmin
+                  ? ' назавжди (суперадміністратор).'
+                  : `${profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : '.'} Можна продовжити — новий строк додасться після поточного.`}
               </p>
             )}
             {plansBlock}

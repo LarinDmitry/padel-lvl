@@ -1,7 +1,7 @@
 // Бот @padel_lvl_bot.
 // • Особисті: /start і /stop — сповіщення (ідея 4); блокування/розблокування бота.
 // • «Попросити оцінку» (ідея 6): запрошення власнику в особисті й вбудований режим (@padel_lvl_bot у будь-якому чаті).
-// • Чати (#10): /lvl Прізвище — рівень гравця; /check C + список пар — перевірка заявок (лише Pro й адміни);
+// • Чати (#10): /lvl Прізвище — рівень гравця; /check C + список пар — перевірка заявок (лише Pro і суперадмін);
 //   ті самі команди — в особистих. У вбудованому режимі «@padel_lvl_bot Прізвище» — знайти гравця й надіслати в чат.
 //   У чат іде лише те, що бачить гість на сайті: рівень системи, кількість оцінок, самооцінка, область, тренер.
 //   Ліміти (bot_allowed): суперадмін — без обмежень; Pro й адміни — 30 команд на добу; решта — 20 на годину в чаті.
@@ -49,7 +49,7 @@ const TEXT = {
   checkUsage:
     'Вкажіть категорію турніру, а з нового рядка — список пар (один рядок — пара, гравці через «/», «+», «—» або «&»). Наприклад:\n\n' +
     '/check C\nГущак / Петренко\n@nick + Іваненко',
-  checkPro: '🔒 Перевірка заявок — функція Pro. Її можуть запускати користувачі Pro й адміністратори Padel LVL.',
+  checkPro: '🔒 Перевірка заявок — функція Pro. Її можуть запускати лише користувачі Pro.',
   // те, що отримає знайомий
   invite: 'Привіт! Оціни, будь ласка, мій рівень у паделі — це займе хвилину 🎾',
   // власнику в особисті, над карткою / текстом запрошення
@@ -626,8 +626,9 @@ Deno.serve(async (req) => {
       }
 
       if (cmd === 'check') {
-        const { data: prof } = await admin.from('profiles').select('is_admin, pro_until').eq('telegram_id', msg.from.id).maybeSingle();
-        const allowed = !!prof && (prof.is_admin || (prof.pro_until && new Date(prof.pro_until) > new Date()));
+        // Лише Pro (адміністраторство Pro не дає — як на сайті); суперадмін має Pro завжди.
+        const { data: prof } = await admin.from('profiles').select('is_superadmin, pro_until').eq('telegram_id', msg.from.id).maybeSingle();
+        const allowed = !!prof && (prof.is_superadmin || (prof.pro_until && new Date(prof.pro_until) > new Date()));
         if (!allowed) {
           await log(msg.chat.id, chatType, 'check', -1, msg.from.id);
           await reply(esc(TEXT.checkPro), { reply_markup: { inline_keyboard: [[{ text: 'Що дає Pro', url: `${SITE}?from=tg#/pro` }]] } });
@@ -746,7 +747,6 @@ Deno.serve(async (req) => {
       url: SELF_URL,
       secret_token: secret,
       allowed_updates: ['message', 'my_chat_member', 'inline_query', 'callback_query'],
-      drop_pending_updates: true,
     });
     await tg('setMyCommands', {
       commands: [
