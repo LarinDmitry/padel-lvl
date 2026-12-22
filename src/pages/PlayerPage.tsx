@@ -386,7 +386,7 @@ export function PlayerPage({ id }: { id: string }) {
       )}
 
       <div className={cardData ? 'hero-row' : undefined}>
-      <section className="card hero">
+      <section className={`card hero${canEdit || isOwner || (!player.owner_id && session) ? ' hero--actions' : ''}`}>
         {cardData && (
           <button type="button" className="hero__mini" onClick={() => setCardOpen(true)} aria-label="Відкрити картку гравця">
             <CardCanvas data={cardData} label={`Картка гравця ${player.full_name}`} />
@@ -421,49 +421,41 @@ export function PlayerPage({ id }: { id: string }) {
               </p>
               {player.badges.is_coach && <CoachClubs playerId={player.id} />}
             </div>
+            {/* кнопки-іконки праворуч від імені: компактні, тож не лягають поверх імені й лишають місце мініатюрі картки на телефоні; підпис — у підказці */}
             <div className="hero__actions">
-                {canEdit && (
-                  <button className="btn" onClick={() => setEditing(true)}>
-                    Редагувати
-                  </button>
-                )}
-                {isOwner && (
-                  <button className="btn" onClick={() => setRateAsk(true)}>
-                    Попросити оцінку
-                  </button>
-                )}
-                {!player.owner_id && session && (
-                  <button className="btn" onClick={() => setInviting(true)}>
-                    Запросити
-                  </button>
-                )}
-                {canMakeCard ? (
-                  <button className="btn" onClick={() => setCardEditing(true)}>
-                    {isOwner ? 'Моя картка' : 'Картка гравця'}
-                  </button>
-                ) : (
-                  isOwner && (
-                    <a className="btn" href={href.pro()} data-from="card" title="Картка гравця доступна в Pro">
-                      🔒 Моя картка
-                    </a>
-                  )
-                )}
-                {isOwner && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => setNotifyOpen(true)}
-                    title="Сповіщення в Telegram"
-                  >
-                    {/* з підписом — безіменний дзвіночок важко знайти (RATEREQ-07) */}
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                    </svg>
-                    Сповіщення
-                  </button>
-                )}
-              </div>
+              {canEdit && (
+                <button type="button" className="btn btn--icon" onClick={() => setEditing(true)} title="Редагувати" aria-label="Редагувати">
+                  <Icon name="edit" />
+                </button>
+              )}
+              {isOwner && (
+                <button type="button" className="btn btn--icon" onClick={() => setRateAsk(true)} title="Попросити оцінку" aria-label="Попросити оцінку">
+                  <Icon name="ask" />
+                </button>
+              )}
+              {!player.owner_id && session && (
+                <button type="button" className="btn btn--icon" onClick={() => setInviting(true)} title="Запросити гравця" aria-label="Запросити гравця">
+                  <Icon name="invite" />
+                </button>
+              )}
+              {canMakeCard ? (
+                <button type="button" className="btn btn--icon" onClick={() => setCardEditing(true)} title={isOwner ? 'Моя картка' : 'Картка гравця'} aria-label={isOwner ? 'Моя картка' : 'Картка гравця'}>
+                  <Icon name="card" />
+                </button>
+              ) : (
+                isOwner && (
+                  <a className="btn btn--icon btn--locked" href={href.pro()} data-from="card" title="Моя картка — доступна в Pro" aria-label="Моя картка — доступна в Pro">
+                    <Icon name="card" />
+                    <Icon name="lock" className="btn__lock" />
+                  </a>
+                )
+              )}
+              {isOwner && (
+                <button type="button" className="btn btn--icon" onClick={() => setNotifyOpen(true)} title="Сповіщення в Telegram" aria-label="Сповіщення в Telegram">
+                  <Icon name="bell" />
+                </button>
+              )}
+            </div>
           </div>
           <div className="hero__levels">
             <div>
@@ -781,5 +773,55 @@ function GenderMark({ g }: { g: string }) {
       </svg>
       {m ? 'чоловік' : 'жінка'}
     </span>
+  );
+}
+
+const ICONS: Record<string, JSX.Element> = {
+  edit: (
+    <>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </>
+  ),
+  ask: (
+    <>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="m12 6.5 1.1 2.3 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z" />
+    </>
+  ),
+  invite: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M19 8v6M22 11h-6" />
+    </>
+  ),
+  card: (
+    <>
+      <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+      <circle cx="12" cy="9.5" r="2.8" />
+      <path d="M8.5 17.5h7" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </>
+  ),
+};
+
+/** Іконка кнопки в шапці профілю (контур, колір — від тексту кнопки). */
+function Icon({ name, className }: { name: keyof typeof ICONS; className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICONS[name]}
+    </svg>
   );
 }

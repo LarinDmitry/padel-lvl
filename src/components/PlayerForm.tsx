@@ -46,7 +46,6 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const { profile, session, refresh, isAdmin } = useAuth();
   const isOwner = !!player && player.owner_id === session?.user.id;
   const selfMode = self || isOwner;
-  const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
   // Без Pro поточні посилання беремо окремо: адмін — через RPC, власник — зі свого рядка player_pro,
   // автор незатребуваного профілю їх не бачить (null): база однаково дописує лише порожні поля.
   const [adminLinks, setAdminLinks] = useState<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null | undefined>(
@@ -327,8 +326,6 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
               )}
               <p className="hint">
                 Фото обов'язкове: зробіть селфі або завантажте знімок, де добре видно обличчя.
-                {/* на телефоні клавіатурного скорочення немає (PROFILE-EDIT-10) */}
-                {!touch && ' Скопійоване фото чи скриншот можна вставити просто сюди — Ctrl+V (на Mac — ⌘V).'}
               </p>
               {pasteError && <p className="error small">{pasteError}</p>}
             </div>
@@ -428,13 +425,12 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
             <>
               <fieldset>
                 <legend>Rankedin і рейтинг УПФ</legend>
-                <p className="hint">Прив'яжіть профіль — і рейтинг Rankedin, і очки УПФ підтягнуться автоматично.</p>
                 <RankedinPicker value={form.rankedin_id} locked={lock.rankedin} defaultQuery={form.full_name} onChange={(v) => set('rankedin_id', v)} />
               </fieldset>
 
               <fieldset>
                 <legend>Інші сервіси</legend>
-                <p className="hint">Racket ID і PADO не дають забрати рейтинг автоматично, тому його вводять вручну. DropBall підтягується за посиланням.{player && !isAdmin && ' Уже вказані значення змінити чи видалити не можна, порожні можна заповнити.'}</p>
+                {player && !isAdmin && <p className="hint">Уже вказані значення змінити чи видалити не можна, порожні можна заповнити.</p>}
                 <div className="grid3">
                   <label>
                     Racket ID
