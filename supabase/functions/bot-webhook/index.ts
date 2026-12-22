@@ -56,7 +56,7 @@ const TEXT = {
   checkUsage:
     'Вкажіть категорію турніру, а з нового рядка — список пар (один рядок — пара, гравці через «/», «+» або «&»). Наприклад:\n\n' +
     '/check C\nГущак / Петренко\n@nick + Іваненко',
-  checkPro: '🔒 Перевірка заявок — функція Pro. Її можуть запускати лише користувачі Pro.',
+  checkPro: '🔒 Перевірка заявок — функція Pro. Її можуть запускати користувачі Pro та адміністратори турнірів.',
   // те, що отримає знайомий
   invite: 'Привіт! Оціни, будь ласка, мій рівень у паделі — це займе хвилину 🎾',
   // власнику в особисті, над карткою / текстом запрошення
@@ -617,8 +617,8 @@ Deno.serve(async (req) => {
 
       if (cmd === 'check') {
         // Лише Pro (адміністраторство Pro не дає — як на сайті); суперадмін має Pro завжди.
-        const { data: prof } = await admin.from('profiles').select('is_superadmin, pro_until').eq('telegram_id', msg.from.id).maybeSingle();
-        const allowed = !!prof && (prof.is_superadmin || (prof.pro_until && new Date(prof.pro_until) > new Date()));
+        const { data: prof } = await admin.from('profiles').select('is_superadmin, is_admin, pro_until').eq('telegram_id', msg.from.id).maybeSingle();
+        const allowed = !!prof && (prof.is_superadmin || prof.is_admin || (prof.pro_until && new Date(prof.pro_until) > new Date()));
         if (!allowed) {
           await log(msg.chat.id, chatType, 'check', -1, msg.from.id);
           await reply(esc(TEXT.checkPro), { reply_markup: { inline_keyboard: [[{ text: 'Що дає Pro', url: `${SITE}?from=tg#/pro` }]] } });

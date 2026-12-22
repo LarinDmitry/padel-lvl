@@ -143,7 +143,6 @@ export function App() {
         </Suspense>
         </ErrorBoundary>
       </main>
-      <footer className="footer muted small">Padel LVL · відкрита база рівнів гравців у падел</footer>
     </>
   );
 }

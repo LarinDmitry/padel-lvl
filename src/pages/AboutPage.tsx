@@ -61,7 +61,7 @@ export function AboutPage() {
         користувачі Pro та адміністратори.
       </p>
       <p>
-        Хочете стати адміністратором? Напишіть розробнику сайту — Ларіну Дмитру в Telegram:{' '}
+        Хочете стати адміністратором? Напишіть головному адміністратору проєкту — Ларіну Дмитру в Telegram:{' '}
         <a href="https://t.me/larin_dmytro" target="_blank" rel="noopener noreferrer">
           @larin_dmytro
         </a>

@@ -71,11 +71,11 @@ const PLACEHOLDER = `Один рядок — один гравець або па
 @nick1 + @nick2
 Коваленко Олег`;
 
-/** Перевірка заявок — функція Pro. */
+/** Перевірка заявок — функція Pro; адміністраторам турнірів відкрита без Pro. */
 export function CheckPage() {
-  const { session, isPro, loading } = useAuth();
+  const { session, isPro, isAdmin, loading } = useAuth();
   if (loading) return <p className="muted page">Завантаження…</p>;
-  if (!isPro)
+  if (!isPro && !isAdmin)
     return (
       <div className="page narrow">
         <h1>

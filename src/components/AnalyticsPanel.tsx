@@ -414,7 +414,7 @@ function BotBlock({ days }: { days: number }) {
       <p className="small muted">Команди /lvl, /check і /match по днях:</p>
       <DailyBars days={series} pick={(x) => byDay.get(x.d) ?? 0} unit="команд бота" compact />
       {rows.size > 0 ? (
-        <table className="players stats-table">
+        <table className="players stats-table bot-cmds">
           <thead>
             <tr>
               <th>Команда</th>

@@ -19,9 +19,9 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 #root { flex: 1; display: flex; flex-direction: column; }
-main { flex: 1; min-height: 100vh; } /* футер не стрибає, поки вантажаться дані */
+main { flex: 1; } /* сторінка рівно на висоту екрана, довша — з прокруткою */
 a { color: #1d5f8a; text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
@@ -57,7 +57,6 @@ h3 { font-size: 1rem; margin-top: 1.2em; }
 .topbar nav a { color: #cfdbe5; padding: .4rem .75rem; border-radius: 999px; font-size: .95rem; }
 .topbar nav a:hover { color: #fff; text-decoration: none; background: rgb(255 255 255 / 8%); }
 .topbar nav a.active { color: var(--accent-ink); background: var(--accent); }
-.footer { text-align: center; padding: 1.5rem; }
 
 /* ---------- Сторінки ---------- */
 .page { padding: 1.5rem clamp(1rem, 4vw, 2.5rem); max-width: 1280px; width: 100%; margin: 0 auto; }
@@ -232,7 +231,11 @@ a.th-sort--pro:hover { color: var(--text); }
 /* однакова ширина плашок (B+ і C+ ширші за інші — колонка описів «стрибала», GUEST-UI-11) */
 .level-card .badge { width: 1.4em; min-width: 0; box-sizing: content-box; flex: none; }
 .level-card > div { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-.level-card h2 { font-size: 1rem; margin: 0 0 .25rem; }
+.level-card h2, .page .level-card h2 { font-size: 1rem; margin: 0 0 .25rem; }
+.level-card .badge { font-size: 1.2rem; }
+.bot-cmds { margin-top: 1rem; }
+.levels-how { padding: 0 1rem; }
+.levels-how li { margin: .5rem 0; }
 .level-card p { margin: 0; }
 table.sources { width: 100%; border-collapse: collapse; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .sources th, .sources td { text-align: left; padding: .6rem .9rem; border-bottom: 1px solid var(--line); vertical-align: top; }
