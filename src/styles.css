@@ -635,7 +635,14 @@ td.right { text-align: right; }
 .hero__mini { display: none; border: 0; padding: 0; background: none; cursor: zoom-in; }
 .hero__cta { flex-basis: 100%; margin: .2rem 0 0; }
 .card-lightbox { display: grid; gap: 1rem; justify-items: center; }
-.card-lightbox .card-canvas { max-height: 78vh; width: auto; max-width: 100%; filter: drop-shadow(0 12px 28px rgb(0 0 0 / 30%)); }
+.card-lightbox .card-canvas { max-height: 62vh; width: auto; max-width: 100%; filter: drop-shadow(0 12px 28px rgb(0 0 0 / 30%)); }
+.share-preview { display: block; max-height: 62vh; max-width: 100%; width: auto; border-radius: 14px; box-shadow: 0 12px 28px rgb(0 0 0 / 25%); }
+.share-preview--post { aspect-ratio: 1080 / 1350; }
+.share-preview--story { aspect-ratio: 1080 / 1920; }
+div.share-preview { height: 62vh; max-width: 90vw; }
+.share-actions, .share-nets { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+.share-nets .btn { font-weight: 500; }
+.card-lightbox .hint { margin: 0; text-align: center; max-width: 42ch; }
 .card-editor { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .card-editor__preview { background: #0f1b26; border-radius: 12px; padding: .8rem; }
 .card-editor__pos { display: grid; gap: .5rem; align-self: stretch; } /* на всю ширину колонки — довші повзунки (CARD-14) */

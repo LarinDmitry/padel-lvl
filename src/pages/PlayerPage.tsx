@@ -668,7 +668,7 @@ export function PlayerPage({ id }: { id: string }) {
       {notifyOpen && <NotifyModal onClose={() => setNotifyOpen(false)} />}
 
       {cardOpen && cardData && (
-        <CardLightbox data={cardData} surname={player.full_name} isOwner={isOwner} onClose={() => setCardOpen(false)} />
+        <CardLightbox data={cardData} surname={player.full_name} playerId={player.id} isOwner={isOwner} onClose={() => setCardOpen(false)} />
       )}
       {cardEditing && (
         <CardEditor

@@ -33,6 +33,7 @@ export type EventName =
   | 'card_open' // відкрили вікно картки гравця
   | 'card_save' // зберегли (оновили) картку
   | 'card_view' // відкрили чужу/свою картку на весь екран
+  | 'card_share' // поділилися карткою ({ch, format}) — #9
   | 'rate_request_share' // поділилися проханням оцінити ({via})
   | 'rate_request_open' // відкрили посилання-прохання
   | 'rate_request_login' // увійшли з посилання-прохання
@@ -61,10 +62,13 @@ export function trackPageView(route: Route) {
   if (key === lastView) return;
   lastView = key;
   const props: Record<string, string | null> = { route: route.name, from: lastRoute };
-  // перехід з повідомлення бота: ?from=tg, з прогнозу матчу — ?from=match (прибираємо з адреси після першого перегляду)
+  // перехід з повідомлення бота: ?from=tg, з прогнозу матчу — ?from=match, з картки — ?from=card (прибираємо з адреси після першого перегляду)
   const fromParam = new URLSearchParams(location.search).get('from');
-  if (!lastRoute && (fromParam === 'tg' || fromParam === 'match')) {
+  // з поділеної картки: ?from=card&ch=tg|wa|story|… — з якої мережі прийшли (#9)
+  if (!lastRoute && (fromParam === 'tg' || fromParam === 'match' || fromParam === 'card')) {
     props.from = fromParam;
+    const ch = new URLSearchParams(location.search).get('ch');
+    if (fromParam === 'card' && ch && /^[a-z_]{1,12}$/.test(ch)) props.ch = ch;
     history.replaceState(null, '', location.pathname + location.hash);
   }
   if (route.name === 'player') props.player = route.id;

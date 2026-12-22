@@ -1042,6 +1042,21 @@ export interface BotStats {
   chats: BotChat[];
 }
 
+/** «Поділитися карткою» (#9): скільки поділилися й скільки прийшло за посиланнями з карток, по каналах. */
+export interface CardShareStats {
+  shares: number;
+  visits: number;
+  visitors: number;
+  channels: { ch: string; shares: number; visits: number; visitors: number }[];
+  formats: { format: string; shares: number }[];
+}
+
+export async function getCardShareStats(days: number, internal: boolean): Promise<CardShareStats> {
+  const { data, error } = await db().rpc('card_share_stats', { p_days: days, p_internal: internal });
+  fail(error);
+  return data as CardShareStats;
+}
+
 export async function getBotStats(days: number): Promise<BotStats> {
   const { data, error } = await db().rpc('bot_stats', { p_days: days });
   fail(error);

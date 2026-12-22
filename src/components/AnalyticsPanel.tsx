@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getAnalytics, getBotStats, type AnalyticsSummary, type AnalyticsDay, type BotStats } from '../lib/api';
+import { getAnalytics, getBotStats, getCardShareStats, type AnalyticsSummary, type AnalyticsDay, type BotStats, type CardShareStats } from '../lib/api';
 import { href } from '../lib/router';
 import { fmtNum } from '../lib/format';
 
@@ -37,6 +37,7 @@ const ACTION_LABELS: Record<string, string> = {
   card_open: 'Відкрили вікно картки',
   card_save: 'Зберегли картку',
   card_view: 'Переглянули картку',
+  card_share: 'Поділилися карткою',
   rate_request_share: 'Попросили оцінку',
   rate_request_open: 'Відкрили прохання оцінити',
   rate_request_login: 'Увійшли з прохання',
@@ -124,6 +125,7 @@ export function AnalyticsPanel() {
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Завантаження…</p>}
       {data && <Report data={data} />}
+      <CardShareBlock days={days} internal={internal} />
       <BotBlock days={days} />
     </section>
   );
@@ -451,6 +453,78 @@ function BotBlock({ days }: { days: number }) {
             ))}
           . Список усіх груп і блокування — «Суперадмін → Бот».
         </p>
+      )}
+    </>
+  );
+}
+
+/** Канали «Поділитися карткою»: мережа, спосіб або формат картинки з QR (#9). */
+const SHARE_CH: Record<string, string> = {
+  share: 'Меню «Поділитися» (телефон)',
+  download: 'Завантажили картинку',
+  copy_img: 'Скопіювали картинку',
+  copy: 'Скопіювали посилання',
+  tg: 'Telegram',
+  wa: 'WhatsApp',
+  vb: 'Viber',
+  th: 'Threads',
+  fb: 'Facebook',
+  x: 'X',
+  post: 'QR на пості',
+  story: 'QR у сторіс',
+};
+const SHARE_FORMAT: Record<string, string> = { card: 'картка', post: 'пост 4:5', story: 'сторіс 9:16' };
+
+function CardShareBlock({ days, internal }: { days: number; internal: boolean }) {
+  const [d, setD] = useState<CardShareStats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let stop = false;
+    setError(null);
+    getCardShareStats(days, internal)
+      .then((x) => !stop && setD(x))
+      .catch((e) => !stop && setError((e as Error).message));
+    return () => {
+      stop = true;
+    };
+  }, [days, internal]);
+  const n = (v: number) => v.toLocaleString('uk-UA');
+  return (
+    <>
+      <h3>Поділилися картками</h3>
+      {error && <p className="error small">{error}</p>}
+      {!d && !error && <p className="muted small">Завантаження…</p>}
+      {d && (
+        <>
+          <div className="stat-tiles">
+            <Tile label="Поділилися" value={n(d.shares)} note={d.formats.length ? d.formats.map((f) => `${SHARE_FORMAT[f.format] ?? f.format} ${n(f.shares)}`).join(' · ') : 'за період'} />
+            <Tile label="Переходів з карток" value={n(d.visits)} note={`відвідувачів ${n(d.visitors)}`} />
+          </div>
+          {d.channels.length > 0 ? (
+            <table className="players stats-table bot-cmds">
+              <thead>
+                <tr>
+                  <th>Канал</th>
+                  <th className="right">Поділилися</th>
+                  <th className="right">Переходів</th>
+                  <th className="right">Відвідувачів</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.channels.map((c) => (
+                  <tr key={c.ch}>
+                    <td>{SHARE_CH[c.ch] ?? c.ch}</td>
+                    <td className="right">{n(c.shares)}</td>
+                    <td className="right">{n(c.visits)}</td>
+                    <td className="right">{n(c.visitors)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted small">Ще ніхто не ділився карткою.</p>
+          )}
+        </>
       )}
     </>
   );

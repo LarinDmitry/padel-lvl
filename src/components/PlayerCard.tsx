@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '../lib/analytics';
 import { getCardPreview, savePlayerCard, type CardPreview, type PlayerCardRow } from '../lib/api';
 import { CARD_H, CARD_W, drawCard, preloadCard, type CardData } from '../lib/card';
+import { FORMATS, fileName, networkLinks, profileShareUrl, renderShare, shareCaption, toPng, type ShareChannel, type ShareFormat } from '../lib/cardShare';
 import { fmtDate, pluralVotes } from '../lib/format';
 import { href } from '../lib/router';
 import { Modal } from './Modal';
@@ -58,13 +59,128 @@ export function CardCanvas({ data, className, label }: { data: CardData; classNa
   );
 }
 
-/** Картка на весь екран. Власнику — підказка про оновлення, іншим — «Хочу таку картку». */
-export function CardLightbox({ data, surname, isOwner, onClose }: { data: CardData; surname: string; isOwner: boolean; onClose: () => void }) {
+/** Картка на весь екран і «Поділитися» (#9): формат (картка / пост 4:5 / сторіс 9:16), системне меню, файл, буфер, мережі. */
+export function CardLightbox({ data, surname, playerId, isOwner, onClose }: { data: CardData; surname: string; playerId: string; isOwner: boolean; onClose: () => void }) {
   useEffect(() => track('card_view', { own: isOwner }), [isOwner]);
+  const [format, setFormat] = useState<ShareFormat>('card');
+  const [img, setImg] = useState<{ format: ShareFormat; blob: Blob; url: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const caption = shareCaption(data, isOwner, surname);
+  const touch = useMemo(() => matchMedia('(pointer: coarse)').matches, []);
+  const canCopyImg = !touch && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
+
+  // картинка обраного формату: малюємо один раз на формат
+  useEffect(() => {
+    let alive = true;
+    let url = '';
+    setError(null);
+    renderShare(data, format, playerId, isOwner)
+      .then(toPng)
+      .then((blob) => {
+        if (!alive) return;
+        url = URL.createObjectURL(blob);
+        setImg({ format, blob, url });
+      })
+      .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [data, format, playerId, isOwner]);
+
+  const ready = img?.format === format ? img : null;
+  const file = ready ? new File([ready.blob], fileName(surname, format), { type: 'image/png' }) : null;
+  const canShareFile = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+  const flash = (msg: string) => {
+    setDone(msg);
+    setTimeout(() => setDone(null), 2500);
+  };
+  const shared = (ch: ShareChannel) => track('card_share', { ch, format });
+
+  const shareSystem = async () => {
+    if (!file) return;
+    try {
+      await navigator.share({ files: [file], text: `${caption} ${profileShareUrl(playerId, 'share')}` });
+      shared('share');
+    } catch (e) {
+      if ((e as DOMException)?.name !== 'AbortError') setError('Не вдалося відкрити меню «Поділитися». Завантажте картинку й викладіть її вручну.');
+    }
+  };
+  const download = () => {
+    if (!ready || !file) return;
+    const a = document.createElement('a');
+    a.href = ready.url;
+    a.download = file.name;
+    a.click();
+    shared('download');
+  };
+  const copyImage = async () => {
+    if (!ready) return;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': ready.blob })]);
+      shared('copy_img');
+      flash('Картинку скопійовано');
+    } catch {
+      setError('Браузер не дав скопіювати картинку — завантажте її.');
+    }
+  };
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${caption} ${profileShareUrl(playerId, 'copy')}`);
+      shared('copy');
+      flash('Посилання скопійовано');
+    } catch {
+      setError('Браузер не дав скопіювати посилання.');
+    }
+  };
+
   return (
     <Modal title={`Картка гравця — ${surname}`} onClose={onClose}>
       <div className="card-lightbox">
-        <CardCanvas data={data} label={`Картка гравця ${surname}`} />
+        <div className="seg" role="tablist" aria-label="Формат картинки">
+          {FORMATS.map((f) => (
+            <button key={f.key} type="button" role="tab" aria-selected={format === f.key} className={format === f.key ? 'is-on' : undefined} onClick={() => setFormat(f.key)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {format === 'card' ? (
+          <CardCanvas data={data} label={`Картка гравця ${surname}`} />
+        ) : ready ? (
+          <img className={`share-preview share-preview--${format}`} src={ready.url} alt={`Картка гравця ${surname} — ${FORMATS.find((f) => f.key === format)!.label}`} />
+        ) : (
+          <div className={`share-preview share-preview--${format} card-canvas--loading`} aria-hidden="true" />
+        )}
+
+        <div className="share-actions">
+          {canShareFile && (
+            <button type="button" className="btn btn--primary" onClick={() => void shareSystem()}>
+              Поділитися…
+            </button>
+          )}
+          <button type="button" className={`btn${canShareFile ? '' : ' btn--primary'}`} onClick={download} disabled={!ready}>
+            Завантажити
+          </button>
+          {canCopyImg && (
+            <button type="button" className="btn" onClick={() => void copyImage()} disabled={!ready}>
+              Скопіювати картинку
+            </button>
+          )}
+          <button type="button" className="btn" onClick={() => void copyLink()}>
+            Скопіювати посилання
+          </button>
+        </div>
+        <div className="share-nets">
+          {networkLinks(playerId, caption).map((n) => (
+            <a key={n.ch} className="btn btn--sm" href={n.url} target="_blank" rel="noopener noreferrer" onClick={() => shared(n.ch)}>
+              {n.label}
+            </a>
+          ))}
+        </div>
+        {!canShareFile && <p className="hint small">Instagram і TikTok беруть картинку лише з телефона: завантажте сторіс і викладіть її звідти.</p>}
+        {done && <p className="ok small">✓ {done}</p>}
+        {error && <p className="error small">{error}</p>}
         {!isOwner && (
           <a className="btn btn--primary" href={href.pro()} data-from="card">
             Хочу таку картку
