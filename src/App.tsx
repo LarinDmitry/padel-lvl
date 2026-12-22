@@ -63,7 +63,7 @@ export function App() {
 
   return (
     <>
-      <header className="topbar">
+      <header className={`topbar${isAdmin ? ' topbar--admin' : ''}`}>
         <a href={href.players()} className="logo">
           <span className="logo__ball" aria-hidden />
           Padel<b>LVL</b>

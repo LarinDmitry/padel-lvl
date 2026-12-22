@@ -43,6 +43,8 @@ export function PlayerPage({ id }: { id: string }) {
   const [voting, setVoting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncErrors, setSyncErrors] = useState<string[]>([]);
+  // помилка оцінки — під кнопками оцінки, а не в «Інших сервісах» (RATE-API-02)
+  const [voteError, setVoteError] = useState<string | null>(null);
   const [audio, setAudio] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [card, setCard] = useState<PlayerCardRow | null>(null);
@@ -144,6 +146,7 @@ export function PlayerPage({ id }: { id: string }) {
   const doVote = async (level: number | null) => {
     setVoting(true);
     setError(null);
+    setVoteError(null);
     try {
       await castVote(player.id, level);
       setVote(level);
@@ -153,7 +156,7 @@ export function PlayerPage({ id }: { id: string }) {
       }
       await load();
     } catch (e) {
-      alertError(e);
+      setVoteError((e as Error).message);
     } finally {
       setVoting(false);
     }
@@ -190,7 +193,7 @@ export function PlayerPage({ id }: { id: string }) {
   if (!session) {
     voteBlock = (
       <div className="stack">
-        <p className="hint">Голосувати можуть лише зареєстровані гравці. Увійдіть через Telegram.</p>
+        <p className="hint">Оцінювати можуть лише зареєстровані гравці. Увійдіть через Telegram.</p>
         <TelegramLogin size="medium" />
       </div>
     );
@@ -481,6 +484,11 @@ export function PlayerPage({ id }: { id: string }) {
         <section className="card" id="vote">
           <h2>Ваша оцінка</h2>
           {voteBlock}
+          {voteError && (
+            <p className="error small" role="alert">
+              {voteError}
+            </p>
+          )}
 
           <h3>Розподіл оцінок</h3>
           <div className="bars">

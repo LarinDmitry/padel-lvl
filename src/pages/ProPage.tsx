@@ -5,22 +5,30 @@ import { checkOrder, getProPlans, paymentsEnabled, startPayment, type OrderStatu
 import { useAuth } from '../lib/auth';
 import { fmtDate } from '../lib/format';
 
-const FEATURES: Array<[string, boolean, boolean]> = [
-  ['Список гравців і пошук', true, true],
-  ['Рівень від системи та самооцінка', true, true],
-  ['Оцінка рівня гравця', true, true],
-  ['Оцінка навичок інших гравців і відгуки про них', true, true],
-  ['Запрошення гравця в Telegram', true, true],
-  ['Позначка системи: самооцінка сильно не збігається з рівнем', true, true],
-  ['Перевірка заявок на турнір списком', false, true],
-  ['Позначки адміністраторів (занижує / завищує рівень)', false, true],
-  ['Рейтинги Rankedin, УПФ, Racket ID, PADO, DropBall', false, true],
-  ['Хто саме й яку оцінку поставив', false, true],
-  ['Голос гравця', false, true],
-  ['Історія рівня гравця (графік)', false, true],
-  ['Самооцінка проти оцінок інших (графік)', false, true],
-  ['Радар навичок і порівняння з іншим гравцем', false, true],
-  ['Читання відгуків про гравців', false, true],
+// Що дає кожен план (PROPAGE-02). Значення — '✓', '—' або короткий текст. Адмін — адміністратор турнірів:
+// роль видає проєкт; Pro до неї не входить, але частина даних, потрібних для перевірки заявок, адміну відкрита.
+type Cell = string;
+const FEATURES: Array<[string, Cell, Cell, Cell]> = [
+  ['Список гравців, пошук, рівень від системи та самооцінка', '✓', '✓', '✓'],
+  ['Оцінка рівня й навичок інших гравців, відгуки', '✓', '✓', 'оцінка рівня важить удвічі'],
+  ['Запрошення гравця й прохання оцінити вас у Telegram', '✓', '✓', '✓'],
+  ['Позначка системи: самооцінка сильно не збігається з рівнем', '✓', '✓', '✓'],
+  ['Перегляди вашого профілю', 'число за тиждень', '7 і 30 днів, графік', 'як Free'],
+  ['Пошук партнера', '3 гравці раз на день', '5 за системою + 5 за самооцінкою, розбір пари', 'як Free'],
+  ['Популярні гравці (топ-3 за переглядами в кожній категорії)', '—', '✓', '—'],
+  ['Місце гравця в рейтингу категорії та області', 'лише своє', '✓', 'лише своє'],
+  ['Моя картка — картинка гравця для соцмереж', '—', '✓', '—'],
+  ['Перевірка заявок на турнір списком (на сайті й у боті)', '—', '✓', '—'],
+  ['Рейтинги Rankedin, УПФ, Racket ID, PADO, DropBall', '—', '✓', '—'],
+  ['Хто саме й яку оцінку поставив', '—', '✓', '—'],
+  ['Голос гравця', '—', '✓', '—'],
+  ['Історія рівня гравця (графік)', '—', '✓', '—'],
+  ['Самооцінка проти оцінок інших (графік)', '—', '✓', '—'],
+  ['Навички: радар, порівняння з іншим гравцем і з середнім категорії', '—', '✓', '—'],
+  ['Читання відгуків про гравців', '—', '✓', '✓'],
+  ['Позначки адміністраторів (занижує / завищує рівень)', '—', 'бачить', 'бачить і ставить'],
+  ['Редагування посилань на рейтинги будь-якого гравця', '—', '—', '✓'],
+  ['Модерація відгуків', '—', '—', '✓'],
 ];
 
 const STATUS_TEXT: Record<string, string> = {
@@ -44,6 +52,8 @@ export function ProPage({ order }: { order?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<OrderStatus | null>(null);
+  // замовлення з адреси не вдалося перевірити (не знайдено чи сервіс оплати недоступний) — PROPAGE-04
+  const [orderError, setOrderError] = useState(false);
 
   useEffect(() => {
     getProPlans().then(setPlans).catch(() => setPlans([]));
@@ -63,7 +73,7 @@ export function ProPage({ order }: { order?: string }) {
         if (st.status === 'success') return void refresh();
         if (['failure', 'expired', 'reversed', 'error'].includes(st.status)) return;
       } catch (e) {
-        if (!stop) setError((e as Error).message);
+        if (!stop) setOrderError(true);
         return;
       }
       if (++tries < 20 && !stop) setTimeout(tick, 3000);
@@ -108,8 +118,9 @@ export function ProPage({ order }: { order?: string }) {
     <div className="page narrow">
       <h1>Підписка Pro</h1>
       <p>
-        Free дає основне: рівень від системи, самооцінку та оцінювання. Pro відкриває всі зібрані дані про гравця, щоб
-        організатор турніру міг швидко перевірити заявку.
+        Free дає основне: рівень від системи, самооцінку та оцінювання. Pro відкриває всі зібрані дані про гравців — для
+        гравця це пошук партнера, популярні гравці, перегляди профілю й картка, для організатора турніру — перевірка заявок,
+        рейтинги з інших сервісів і хто як оцінив. Адміністратор турнірів — окрема роль, її видає проєкт.
       </p>
 
       <div className="table-scroll">
@@ -119,14 +130,18 @@ export function ProPage({ order }: { order?: string }) {
             <th>Можливість</th>
             <th>Free</th>
             <th>Pro</th>
+            <th title="Адміністратор турнірів">Адмін</th>
           </tr>
         </thead>
         <tbody>
-          {FEATURES.map(([name, free, pro]) => (
+          {FEATURES.map(([name, free, pro, admin]) => (
             <tr key={name}>
               <td>{name}</td>
-              <td className="center">{free ? '✓' : '—'}</td>
-              <td className="center">{pro ? '✓' : '—'}</td>
+              {[free, pro, admin].map((v, i) => (
+                <td key={i} className={`center${v.length > 1 ? ' small' : ''}`}>
+                  {v}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -136,11 +151,36 @@ export function ProPage({ order }: { order?: string }) {
       <div className="card pro-box">
         {!session ? (
           <>
-            <p>Щоб оформити Pro, увійдіть через Telegram.</p>
+            {plans.length > 0 && (
+              <div className="tariffs">
+                {plans.map((p) => (
+                  <div key={p.code} className={`tariff${p.code === 'year' ? ' tariff--best' : ''}`}>
+                    <b>{p.title}</b>
+                    <span className="tariff__price">{uah(p.amount)}</span>
+                    <span className="muted small">{p.days} днів</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p>
+              {order
+                ? 'Щоб побачити стан оплати й оформити Pro, увійдіть через Telegram.'
+                : 'Щоб оформити Pro, увійдіть через Telegram — оплата після входу.'}
+            </p>
             <TelegramLogin />
           </>
         ) : (
           <>
+            {orderError && !orderStatus && (
+              <p className="hint">
+                <b>Не вдалося знайти це замовлення.</b>{' '}
+                {isPro ? 'Ваш Pro діє — з ним усе гаразд. ' : ''}Якщо ви оплатили, а Pro не з'явився, напишіть нам у Telegram{' '}
+                <a href="https://t.me/larin_dmytro" target="_blank" rel="noopener noreferrer">
+                  @larin_dmytro
+                </a>{' '}
+                — розберемося.
+              </p>
+            )}
             {orderStatus && (
               <p className={orderStatus.status === 'success' ? 'ok' : orderStatus.status === 'failure' || orderStatus.status === 'error' ? 'error' : 'hint'}>
                 <b>{STATUS_TEXT[orderStatus.status] ?? orderStatus.status}</b>

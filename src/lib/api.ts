@@ -22,12 +22,20 @@ import {
 
 const db = () => getSupabase();
 
+export const NETWORK_ERROR = "Немає зв'язку з сервером. Перевірте інтернет і спробуйте ще раз.";
+
+/** Помилка запиту → зрозумілий текст українською (RATE-API-04): без англійських технічних повідомлень і адреси сервера. */
 function fail(error: { code?: string; message: string } | null): void {
   if (!error) return;
+  const msg = error.message ?? '';
   if (error.code === '23505') throw new Error('Гравець з таким Telegram уже є в базі');
   if (error.code === '23514') throw new Error('Перевірте поля: якесь значення не пройшло перевірку');
   if (error.code === '42501') throw new Error('Недостатньо прав для цієї дії');
-  throw new Error(error.message);
+  if (/failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(msg)) throw new Error(NETWORK_ERROR);
+  if (error.code === '57014' || /statement timeout/i.test(msg)) throw new Error('Сервер зараз перевантажений — спробуйте ще раз за хвилину.');
+  // повідомлення бази з наших перевірок — українською; решта (англійські технічні) — загальний текст
+  if (!/[А-Яа-яІіЇїЄєҐґ]/.test(msg)) throw new Error('Сервер тимчасово не відповідає — спробуйте ще раз.');
+  throw new Error(msg);
 }
 
 function normStats(s: PlayerStats): PlayerStats {

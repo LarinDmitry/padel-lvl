@@ -93,7 +93,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
       : isOwner
         ? ownPlayerLinks(player.id)
         : !player.owner_id && uid && player.created_by === uid
-          ? Promise.resolve(null)
+          ? adminPlayerLinks(player.id) // автор гравця без власника (PROFILE-EDIT-01): бачить, що вже вказано
           : null;
     if (!load) return;
     load
