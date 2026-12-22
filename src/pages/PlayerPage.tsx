@@ -446,7 +446,7 @@ export function PlayerPage({ id }: { id: string }) {
                 isOwner && (
                   <a className="btn btn--icon btn--locked" href={href.pro()} data-from="card" title="Моя картка — доступна в Pro" aria-label="Моя картка — доступна в Pro">
                     <Icon name="card" />
-                    <Icon name="lock" className="btn__lock" />
+                    <span className="pro-tag btn__pro" aria-hidden="true">PRO</span>
                   </a>
                 )
               )}
@@ -807,12 +807,6 @@ const ICONS: Record<string, JSX.Element> = {
     <>
       <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
       <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-    </>
-  ),
-  lock: (
-    <>
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </>
   ),
 };

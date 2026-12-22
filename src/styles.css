@@ -154,8 +154,9 @@ a.th-sort--pro:hover { color: var(--text); }
 .hero__id h1 { overflow-wrap: break-word; hyphens: auto; }
 .hero__actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: .4rem; margin: .2rem 0; flex: none; }
 .btn--icon { width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; position: relative; flex: none; }
-.btn--locked { opacity: .7; }
-.btn__lock { position: absolute; right: 2px; bottom: 2px; width: 13px; height: 13px; background: var(--card); border-radius: 50%; padding: 1px; }
+.btn--locked { background: #eef1f3; border-color: #dde2e6; color: #a3adb5; box-shadow: none; } /* недоступно без Pro — сіра, «вимкнена» */
+.btn--locked:hover { color: #8b969f; }
+.pro-tag.btn__pro { position: absolute; right: -5px; bottom: -5px; margin: 0; font-size: .44rem; letter-spacing: .02em; padding: 1px 3px; border-radius: 3px; line-height: 1.2; pointer-events: none; }
 .hero__actions:empty { display: none; }
 .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1rem; margin-top: 1rem; }
