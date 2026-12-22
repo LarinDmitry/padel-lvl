@@ -4,7 +4,7 @@ import { SENTRY_DSN } from '../config';
 // щоб не сповільнювати відкриття сайту. Особисті дані не надсилаються (dataCollection),
 // дані входу через Telegram вирізаються з адрес.
 
-type SentryModule = typeof import('@sentry/react');
+type SentryModule = typeof import('./sentry-sdk');
 let sentry: SentryModule | null = null;
 const early: unknown[] = [];
 let role = 'guest';
@@ -19,7 +19,7 @@ export function initSentry() {
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
   const start = () =>
-    import('@sentry/react').then((S) => {
+    import('./sentry-sdk').then((S) => {
       S.init({
         dsn: SENTRY_DSN,
         environment: location.hostname === 'larindmitry.github.io' ? 'production' : location.hostname,
