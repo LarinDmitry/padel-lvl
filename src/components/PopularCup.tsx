@@ -8,7 +8,7 @@ const METAL: Record<1 | 2 | 3, { light: string; base: string; dark: string; ink:
   3: { light: '#f3c49a', base: '#cd7f32', dark: '#86501c', ink: '#4a2a0c', name: 'бронза' },
 };
 
-export function cupTitle(b: PopularBadge) {
+function cupTitle(b: PopularBadge) {
   return `Топ-${b.place} популярних у категорії ${b.letter} за тиждень`;
 }
 
@@ -52,7 +52,7 @@ export function PopularCup({ playerId, size = 20 }: { playerId: string; size?: n
   );
 }
 
-export function usePopularBadges() {
+function usePopularBadges() {
   const [map, setMap] = useState<Map<string, PopularBadge> | null>(null);
   useEffect(() => {
     let alive = true;

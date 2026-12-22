@@ -11,7 +11,7 @@ import { regionShort } from '../lib/regions';
 import { href } from '../lib/router';
 import type { Skills } from '../lib/skills';
 import { telegramUrl } from '../lib/telegram';
-// Chart.js вантажиться лише тоді, коли відкрито розбір пари
+// радар вантажиться лише тоді, коли відкрито розбір пари
 const RadarChart = lazy(() => import('../components/charts/RadarChart').then((m) => ({ default: m.RadarChart })));
 
 /**

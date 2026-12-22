@@ -5,7 +5,7 @@ import { getMyPlayer, getProfile } from './api';
 import { getSupabase } from './supabase';
 import { isProActive, type Player, type Profile } from './types';
 
-export interface TelegramAuthData {
+interface TelegramAuthData {
   id: number;
   first_name?: string;
   last_name?: string;

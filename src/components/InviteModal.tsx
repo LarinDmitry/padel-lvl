@@ -6,7 +6,7 @@ import type { Player } from '../lib/types';
 import { Modal } from './Modal';
 
 /** Повна адреса сторінки-запрошення: гість бачить свій профіль і кнопку входу через Telegram. */
-export const inviteUrl = (playerId: string) => `${location.origin}${location.pathname}${href.invite(playerId)}`;
+const inviteUrl = (playerId: string) => `${location.origin}${location.pathname}${href.invite(playerId)}`;
 
 export function InviteModal({ player, onClose }: { player: Player; onClose: () => void }) {
   const url = inviteUrl(player.id);

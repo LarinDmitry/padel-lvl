@@ -13,10 +13,8 @@
     "@fontsource/oswald": "^5.3.1",
     "@sentry/browser": "^11.28.0",
     "@supabase/supabase-js": "^2.45.0",
-    "chart.js": "^4.6.3",
     "qrcode-generator": "^1.5.2",
     "react": "^18.3.1",
-    "react-chartjs-2": "^5.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {

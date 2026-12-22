@@ -454,10 +454,18 @@ td.right { text-align: right; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--navy); text-decoration: underline; cursor: pointer; }
 
-/* ---------- 18.12: підсвічування рядків з позначками, радар Chart.js, відступи навичок ---------- */
+/* ---------- 18.12: підсвічування рядків з позначками, радар, відступи навичок ---------- */
 .players tbody tr.row--flagged, .players tbody tr.row--flagged .player-cell { background: #fcf1f1; } /* ≈ 6% червоного на білому, непрозоро — для sticky-колонки */
 .players tbody tr.row--flagged:hover, .players tbody tr.row--flagged:hover .player-cell { background: #f9e7e7; }
 .radar-canvas { position: relative; width: 100%; max-width: 440px; margin: 0 auto; }
+.radar-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.radar-svg__ring { fill: none; stroke: #e3e8ec; stroke-width: 1; }
+.radar-svg__tick rect { fill: rgb(255 255 255 / 80%); }
+.radar-svg__tick text { font-size: 11px; fill: #5c6873; text-anchor: middle; }
+.radar-svg__label { font-size: 14.5px; font-weight: 600; fill: #14202b; }
+.radar-legend { list-style: none; margin: .4rem 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1rem; font-size: .8rem; color: #14202b; }
+.radar-legend li { display: flex; align-items: center; gap: .4rem; }
+.radar-legend i { width: 12px; height: 12px; border-width: 2px; box-sizing: border-box; }
 .skills-rate { margin-top: 1.1rem; padding-top: .9rem; border-top: 1px solid var(--line); }
 .flag-admins { list-style: none; margin: .35rem 0 0; padding: 0; font-size: .85rem; display: grid; gap: .2rem; }
 .flag-admins .linklike { margin-left: .5rem; font-size: .85rem; }

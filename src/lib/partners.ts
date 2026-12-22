@@ -5,7 +5,7 @@
 import { SKILLS, type SkillKey, type Skills } from './skills';
 
 /** Пороги (шкала навичок 1–10). */
-export const PAIR_RULES = {
+const PAIR_RULES = {
   /** різниця між гравцями, з якої один «помітно сильніший» */
   GAP: 2,
   /** середнє пари, з якого навичка — спільний козир */
@@ -118,7 +118,7 @@ const NOM: Record<SkillKey, string> = {
   mental: 'психологія',
 };
 
-export interface PairSummary {
+interface PairSummary {
   /** середнє пари за кожною навичкою — для радара */
   pair: Skills;
   /** сильні сторони пари: дві найвищі навички за середнім пари (обіцяно в описі Pro, PARTNERS-04) */

@@ -20,7 +20,7 @@ function sid(): string {
   }
 }
 
-export type EventName =
+type EventName =
   | 'page_view'
   | 'pro_cta' // клік на будь-яке посилання на сторінку Pro
   | 'pay_start' // натиснули «Оплатити» на сторінці Pro

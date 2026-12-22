@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { href } from '../lib/router';
 
 /** Мережева помилка (немає інтернету, сервер недоступний) — на відміну від помилки самої бази. */
-export const isNetworkError = (msg: string) => /failed to fetch|networkerror|load failed|network request failed|Немає зв'язку з сервером/i.test(msg);
+const isNetworkError = (msg: string) => /failed to fetch|networkerror|load failed|network request failed|Немає зв'язку з сервером/i.test(msg);
 
 /**
  * Дані сторінки не завантажилися (запит до бази впав) — зрозуміле повідомлення й кнопка «Оновити сторінку»

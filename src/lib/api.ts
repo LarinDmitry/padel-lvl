@@ -22,7 +22,7 @@ import {
 
 const db = () => getSupabase();
 
-export const NETWORK_ERROR = "Немає зв'язку з сервером. Перевірте інтернет і спробуйте ще раз.";
+const NETWORK_ERROR = "Немає зв'язку з сервером. Перевірте інтернет і спробуйте ще раз.";
 
 /** Помилка запиту → зрозумілий текст українською (RATE-API-04): без англійських технічних повідомлень і адреси сервера. */
 function fail(error: { code?: string; message: string } | null): void {
@@ -878,7 +878,7 @@ export async function getProfileViews(playerId: string): Promise<ProfileViews> {
 
 // ============ «Попросити оцінку» через бота (доробка ідеї 6) ============
 
-export type BotInviteResult = { sent: true; card: boolean } | { sent: false; reason: 'blocked' | 'error'; message: string | null };
+type BotInviteResult = { sent: true; card: boolean } | { sent: false; reason: 'blocked' | 'error'; message: string | null };
 
 /** Бот надсилає власнику запрошення з кнопкою «Надіслати знайомому»; card — JPEG збереженої картки (якщо є). */
 export async function botInvite(playerId: string, card: Blob | null): Promise<BotInviteResult> {
@@ -941,7 +941,7 @@ export async function replaceCutout(playerId: string, webp: Blob): Promise<void>
 
 // ============ Тренери й клуби (#12) ============
 
-export interface Club {
+interface Club {
   id: number;
   name: string;
   city: string;

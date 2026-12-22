@@ -26,7 +26,7 @@ import type { Player, PlayerRow, Voter } from '../lib/types';
 import { BlurText } from './BlurText';
 import { HistoryChart } from './charts/HistoryChart';
 import type { RadarSeries } from './charts/RadarChart';
-// Chart.js (~60 КБ) вантажиться лише тоді, коли радар справді потрібен
+// радар вантажиться лише тоді, коли він справді потрібен
 const RadarChart = lazy(() => import('./charts/RadarChart').then((m) => ({ default: m.RadarChart })));
 import { StripPlot } from './charts/StripPlot';
 import { SkillsEditor } from './SkillsEditor';

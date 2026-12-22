@@ -42,9 +42,9 @@ export function isConfident(stats: PlayerStats): boolean {
 }
 
 /** На скільки рівнів самооцінка має розійтися із системою, щоб з'явилася помаранчева позначка. */
-export const MISMATCH_LEVELS = 2;
+const MISMATCH_LEVELS = 2;
 
-export interface SelfMismatch {
+interface SelfMismatch {
   self: number;
   /** Рівень системи, округлений до категорії. */
   system: number;

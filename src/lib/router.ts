@@ -41,7 +41,7 @@ function decode(s: string): string {
   }
 }
 
-export function parseRoute(hash: string): Route {
+function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '').split('?')[0];
   const [head, arg, arg2] = path.split('/');
   if (head === '' || head === 'players') return { name: 'players' };

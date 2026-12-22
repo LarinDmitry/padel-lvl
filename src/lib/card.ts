@@ -15,7 +15,7 @@ import type { SkillKey } from './skills';
 export const CARD_W = 1061;
 export const CARD_H = 1482;
 
-export type CardLetter = 'A' | 'B' | 'C' | 'D';
+type CardLetter = 'A' | 'B' | 'C' | 'D';
 
 /** Буква категорії за індексом рівня 1..9: D, D+ → D; C−…C+ → C; B−…B+ → B; A → A. */
 export function cardLetter(category: number): CardLetter {
@@ -88,7 +88,7 @@ export const CARD_STYLES: Record<CardLetter, CardStyle> = {
   },
 };
 
-export const CARD_SKILLS: { key: SkillKey; label: string }[] = [
+const CARD_SKILLS: { key: SkillKey; label: string }[] = [
   { key: 'attack', label: 'АТК' },
   { key: 'defense', label: 'ЗАХ' },
   { key: 'technique', label: 'ТЕХ' },

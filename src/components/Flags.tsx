@@ -8,13 +8,13 @@ import type { PlayerFlag } from '../lib/types';
 // Позначки адміністраторів складаються: публічно видно напрямок, скільки адміністраторів
 // позначили, і дату першої позначки, але не імена. Колір рахує база: 1–2 — жовта, від 3 — червона.
 
-export const RED_FROM_ADMINS = 3;
+const RED_FROM_ADMINS = 3;
 
-export const DIRECTION_LABEL: Record<PlayerFlag['direction'], string> = {
+const DIRECTION_LABEL: Record<PlayerFlag['direction'], string> = {
   under: 'Занижує свій рівень',
   over: 'Завищує свій рівень',
 };
-export const SEVERITY_LABEL: Record<PlayerFlag['severity'], string> = {
+const SEVERITY_LABEL: Record<PlayerFlag['severity'], string> = {
   yellow: 'Буває',
   red: 'Систематично',
 };
@@ -28,9 +28,9 @@ function whoMarked(f: PlayerFlag): string {
 }
 
 /** Щиток у кольорі позначки: «!» для однієї, число — якщо адміністраторів кілька. */
-export type ShieldColor = PlayerFlag['severity'] | 'orange';
+type ShieldColor = PlayerFlag['severity'] | 'orange';
 
-export function ShieldIcon({ severity, count = 1, size = 20 }: { severity: ShieldColor; count?: number; size?: number }) {
+function ShieldIcon({ severity, count = 1, size = 20 }: { severity: ShieldColor; count?: number; size?: number }) {
   return (
     <svg className={`shield shield--${severity}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <path d="M12 2 4 5v6.2c0 5 3.4 9.4 8 10.8 4.6-1.4 8-5.8 8-10.8V5l-8-3Z" />
@@ -46,15 +46,15 @@ export function ShieldIcon({ severity, count = 1, size = 20 }: { severity: Shiel
 }
 
 /** Найсерйозніша позначка: червона важливіша, далі — де більше адміністраторів. */
-export function worstFlag(flags: PlayerFlag[]): PlayerFlag | null {
+function worstFlag(flags: PlayerFlag[]): PlayerFlag | null {
   return [...flags].sort((a, b) => (a.severity === b.severity ? b.admins - a.admins : a.severity === 'red' ? -1 : 1))[0] ?? null;
 }
 
-export type Mismatch = { self: number; system: number };
+type Mismatch = { self: number; system: number };
 
 const code = (v: number) => levelByValue(v)?.code ?? '?';
-export const MISMATCH_TITLE = 'Самооцінка сильно не збігається з рівнем системи';
-export const mismatchDetails = (m: Mismatch) => `Самооцінка ${code(m.self)}, система ${code(m.system)}`;
+const MISMATCH_TITLE = 'Самооцінка сильно не збігається з рівнем системи';
+const mismatchDetails = (m: Mismatch) => `Самооцінка ${code(m.self)}, система ${code(m.system)}`;
 
 /**
  * Комірка таблиці. Помаранчевий щиток системи бачать усі; щиток адміністраторів приходить

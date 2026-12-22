@@ -13,7 +13,7 @@ interface Point {
 }
 
 /** Відновлює оцінку системи після кожної події журналу (останній голос кожного, хто голосує). */
-export function replayHistory(events: VoteEvent[]): Point[] {
+function replayHistory(events: VoteEvent[]): Point[] {
   const current = new Map<number, { level: number; admin: boolean }>();
   const points: Point[] = [];
   for (const e of events) {
@@ -51,7 +51,7 @@ const startOfDay = (t: number) => {
 };
 
 /** Одна точка на день: значення на кінець дня (остання зміна за день). */
-export function dailyHistory(points: Point[]): DayPoint[] {
+function dailyHistory(points: Point[]): DayPoint[] {
   const out: DayPoint[] = [];
   for (const p of points) {
     const day = startOfDay(p.at.getTime());

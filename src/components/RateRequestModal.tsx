@@ -9,7 +9,7 @@ import { Modal } from './Modal';
 import { cardFromRow } from './PlayerCard';
 
 /** Посилання-прохання: відкриває профіль з банером «просить оцінити». */
-export const rateUrl = (playerId: string) => `${location.origin}${location.pathname}${href.rate(playerId)}`;
+const rateUrl = (playerId: string) => `${location.origin}${location.pathname}${href.rate(playerId)}`;
 
 type BotState = { s: 'idle' | 'sending' | 'blocked' } | { s: 'sent'; card: boolean } | { s: 'error'; msg: string };
 

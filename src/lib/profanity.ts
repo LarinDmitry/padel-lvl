@@ -5,7 +5,7 @@
 const FROM = 'aeopcxykmth30@ёіїєґ';
 const TO = 'аеорсхукмтнзоаеииег';
 
-export function normalizeWord(w: string): string {
+function normalizeWord(w: string): string {
   let out = '';
   for (const ch of w.toLowerCase()) {
     const i = FROM.indexOf(ch);

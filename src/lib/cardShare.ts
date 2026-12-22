@@ -22,7 +22,7 @@ export function profileShareUrl(playerId: string, ch: ShareChannel): string {
 }
 
 /** Адреса сайту для підпису на картинці: «larindmitry.github.io/padel-lvl». */
-export const siteLabel = () => `${location.host}${location.pathname}`.replace(/\/$/, '');
+const siteLabel = () => `${location.host}${location.pathname}`.replace(/\/$/, '');
 
 /** Підпис-заготовка: «Мій рівень у паделі — B, 82 бали. Оціни мене й дізнайся свій: …» */
 export function shareCaption(d: CardData, own: boolean, surname: string): string {

@@ -21,7 +21,7 @@ export const FULL_NAME_MAX = 120;
 export const normalizeName = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ');
 
 /** Чи має ім'я вигляд «Прізвище Ім'я». */
-export const isValidFullName = (s: string) => FULL_NAME_RE.test(normalizeName(s));
+const isValidFullName = (s: string) => FULL_NAME_RE.test(normalizeName(s));
 
 /** Пояснення, що не так з ім'ям, або null. Кирилиця й латиниця в одному слові — підміна літер, «Т Н» — не ім'я (PROFILE-NEW-08/11). */
 export function fullNameProblem(s: string): string | null {
@@ -35,7 +35,7 @@ export function fullNameProblem(s: string): string | null {
   return null;
 }
 
-export const FULL_NAME_HINT = "Вкажіть прізвище та ім'я через пробіл, напр. «Петренко Іван»";
+const FULL_NAME_HINT = "Вкажіть прізвище та ім'я через пробіл, напр. «Петренко Іван»";
 
 /** Ім'я з Telegram приходить як «Ім'я Прізвище»: для підказки у формі міняємо слова місцями. */
 export function surnameFirst(telegramName: string): string {

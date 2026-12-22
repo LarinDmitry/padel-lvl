@@ -1,6 +1,6 @@
 // Шкала турнирних категорій. Індекс (1..9) зберігається в базі, літера показується в інтерфейсі.
 
-export interface Level {
+interface Level {
   value: number;
   code: string;
   title: string;
@@ -64,8 +64,8 @@ export const LEVELS: Level[] = [
   },
 ];
 
-export const MIN_LEVEL = LEVELS[0].value;
-export const MAX_LEVEL = LEVELS[LEVELS.length - 1].value;
+const MIN_LEVEL = LEVELS[0].value;
+const MAX_LEVEL = LEVELS[LEVELS.length - 1].value;
 
 export function levelByValue(value: number | null | undefined): Level | null {
   if (value == null || Number.isNaN(value)) return null;
