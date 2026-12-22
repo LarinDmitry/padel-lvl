@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addAdmin, grantPro, listAdmins, listPro, removeAdmin, revokePro, type AdminEntry, type ProEntry } from '../lib/api';
 import { listOrders, paymentsEnabled, setPaymentsEnabled, type OrderEntry } from '../lib/api';
-import { botWebhook, sendRerateTest, type BotWebhookState } from '../lib/api';
+import { botLeaveChat, botUnblockChat, botWebhook, getBotStats, sendRerateTest, type BotChat, type BotWebhookState } from '../lib/api';
 import { addClub, addCoach, deleteClub, listClubs, removeCoach, updateClub, type ClubWithCoaches } from '../lib/api';
 import { REGIONS } from '../lib/regions';
 import { useAuth } from '../lib/auth';
@@ -60,6 +60,7 @@ export function SuperAdminPage() {
       {tab === 'bot' && (
         <>
           <BotSection />
+          <BotChatsSection />
           <MatchHelpSection />
           <RerateTestSection />
         </>
@@ -266,6 +267,156 @@ function BotSection() {
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+/** Групи з ботом: хто й наскільки користується; вивести бота й заблокувати групу. */
+function BotChatsSection() {
+  const [chats, setChats] = useState<BotChat[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<string | null>(null); // chat_id, для якого відкрито підтвердження
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const load = () =>
+    getBotStats(30)
+      .then((d) => setChats(d.chats))
+      .catch((e) => setError((e as Error).message));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const leave = async (c: BotChat) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await botLeaveChat(c.chat_id, reason);
+      setNote(
+        r.left
+          ? `Бот вийшов із «${c.title ?? 'без назви'}». Якщо його додадуть знову — одразу вийде.`
+          : `«${c.title ?? 'без назви'}» заблоковано${r.message ? ` (Telegram: ${r.message})` : ''}.`,
+      );
+      setLeaving(null);
+      setReason('');
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unblock = async (c: BotChat) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await botUnblockChat(c.chat_id);
+      setNote(`«${c.title ?? 'без назви'}» розблоковано: бот працюватиме, якщо його знову додадуть у групу.`);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="superadmin-section">
+      <h2>Групи з ботом</h2>
+      <p className="hint">
+        Активність — за 30 днів: команди /lvl, /check, /match і скільки різних людей їх надсилали. «Вивести» — бот виходить із групи, а
+        група блокується: якщо бота додадуть знову, він одразу вийде.
+      </p>
+      {error && <p className="error small">{error}</p>}
+      {note && <p className="ok small">{note}</p>}
+      {chats === null ? (
+        <p className="muted">Завантаження…</p>
+      ) : chats.length === 0 ? (
+        <p className="muted">Бота ще не додавали в групи.</p>
+      ) : (
+        <div className="table-scroll">
+          <table className="players stats-table">
+            <thead>
+              <tr>
+                <th>Група</th>
+                <th className="right">Учасників</th>
+                <th className="right">Команд</th>
+                <th className="right">Людей</th>
+                <th>Остання команда</th>
+                <th>Стан</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {chats.map((c) => (
+                <tr key={c.chat_id} className="no-hover">
+                  <td>
+                    {c.title ?? 'без назви'}
+                    <div className="muted small">додано {fmtDate(c.added_at, false)}</div>
+                  </td>
+                  <td className="right">{c.members ?? '—'}</td>
+                  <td className="right">
+                    {c.commands}
+                    {c.limits > 0 && <div className="muted small">ліміт: {c.limits}</div>}
+                  </td>
+                  <td className="right">{c.users}</td>
+                  <td>{c.last_at ? fmtDate(c.last_at) : '—'}</td>
+                  <td>
+                    {c.blocked ? (
+                      <span className="error small" title={c.blocked_reason ?? undefined}>
+                        заблоковано{c.blocked_reason ? `: ${c.blocked_reason}` : ''}
+                      </span>
+                    ) : c.removed ? (
+                      <span className="muted small">бота прибрали</span>
+                    ) : (
+                      <span className="ok small">бот у групі</span>
+                    )}
+                  </td>
+                  <td>
+                    {c.blocked ? (
+                      <button className="btn btn--sm" disabled={busy} onClick={() => unblock(c)}>
+                        Розблокувати
+                      </button>
+                    ) : leaving === c.chat_id ? (
+                      <div className="stack">
+                        <input
+                          value={reason}
+                          onChange={(e) => setReason(e.target.value)}
+                          placeholder="Причина (для себе)"
+                          maxLength={300}
+                          aria-label="Причина блокування"
+                        />
+                        <div className="row gap">
+                          <button className="btn btn--sm btn--danger" disabled={busy} onClick={() => leave(c)}>
+                            {busy ? 'Виводжу…' : 'Вивести й заблокувати'}
+                          </button>
+                          <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => setLeaving(null)}>
+                            Скасувати
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        className="btn btn--sm"
+                        disabled={busy}
+                        onClick={() => {
+                          setLeaving(c.chat_id);
+                          setReason('');
+                          setNote(null);
+                        }}
+                      >
+                        {c.removed ? 'Заблокувати' : 'Вивести бота'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

@@ -990,11 +990,39 @@ export async function removeCoach(clubId: number, playerId: string): Promise<voi
 
 // ============ Бот у чатах (#10) ============
 
+export interface BotChat {
+  chat_id: string;
+  title: string | null;
+  type: string;
+  added_at: string;
+  removed: boolean;
+  blocked: boolean;
+  blocked_reason: string | null;
+  members: number | null;
+  /** команд /lvl, /check, /match за період */
+  commands: number;
+  /** різних людей за період */
+  users: number;
+  /** відкинуто лімітом за період */
+  limits: number;
+  last_at: string | null;
+}
+
 export interface BotStats {
   groups_active: number;
   groups_total: number;
+  groups_new: number;
+  groups_left: number;
+  groups_blocked: number;
+  /** груп, де за період користувалися ботом */
+  groups_used: number;
+  /** сума учасників груп, де зараз є бот */
+  members_reach: number;
+  users: number;
+  users_private: number;
   commands: Array<{ cmd: string; chat: string | null; n: number; found: number }>;
-  chats: Array<{ title: string | null; added_at: string; removed: boolean; commands: number }>;
+  daily: Array<{ day: string; n: number }>;
+  chats: BotChat[];
 }
 
 export async function getBotStats(days: number): Promise<BotStats> {
@@ -1004,6 +1032,27 @@ export async function getBotStats(days: number): Promise<BotStats> {
 }
 
 /** Суперадмін: тестове нагадування про переоцінку собі в Telegram (кнопки нічого не змінюють). */
+/** Вивести бота з групи й заблокувати її: якщо бота додадуть знову, він одразу вийде. */
+export async function botLeaveChat(chatId: string, reason: string): Promise<{ left: boolean; message: string | null }> {
+  const { data, error } = await db().functions.invoke('bot-webhook', { body: { leave_chat: chatId, reason } });
+  if (error) {
+    let msg = 'Не вдалося звернутися до функції бота';
+    try {
+      msg = ((await (error as { context?: Response }).context?.json()) as { error?: string })?.error ?? msg;
+    } catch {
+      /* залишаємо загальне повідомлення */
+    }
+    throw new Error(msg);
+  }
+  return data as { left: boolean; message: string | null };
+}
+
+/** Зняти блокування групи (бот повернеться, лише якщо його знову додадуть). */
+export async function botUnblockChat(chatId: string): Promise<void> {
+  const { error } = await db().rpc('bot_chat_unblock', { p_chat: chatId });
+  fail(error);
+}
+
 export async function sendRerateTest(query: string): Promise<string> {
   const { data, error } = await db().functions.invoke('bot-webhook', { body: { rerate_test: query } });
   if (error) {

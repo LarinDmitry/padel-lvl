@@ -481,14 +481,25 @@ Deno.serve(async (req) => {
         if (member.chat.type === 'group' || member.chat.type === 'supergroup') {
           const inChat = status === 'member' || status === 'administrator';
           const was = member.old_chat_member?.status;
+          const joined = inChat && was !== 'member' && was !== 'administrator';
+          const { data: known } = await admin.from('bot_chats').select('blocked_at').eq('chat_id', member.chat.id).maybeSingle();
+          // заблокований суперадміном чат: бота додали знову — одразу виходимо, без привітання
+          if (inChat && known?.blocked_at) {
+            await tg('leaveChat', { chat_id: member.chat.id });
+            await admin.from('bot_chats').update({ removed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('chat_id', member.chat.id);
+            return json({ ok: true });
+          }
+          const count = joined ? await tg('getChatMemberCount', { chat_id: member.chat.id }) : null;
           await admin.from('bot_chats').upsert({
             chat_id: member.chat.id,
             type: member.chat.type,
             title: String(member.chat.title ?? '').slice(0, 200) || null,
             removed_at: inChat ? null : new Date().toISOString(),
             updated_at: new Date().toISOString(),
+            ...(joined ? { added_at: new Date().toISOString() } : {}),
+            ...(count?.ok ? { members: count.result, members_at: new Date().toISOString() } : {}),
           });
-          if (inChat && was !== 'member' && was !== 'administrator') {
+          if (joined) {
             await tg('sendMessage', { chat_id: member.chat.id, text: TEXT.group, link_preview_options: { is_disabled: true } });
           }
         }
@@ -510,6 +521,27 @@ Deno.serve(async (req) => {
       // в особистих текст без команди — це пошук гравця
       if (!head && isPrivate) cmd = 'lvl';
       if (!head && !isPrivate) return json({ ok: true });
+
+      // група: заблокована суперадміном — виходимо; заодно раз на добу оновлюємо назву й кількість учасників
+      if (!isPrivate) {
+        const { data: ch } = await admin.from('bot_chats').select('blocked_at, members_at').eq('chat_id', msg.chat.id).maybeSingle();
+        if (ch?.blocked_at) {
+          await tg('leaveChat', { chat_id: msg.chat.id });
+          await admin.from('bot_chats').update({ removed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('chat_id', msg.chat.id);
+          return json({ ok: true });
+        }
+        if (!ch || !ch.members_at || Date.now() - new Date(ch.members_at).getTime() > 86_400_000) {
+          const count = await tg('getChatMemberCount', { chat_id: msg.chat.id });
+          await admin.from('bot_chats').upsert({
+            chat_id: msg.chat.id,
+            type: chatType,
+            title: String(msg.chat.title ?? '').slice(0, 200) || null,
+            removed_at: null,
+            updated_at: new Date().toISOString(),
+            ...(count?.ok ? { members: count.result, members_at: new Date().toISOString() } : {}),
+          });
+        }
+      }
 
       const reply = (text: string, extra: Record<string, unknown> = {}) =>
         tg('sendMessage', {
@@ -717,6 +749,21 @@ Deno.serve(async (req) => {
 
     const { data: prof } = await admin.from('profiles').select('is_superadmin, telegram_id').eq('id', caller.user.id).single();
     if (!prof?.is_superadmin) return json({ error: 'Лише для суперадміністратора' }, 403);
+
+    // ---- вивести бота з чату й заблокувати чат (повторне додавання — бот одразу вийде) ----
+    if (body.leave_chat) {
+      const chatId = Number(body.leave_chat);
+      if (!Number.isSafeInteger(chatId) || chatId >= 0) return json({ error: 'Некоректний чат' }, 400);
+      const { data: ch } = await admin.from('bot_chats').select('chat_id').eq('chat_id', chatId).maybeSingle();
+      if (!ch) return json({ error: 'Чат не знайдено' }, 404);
+      const reason = String(body.reason ?? '').trim().slice(0, 300) || null;
+      await admin.from('bot_chats').update({ blocked_at: new Date().toISOString(), blocked_reason: reason, updated_at: new Date().toISOString() }).eq('chat_id', chatId);
+      const res = await tg('leaveChat', { chat_id: chatId });
+      // бота вже немає в чаті — теж гаразд: блокування збережено
+      const gone = res?.ok || /not a member|chat not found|kicked/i.test(res?.description ?? '');
+      if (gone) await admin.from('bot_chats').update({ removed_at: new Date().toISOString() }).eq('chat_id', chatId).is('removed_at', null);
+      return json({ left: !!res?.ok, blocked: true, message: res?.ok ? null : (res?.description ?? null) });
+    }
 
     // ---- тестове нагадування про переоцінку (#11): суперадміну в особисті, про вказаного гравця ----
     if (body.rerate_test) {

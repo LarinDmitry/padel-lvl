@@ -356,13 +356,27 @@ function BotBlock({ days }: { days: number }) {
     r.found += c.found;
     rows.set(key, r);
   }
+  // команди по днях (Київ), з нулями для днів без команд
+  const byDay = new Map(d.daily.map((x) => [x.day, x.n]));
+  const series: AnalyticsDay[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const day = new Date(Date.now() - i * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' });
+    series.push({ d: day } as AnalyticsDay);
+  }
+  const active = d.chats.filter((c) => !c.removed);
   return (
     <>
       <h3>Бот у чатах</h3>
       <div className="stat-tiles">
-        <Tile label="Груп з ботом зараз" value={n(d.groups_active)} />
-        <Tile label="Груп за весь час" value={n(d.groups_total)} />
+        <Tile label="Груп з ботом зараз" value={n(d.groups_active)} note={`усього було ${n(d.groups_total)}`} />
+        <Tile label="Користувалися ботом" value={n(d.groups_used)} note="груп за період" />
+        <Tile label="Нових груп" value={n(d.groups_new)} note={d.groups_left ? `вийшли з ${n(d.groups_left)}` : 'за період'} />
+        <Tile label="Учасників у групах" value={n(d.members_reach)} note="охоплення зараз" />
+        <Tile label="Людей писали боту" value={n(d.users)} note={`з них в особисті ${n(d.users_private)}`} />
+        {d.groups_blocked > 0 && <Tile label="Заблоковано груп" value={n(d.groups_blocked)} />}
       </div>
+      <p className="small muted">Команди /lvl, /check і /match по днях:</p>
+      <DailyBars days={series} pick={(x) => byDay.get(x.d) ?? 0} unit="команд бота" compact />
       {rows.size > 0 ? (
         <table className="players stats-table">
           <thead>
@@ -387,16 +401,19 @@ function BotBlock({ days }: { days: number }) {
       ) : (
         <p className="muted small">Команд бота за період ще не було.</p>
       )}
-      {d.chats.length > 0 && (
+      {active.length > 0 && (
         <p className="small muted">
-          Групи:{' '}
-          {d.chats.map((c, i) => (
-            <span key={i}>
-              {i > 0 && ', '}
-              {c.title ?? 'без назви'}
-              {c.removed ? ' (бота прибрали)' : ''} — {n(c.commands)}
-            </span>
-          ))}
+          Найактивніші групи:{' '}
+          {[...active]
+            .sort((a, b) => b.commands - a.commands)
+            .slice(0, 5)
+            .map((c, i) => (
+              <span key={c.chat_id}>
+                {i > 0 && ', '}
+                {c.title ?? 'без назви'} — {n(c.commands)}
+              </span>
+            ))}
+          . Список усіх груп і блокування — «Суперадмін → Бот».
         </p>
       )}
     </>
