@@ -54,24 +54,17 @@ export function CutoutAdmin(props: { playerId: string; surname: string; onChange
 
   if (!info) return error ? <section className="card"><p className="error">{error}</p></section> : null;
 
-  const status = info.manual_at
-    ? `замінено вручну ${new Date(info.manual_at).toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' })}`
-    : info.error
-      ? `помилка вирізання: ${info.error}`
-      : info.current
-        ? 'вирізано автоматично'
-        : info.pending
-          ? 'чекає на вирізання'
-          : 'немає';
-
   return (
     <section className="card cutout-admin">
       <h2>
         Вирізане фото <span className="tag">суперадмін</span>
       </h2>
       <p className="hint">
-        Використовується на картці гравця й на постері прогнозу матчу. Стан: <b>{status}</b>.
+        Використовується на картці гравця й на постері прогнозу матчу. Нове фото профілю гравця знову виріжеться автоматично й
+        замінить ручне.
       </p>
+      {info.error && <p className="error small">Помилка вирізання: {info.error}</p>}
+      {!info.error && !info.current && info.pending && <p className="hint">Чекає на вирізання.</p>}
 
       <div className="cutout-admin__row">
         <figure>
@@ -142,17 +135,6 @@ export function CutoutAdmin(props: { playerId: string; surname: string; onChange
       {done && <p className="hint">Готово: нове вирізане фото вже на картці й піде в наступні постери.</p>}
       {error && <p className="error">{error}</p>}
 
-      <details className="hint">
-        <summary>Як виправити в Photoshop</summary>
-        <ol>
-          <li>Завантажте фото профілю (або візьміть оригінал більшого розміру, якщо є).</li>
-          <li>«Вибрати об'єкт» або «Видалити фон», потім «Вибрати й маскувати» — підчистіть волосся й плечі.</li>
-          <li>Кадр — голова й плечі, як у поточного вирізаного фото.</li>
-          <li>Експорт: PNG із прозорістю («Файл → Експорт → Швидкий експорт у PNG»).</li>
-          <li>«Замінити вирізане фото…» → перевірте попередній перегляд → «Зберегти нове».</li>
-        </ol>
-        Нове фото профілю гравця знову виріжеться автоматично й замінить ручне.
-      </details>
     </section>
   );
 }

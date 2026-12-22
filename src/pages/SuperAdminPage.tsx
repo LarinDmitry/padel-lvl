@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { addAdmin, grantPro, listAdmins, listPro, removeAdmin, revokePro, type AdminEntry, type ProEntry } from '../lib/api';
 import { listOrders, paymentsEnabled, setPaymentsEnabled, type OrderEntry } from '../lib/api';
-import { botLeaveChat, botUnblockChat, botWebhook, getBotStats, sendRerateTest, type BotChat, type BotWebhookState } from '../lib/api';
+import { botLeaveChat, botUnblockChat, botWebhook, getBotStats, type BotChat, type BotWebhookState } from '../lib/api';
 import { addClub, addCoach, deleteClub, listClubs, removeCoach, updateClub, type ClubWithCoaches } from '../lib/api';
 import { REGIONS } from '../lib/regions';
 import { useAuth } from '../lib/auth';
 import { AnalyticsPanel } from '../components/AnalyticsPanel';
 import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
-import { reportError } from '../lib/sentry';
 import { normalizeTelegram } from '../lib/telegram';
 import { foldName } from '../lib/names';
 
@@ -18,7 +17,6 @@ const TABS = [
   { id: 'coaches', label: 'Тренери й клуби' },
   { id: 'pro', label: 'Pro й оплати' },
   { id: 'bot', label: 'Бот' },
-  { id: 'service', label: 'Фото й помилки' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -69,24 +67,6 @@ export function SuperAdminPage() {
           <BotSection />
           <BotChatsSection />
           <MatchHelpSection />
-          <RerateTestSection />
-        </>
-      )}
-      {tab === 'service' && (
-        <>
-          <section className="superadmin-section">
-            <h2>Помилки (Sentry)</h2>
-            <p className="hint">
-              Помилки JavaScript у користувачів автоматично потрапляють у{' '}
-              <a href="https://padel-lvl.sentry.io/issues/" target="_blank" rel="noreferrer">
-                Sentry
-              </a>
-              . Кнопка нижче надсилає тестову помилку, щоб перевірити, що все працює.
-            </p>
-            <button className="btn btn--sm" onClick={() => reportError(new Error('Тестова помилка з панелі суперадміна'))}>
-              Надіслати тестову помилку
-            </button>
-          </section>
         </>
       )}
     </div>
@@ -624,7 +604,7 @@ function PaymentsSection() {
     <section className="superadmin-section">
       <h2>Оплати</h2>
       <p className="hint">
-        monobank, разова покупка: 150 грн / 31 день, 1500 грн / 365 днів. Вмикайте, коли в секретах Supabase є MONO_TOKEN і
+        monobank, разова покупка; ціни — у таблиці pro_plans. Вмикайте, коли в секретах Supabase є MONO_TOKEN і
         перевірено тестову оплату.
       </p>
       <div className="row gap">
@@ -937,44 +917,5 @@ function ClubForm({
         </p>
       )}
     </form>
-  );
-}
-
-/** Тестове нагадування про переоцінку (#11): бот надсилає його вам в особисті про вказаного гравця. */
-function RerateTestSection() {
-  const [query, setQuery] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setResult(null);
-    try {
-      const name = await sendRerateTest(query.trim());
-      setResult(`Надіслано вам у Telegram: нагадування про ${name}.`);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section className="superadmin-section">
-      <h2>Тест: нагадування про переоцінку</h2>
-      <p className="hint">
-        Бот надішле вам в особисті таке саме повідомлення, як справжнє щотижневе нагадування, але про одного гравця. Кнопки «Без змін» і
-        «Не граємо» в тесті нічого не змінюють, «Переоцінити» відкриває профіль гравця.
-      </p>
-      <form className="card add-admin" onSubmit={send}>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Прізвище або @нік гравця" required />
-        <button type="submit" className="btn btn--primary" disabled={busy || !query.trim()}>
-          {busy ? 'Надсилаю…' : 'Надіслати мені'}
-        </button>
-      </form>
-      {result && <p className="notice">{result}</p>}
-      {error && <p className="error">{error}</p>}
-    </section>
   );
 }

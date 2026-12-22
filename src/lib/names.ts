@@ -8,7 +8,8 @@ const FULL_NAME_RE = new RegExp(`^${WORD} ${WORD}$`, 'u');
  * Для пошуку: малими, без апострофів (' ’ ʼ ‘ `), ё → е — «В'ячеслав», «Вʼячеслав», «В’ячеслав» і «Вячеслав» однакові.
  * У базі те саме робить колонка players.name_fold (міграція 045).
  */
-export const foldName = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/['’ʼ‘`]/g, '');
+// одне правило з пошуком у «Перевірці заявок» і в боті
+export { foldName } from '../../supabase/functions/bot-webhook/check-core';
 
 /** Найдовше ім'я, яке приймає база (міграція 001). */
 export const FULL_NAME_MAX = 120;

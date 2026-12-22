@@ -54,7 +54,7 @@ export async function prepareCutout(file: File): Promise<PreparedCutout> {
   return { blob, width: out.width, height: out.height };
 }
 
-/** Зберегти зображення за посиланням як PNG (Photoshop відкриває PNG без плагінів). */
+/** Зберегти зображення за посиланням як PNG — для ручного виправлення вирізаного фото в графічному редакторі. */
 export async function downloadAsPng(url: string, name: string): Promise<void> {
   const res = await fetch(url);
   if (!res.ok) throw new Error('Не вдалося завантажити зображення');

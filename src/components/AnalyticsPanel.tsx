@@ -115,6 +115,11 @@ export function AnalyticsPanel() {
       </div>
       <p className="hint">
         Відвідувач — окремий браузер (без cookie). Події зберігаються 60 днів. Оцінки, навички й відгуки рахуються з бази.
+        Помилки JavaScript у користувачів —{' '}
+        <a href="https://padel-lvl.sentry.io/issues/" target="_blank" rel="noreferrer">
+          у Sentry
+        </a>
+        .
       </p>
       {error && <p className="error">{error}</p>}
       {!data && !error && <p className="muted">Завантаження…</p>}

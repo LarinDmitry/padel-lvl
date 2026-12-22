@@ -92,8 +92,13 @@ Deno.serve(async (req) => {
 
     const { data: row } = await admin.from('player_pro').select('*').eq('player_id', player_id).maybeSingle();
     if (!row) return json({ ok: true, skipped: 'no links' });
-    if (!force && row.ext_updated_at && Date.now() - new Date(row.ext_updated_at).getTime() < 5 * 60 * 1000) {
-      return json({ ok: true, skipped: 'fresh' });
+    // не частіше разу на 5 хвилин (бережемо Rankedin і DropBall). Оновити позачергово (force) можуть адміни,
+    // а будь-хто — лише щойно змінене посилання, по якому даних ще немає (DEADCODE-10)
+    const fresh = row.ext_updated_at && Date.now() - new Date(row.ext_updated_at).getTime() < 5 * 60 * 1000;
+    if (fresh) {
+      const { data: me } = await admin.from('profiles').select('is_admin, is_superadmin').eq('id', userData.user.id).maybeSingle();
+      const newLink = (row.rankedin_id && !row.rankedin_name) || (row.dropball_url && row.dropball_rating == null);
+      if (!force || !(me?.is_admin || me?.is_superadmin || newLink)) return json({ ok: true, skipped: 'fresh' });
     }
 
     const patch: Record<string, unknown> = {};

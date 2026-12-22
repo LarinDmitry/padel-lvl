@@ -158,6 +158,7 @@ export async function saveLinks(playerId: string, links: PlayerLinks): Promise<v
 export async function syncPlayer(playerId: string, force = false): Promise<string[]> {
   const { data, error } = await db().functions.invoke('sync-player', { body: { player_id: playerId, force } });
   if (error) throw new Error('Не вдалося оновити рейтинги');
+  if (data?.skipped === 'fresh') return ['Рейтинги вже оновлювалися менше ніж 5 хвилин тому — спробуйте трохи пізніше.'];
   return (data?.errors as string[]) ?? [];
 }
 
@@ -1047,7 +1048,6 @@ export async function getBotStats(days: number): Promise<BotStats> {
   return data as BotStats;
 }
 
-/** Суперадмін: тестове нагадування про переоцінку собі в Telegram (кнопки нічого не змінюють). */
 /** Вивести бота з групи й заблокувати її: якщо бота додадуть знову, він одразу вийде. */
 export async function botLeaveChat(chatId: string, reason: string): Promise<{ left: boolean; message: string | null }> {
   const { data, error } = await db().functions.invoke('bot-webhook', { body: { leave_chat: chatId, reason } });
@@ -1069,16 +1069,3 @@ export async function botUnblockChat(chatId: string): Promise<void> {
   fail(error);
 }
 
-export async function sendRerateTest(query: string): Promise<string> {
-  const { data, error } = await db().functions.invoke('bot-webhook', { body: { rerate_test: query } });
-  if (error) {
-    let msg = 'Не вдалося звернутися до функції бота';
-    try {
-      msg = ((await (error as { context?: Response }).context?.json()) as { error?: string })?.error ?? msg;
-    } catch {
-      /* залишаємо загальне повідомлення */
-    }
-    throw new Error(msg);
-  }
-  return (data as { player: string }).player;
-}

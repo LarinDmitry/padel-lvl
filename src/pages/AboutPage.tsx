@@ -1,6 +1,21 @@
+import { useEffect, useState } from 'react';
+import { getProPlans, type ProPlan } from '../lib/api';
+import { plural } from '../lib/format';
 import { href } from '../lib/router';
 
+const uah = (kop: number) => `${(kop / 100).toLocaleString('uk-UA')} грн`;
+
 export function AboutPage() {
+  // ціни — з таблиці pro_plans, а не вписані в текст (DEADCODE-08)
+  const [plans, setPlans] = useState<ProPlan[]>([]);
+  useEffect(() => {
+    getProPlans()
+      .then(setPlans)
+      .catch(() => undefined);
+  }, []);
+  const prices = plans
+    .map((p) => `${uah(p.amount)} на ${p.code === 'year' ? 'рік' : `${p.days} ${plural(p.days, ['день', 'дні', 'днів'])}`}`)
+    .join(' або ');
   return (
     <div className="page narrow">
       <h1>Про проєкт</h1>
@@ -58,7 +73,7 @@ export function AboutPage() {
         Безкоштовно доступні рівень від системи, самооцінка, оцінювання й позначка системи. З <a href={href.pro()}>Pro</a>{' '}
         відкриваються рейтинги гравця з інших сервісів і позначки адміністраторів, хто й яку оцінку поставив, голос, історія
         рівня, графіки й радар навичок, відгуки, перевірка заявок на турнір, повний пошук партнера, популярні гравці,
-        перегляди профілю й картка гравця. Повний список — на сторінці <a href={href.pro()}>Pro</a>. Pro купується разово, без автосписань: 150 грн на 31 день або 1 500 грн на рік; новий строк додається після поточного.
+        перегляди профілю й картка гравця. Повний список — на сторінці <a href={href.pro()}>Pro</a>. Pro купується разово, без автосписань{prices ? `: ${prices}` : ''}; новий строк додається після поточного.
       </p>
 
       <h2>Дані в профілі</h2>

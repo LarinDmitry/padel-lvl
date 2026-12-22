@@ -8,14 +8,12 @@ import { listPlayers } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtNum, plural } from '../lib/format';
 import { LEVELS, levelByValue } from '../lib/levels';
-import { foldName } from '../lib/names';
+import { parseEntries, searchPlayers, searchWords, verdictOf, type Verdict } from '../../supabase/functions/bot-webhook/check-core';
 import { href } from '../lib/router';
 import { isConfident } from '../lib/score';
 import type { PlayerRow } from '../lib/types';
 
 // Перевірка заявок на турнір: організатор вибирає категорію й вставляє список (гравець або пара в рядку).
-
-type Verdict = 'ok' | 'above' | 'below' | 'unknown';
 
 interface Match {
   query: string;
@@ -25,27 +23,10 @@ interface Match {
   bySelf: boolean;
 }
 
-const norm = (s: string) =>
-  foldName(s)
-    .replace(/[^\p{L}\p{N}@_\s-]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-
+// пошук, розбір списку й висновок — спільні з ботом (/check), щоб не розходилися (DEADCODE-07)
 function findOne(query: string, players: PlayerRow[]): Match {
   const q = query.trim();
-  const nick = q.match(/(?:t\.me\/|@)([a-z0-9_]{3,})/i)?.[1]?.toLowerCase();
-  let candidates: PlayerRow[];
-  if (nick) {
-    candidates = players.filter((p) => p.telegram.toLowerCase() === nick);
-  } else {
-    const tokens = norm(q);
-    candidates = tokens.length
-      ? players.filter((p) => {
-          const words = norm(p.full_name);
-          return tokens.every((t) => words.some((w) => w.startsWith(t)));
-        })
-      : [];
-  }
+  const candidates = searchPlayers(q, players);
   const player = candidates.length === 1 ? candidates[0] : null;
   let level: number | null = null;
   let bySelf = false;
@@ -57,14 +38,6 @@ function findOne(query: string, players: PlayerRow[]): Match {
     } else level = player.system;
   }
   return { query: q, player, candidates, level, bySelf };
-}
-
-function verdictOf(level: number | null, category: number): Verdict {
-  if (level == null) return 'unknown';
-  const r = Math.round(level);
-  if (r > category) return 'above';
-  if (r < category - 1) return 'below';
-  return 'ok';
 }
 
 const VERDICT: Record<Verdict, { icon: string; label: string }> = {
@@ -83,7 +56,7 @@ const PAIR_VERDICT: Record<Verdict, string> = {
 };
 
 /** Ключ для пошуку повторів: гравець, а для ненайдених — текст рядка без регістру й розділових знаків. */
-const dupKey = (m: Match) => (m.player ? m.player.id : `q:${norm(m.query).join(' ')}`);
+const dupKey = (m: Match) => (m.player ? m.player.id : `q:${searchWords(m.query).join(' ')}`);
 
 /** «на 3 рівні» — на скільки сходинок D…A гравець вище чи нижче категорії (CHECK-12). */
 const steps = (n: number) => `${n} ${plural(n, ['рівень', 'рівні', 'рівнів'])}`;
@@ -198,12 +171,7 @@ function CheckTool() {
 
   const rows = useMemo(() => {
     if (!players) return [];
-    return text
-      .split('\n')
-      // номер заявки «1.», «2)» або просто «3 » на початку рядка відкидаємо (CHECK-10)
-      .map((l) => l.replace(/^\s*\d+(?:[.)]\s*|\s+)/, '').trim())
-      .filter(Boolean)
-      .map((line) => line.replace(/(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//gi, '@').split(/\s*[\/+&;]\s*|\s+[—–-]\s+/).filter(Boolean).slice(0, 6).map((q) => findOne(q, players)));
+    return parseEntries(text).map((pair) => pair.map((q) => findOne(q, players)));
   }, [text, players]);
 
   // аналітика: одна «перевірка» після паузи в наборі тексту

@@ -5,13 +5,15 @@
 //   ті самі команди — в особистих. У вбудованому режимі «@padel_lvl_bot Прізвище» — знайти гравця й надіслати в чат.
 //   У чат іде лише те, що бачить гість на сайті: рівень системи, кількість оцінок, самооцінка, область, тренер.
 //   Ліміти (bot_allowed): суперадмін — без обмежень; Pro й адміни — 30 команд на добу; решта — 20 на годину в чаті.
-// • Переоцінка (#11): кнопки «Без змін» / «Давно не грали» під нагадуванням (callback_query).
+// • Переоцінка (#11): кнопки «Без змін» / «Не граємо» під нагадуванням (callback_query); саме нагадування надсилає notify-send.
 // • Прогноз матчу (#13): /match у групі (лише суперадмін) — пост із кнопками «Перемога пари А/Б» (callback mv:…).
 //   Таймер, рендер і відео-постер — функція match-tick і workflow poster.yml.
 // Verify JWT — вимкнено: Telegram надсилає оновлення без JWT. Справжність перевіряємо секретом вебхука
 // (заголовок X-Telegram-Bot-Api-Secret-Token); секрет виводиться з TELEGRAM_BOT_TOKEN, окремо зберігати нічого не треба.
 // Підключення вебхука: суперадмін на сайті («Суперадмін» → «Бот Telegram») — POST {setup: true} зі своїм JWT.
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+// пошук гравців і розбір заявок — спільні із сайтом (#/check), щоб не розходилися (DEADCODE-07)
+import { LEVEL_CODES, parseCategory, parseEntries, searchPlayers as search, verdictOf, type Verdict } from './check-core.ts';
 
 const SITE = (Deno.env.get('SITE_URL') ?? 'https://larindmitry.github.io/padel-lvl/').replace(/\/?$/, '/');
 const SELF_URL = `${Deno.env.get('SUPABASE_URL')}/functions/v1/bot-webhook`;
@@ -67,7 +69,6 @@ const rateKeyboard = (playerId: string) => ({ inline_keyboard: [[{ text: '⭐ О
 const profileKeyboard = (playerId: string) => ({ inline_keyboard: [[{ text: 'Профіль', url: profileUrl(playerId) }]] });
 
 // ================= Гравці: пошук і текст =================
-const LEVEL_CODES = ['D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A'];
 const MIN_CONFIDENT = 3;
 const levelIdx = (v: number) => Math.min(9, Math.max(1, Math.round(v)));
 const levelCode = (v: number) => LEVEL_CODES[levelIdx(v) - 1];
@@ -123,29 +124,6 @@ function playerText(p: BotPlayer): string {
   return lines.join('\n');
 }
 
-// апострофи (' ’ ʼ ‘ `) прибираємо: «В'ячеслав», «В’ячеслав» і «Вячеслав» — те саме ім'я (як на сайті)
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/ё/g, 'е')
-    .replace(/['’ʼ‘`]/g, '')
-    .replace(/[^\p{L}\p{N}@_\s-]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-
-/** Той самий пошук, що на сторінці #/check: @нік / t.me — точно; інакше кожне слово запиту — початок слова в імені. */
-function search(query: string, players: BotPlayer[]): BotPlayer[] {
-  const q = query.trim();
-  const nick = q.match(/(?:t\.me\/|@)([a-z0-9_]{3,})/i)?.[1]?.toLowerCase();
-  if (nick) return players.filter((p) => p.telegram.toLowerCase() === nick);
-  const tokens = norm(q);
-  if (!tokens.length) return [];
-  return players.filter((p) => {
-    const words = norm(p.full_name);
-    return tokens.every((t) => words.some((w) => w.startsWith(t)));
-  });
-}
-
 // Список гравців тримаємо в пам'яті функції хвилину (BOT-02): серія команд підряд не тягне всю базу щоразу.
 let playersCache: { at: number; list: BotPlayer[] } | null = null;
 const PLAYERS_TTL_MS = 60_000;
@@ -159,47 +137,16 @@ async function loadPlayers(admin: SupabaseClient): Promise<BotPlayer[]> {
 }
 
 // ================= /check =================
-type Verdict = 'ok' | 'above' | 'below' | 'unknown';
 const ICON: Record<Verdict, string> = { ok: '✓', above: '▲', below: '▼', unknown: '?' };
-function verdictOf(level: number | null, category: number): Verdict {
-  if (level == null) return 'unknown';
-  const r = Math.round(level);
-  if (r > category) return 'above';
-  if (r < category - 1) return 'below';
-  return 'ok';
-}
-
-/** «C», «c+», «С-» (кирилиця), «C−» → індекс 1..9 */
-function parseCategory(s: string): number | null {
-  const t = s
-    .trim()
-    .toUpperCase()
-    .replace(/С/g, 'C')
-    .replace(/В/g, 'B')
-    .replace(/А/g, 'A')
-    .replace(/Д/g, 'D')
-    .replace(/[−–—]/g, '-');
-  const i = LEVEL_CODES.indexOf(t);
-  return i < 0 ? null : i + 1;
-}
 
 function checkReport(category: number, lines: string[], players: BotPlayer[]): { text: string; found: number } {
-  const rows = lines
-    .map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim())
-    .filter(Boolean)
-    .slice(0, 40)
-    .map((line) =>
-      line
-        .replace(/(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//gi, '@')
-        .split(/\s*[\/+&;]\s*|\s+[—–-]\s+/)
-        .filter(Boolean)
-        .slice(0, 6)
-        .map((q) => {
-          const c = search(q, players);
-          const p = c.length === 1 ? c[0] : null;
-          return { query: q, p, many: c.length > 1, ...(p ? effective(p) : { level: null, bySelf: false }) };
-        }),
-    );
+  const rows = parseEntries(lines.join('\n'), 40).map((pair) =>
+    pair.map((q) => {
+      const c = search(q, players);
+      const p = c.length === 1 ? c[0] : null;
+      return { query: q, p, many: c.length > 1, ...(p ? effective(p) : { level: null, bySelf: false }) };
+    }),
+  );
   const all = rows.flat();
   const seen = new Map<string, number>();
   for (const m of all) if (m.p) seen.set(m.p.id, (seen.get(m.p.id) ?? 0) + 1);
@@ -235,32 +182,6 @@ function checkReport(category: number, lines: string[], players: BotPlayer[]): {
   let text = out.join('\n');
   if (text.length > 4000) text = text.slice(0, 3990) + '\n…';
   return { text, found };
-}
-
-// ================= Переоцінка (#11) =================
-/** Той самий текст і кнопки, що в notify-send. test — кнопки нічого не змінюють у базі (перевірка суперадміном). */
-function buildRerate(players: { id: string; name: string; level: number | null }[], test = false) {
-  const lines = [
-    ...(test ? ['🧪 Тестове нагадування: кнопки нічого не змінюють.', ''] : []),
-    '🔄 Ви оцінювали цих гравців понад 3 місяці тому. Чи змінився їхній рівень?',
-    '',
-  ];
-  players.forEach((p, i) => {
-    lines.push(`${i + 1}. ${p.name} — ${p.level ? `ви ставили ${LEVEL_CODES[p.level - 1]}` : 'ви оцінювали навички'}`);
-  });
-  lines.push(
-    '',
-    '«Без змін» — оцінка лишається, нагадаю через 3 місяці. «Переоцінити» — відкриє профіль з оцінкою рівня й навичок. «Не граємо» — більше не нагадувати про гравця.',
-    '',
-    '/stop — вимкнути сповіщення',
-  );
-  const pre = test ? 't' : 'r';
-  const buttons = players.map((p, i) => [
-    { text: `${i + 1}: Без змін`, callback_data: `${pre}k:${p.id}` },
-    { text: `${i + 1}: Переоцінити`, url: `${SITE}?from=tg#/player/${p.id}/rerate` },
-    { text: `${i + 1}: Не граємо`, callback_data: `${pre}s:${p.id}` },
-  ]);
-  return { text: lines.join('\n'), buttons };
 }
 
 // ================= Прогноз матчу (#13) =================
@@ -438,31 +359,21 @@ Deno.serve(async (req) => {
 
       // ---- кнопки під нагадуванням про переоцінку (#11) ----
       if (cb?.id) {
-        const mm = String(cb.data ?? '').match(/^([rt])([ks]):([0-9a-f-]{36})$/);
-        if (!mm || !cb.from?.id) {
+        const m = String(cb.data ?? '').match(/^r([ks]):([0-9a-f-]{36})$/); // m[1] — дія, m[2] — гравець
+        if (!m || !cb.from?.id) {
           await tg('answerCallbackQuery', { callback_query_id: cb.id });
           return json({ ok: true });
         }
-        const test = mm[1] === 't';
-        const m = [mm[0], mm[2], mm[3]]; // m[1] — дія, m[2] — гравець
         const action = m[1] === 'k' ? 'keep' : 'skip';
-        let name: string | null = null;
-        if (test) {
-          const { data: pl } = await admin.from('players').select('full_name').eq('id', m[2]).maybeSingle();
-          name = pl?.full_name ?? null;
-        } else {
-          name = (await admin.rpc('rerate_action', { p_telegram_id: cb.from.id, p_player: m[2], p_action: action })).data as string | null;
-        }
+        const name = (await admin.rpc('rerate_action', { p_telegram_id: cb.from.id, p_player: m[2], p_action: action })).data as string | null;
         if (!name) {
           await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Не вдалося: гравця чи вашого акаунта вже немає' });
           return json({ ok: true });
         }
-        if (!test) await log(cb.from.id, 'private', action === 'keep' ? 'rerate_keep' : 'rerate_skip');
+        await log(cb.from.id, 'private', action === 'keep' ? 'rerate_keep' : 'rerate_skip');
         await tg('answerCallbackQuery', {
           callback_query_id: cb.id,
-          text:
-            (test ? '🧪 Тест, нічого не змінено. ' : '') +
-            (action === 'keep' ? `Оцінку ${name} підтверджено. Нагадаю через 3 місяці.` : `Більше не нагадуватиму про ${name}.`),
+          text: action === 'keep' ? `Оцінку ${name} підтверджено. Нагадаю через 3 місяці.` : `Більше не нагадуватиму про ${name}.`,
         });
         // прибрати кнопки цього гравця й позначити рядок у тексті
         const msg = cb.message;
@@ -750,7 +661,7 @@ Deno.serve(async (req) => {
   // ---- запити із сайту (зі своїм JWT) ----
   try {
     const body = await req.json().catch(() => ({}));
-    if (!body?.setup && !body?.invite && !body?.rerate_test) return json({ error: 'bad request' }, 400);
+    if (!body?.setup && !body?.invite && !body?.leave_chat) return json({ error: 'bad request' }, 400);
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const { data: caller } = jwt ? await admin.auth.getUser(jwt) : { data: { user: null } };
     if (!caller?.user) return json({ error: 'Потрібно увійти' }, 401);
@@ -809,24 +720,6 @@ Deno.serve(async (req) => {
       const gone = res?.ok || /not a member|chat not found|kicked/i.test(res?.description ?? '');
       if (gone) await admin.from('bot_chats').update({ removed_at: new Date().toISOString() }).eq('chat_id', chatId).is('removed_at', null);
       return json({ left: !!res?.ok, blocked: true, message: res?.ok ? null : (res?.description ?? null) });
-    }
-
-    // ---- тестове нагадування про переоцінку (#11): суперадміну в особисті, про вказаного гравця ----
-    if (body.rerate_test) {
-      const found = search(String(body.rerate_test), await loadPlayers(admin));
-      if (!found.length) return json({ error: 'Гравця не знайдено' }, 404);
-      if (found.length > 1) return json({ error: `Кілька збігів: ${found.slice(0, 5).map((p) => p.full_name).join(', ')} — уточніть` }, 400);
-      const p = found[0];
-      const { data: v } = await admin.from('votes').select('level').eq('player_id', p.id).eq('voter_id', caller.user.id).maybeSingle();
-      const msg = buildRerate([{ id: p.id, name: p.full_name, level: v?.level ?? null }], true);
-      const res = await tg('sendMessage', {
-        chat_id: prof.telegram_id,
-        text: msg.text,
-        link_preview_options: { is_disabled: true },
-        reply_markup: { inline_keyboard: msg.buttons },
-      });
-      if (!res.ok) return json({ error: `Telegram: ${res.description ?? 'не вдалося надіслати'}` }, 502);
-      return json({ sent: true, player: p.full_name });
     }
 
     // ---- підключення вебхука (суперадмін) ----
