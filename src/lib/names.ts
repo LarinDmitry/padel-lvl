@@ -4,6 +4,12 @@
 const WORD = "\\p{L}+(?:['’ʼ-]\\p{L}+)*";
 const FULL_NAME_RE = new RegExp(`^${WORD} ${WORD}$`, 'u');
 
+/**
+ * Для пошуку: малими, без апострофів (' ’ ʼ ‘ `), ё → е — «В'ячеслав», «Вʼячеслав», «В’ячеслав» і «Вячеслав» однакові.
+ * У базі те саме робить колонка players.name_fold (міграція 045).
+ */
+export const foldName = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/['’ʼ‘`]/g, '');
+
 /** Прибирає пробіли на початку й у кінці та зайві пробіли між словами. */
 export const normalizeName = (s: string) => s.trim().replace(/\s+/g, ' ');
 

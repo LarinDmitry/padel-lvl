@@ -262,6 +262,37 @@ export function PlayerPage({ id }: { id: string }) {
         </div>
       )}
 
+      {/* GUEST-F-05: посилання з бота (/rerate, /notify, /card) відкрили без входу — пояснюємо, навіщо ви тут */}
+      {!session && (cameByRerate || hashAction === 'notify' || hashAction === 'card') && (
+        <div className="invite-banner rate-banner">
+          <div className="rate-banner__who">
+            <Avatar src={player.photo_url} name={player.full_name} size={48} />
+            <div>
+              <b>
+                {cameByRerate
+                  ? `Чи змінився рівень гравця ${player.full_name}?`
+                  : hashAction === 'notify'
+                    ? 'Налаштування сповіщень у Telegram'
+                    : 'Картка гравця'}
+              </b>
+              <p className="small">
+                {cameByRerate
+                  ? 'Ви оцінювали цього гравця понад 3 місяці тому. Увійдіть через Telegram — і повернетеся сюди, щоб переоцінити.'
+                  : hashAction === 'notify'
+                    ? 'Щоб змінити, які сповіщення надсилає бот, увійдіть через Telegram — налаштування відкриються тут же.'
+                    : 'Щоб відкрити редактор картки, увійдіть через Telegram — і повернетеся сюди ж.'}
+              </p>
+            </div>
+          </div>
+          <TelegramLogin size="medium" />
+        </div>
+      )}
+      {session && !cardOwner && hashAction === 'notify' && (
+        <p className="hint">
+          Це не ваш профіль — сповіщення налаштовуються у <a href={href.me()}>своєму профілі</a> (кнопка 🔔).
+        </p>
+      )}
+
       {cameByRerate && session && !isOwner && (
         <div className="invite-banner rate-banner">
           <div className="rate-banner__who">

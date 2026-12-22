@@ -10,6 +10,7 @@ import { fmtDate } from '../lib/format';
 import { href } from '../lib/router';
 import { reportError } from '../lib/sentry';
 import { normalizeTelegram } from '../lib/telegram';
+import { foldName } from '../lib/names';
 
 const TABS = [
   { id: 'analytics', label: 'Аналітика' },
@@ -660,6 +661,8 @@ function ClubsSection() {
   const [editId, setEditId] = useState<number | null>(null);
   const [coachFor, setCoachFor] = useState<number | null>(null);
   const [coachNick, setCoachNick] = useState('');
+  // клуб, у рядку якого сталася помилка (COACH-01): показуємо її там, а не вгорі сторінки
+  const [errAt, setErrAt] = useState<number | null>(null);
 
   const load = () =>
     listClubs()
@@ -669,9 +672,10 @@ function ClubsSection() {
     void load();
   }, []);
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, at: number | null = null) => {
     setBusy(true);
     setError(null);
+    setErrAt(at);
     try {
       await action();
       await load();
@@ -685,7 +689,7 @@ function ClubsSection() {
   const q = query.trim().toLowerCase();
   const visible = (clubs ?? []).filter((c) =>
     q
-      ? [c.name, c.city, ...c.coaches.map((x) => `${x.full_name} @${x.telegram}`)].some((t) => t.toLowerCase().includes(q))
+      ? [c.name, c.city, ...c.coaches.map((x) => `${x.full_name} @${x.telegram}`)].some((t) => foldName(t).includes(foldName(q)))
       : showAll || c.coaches.length > 0,
   );
   // Київ першим, далі міста за абеткою
@@ -695,12 +699,15 @@ function ClubsSection() {
   const submitCoach = (e: React.FormEvent, clubId: number) => {
     e.preventDefault();
     const tg = normalizeTelegram(coachNick);
-    if (!tg) return setError('Вкажіть Telegram тренера: @username або посилання t.me/…');
+    if (!tg) {
+      setErrAt(clubId);
+      return setError('Вкажіть Telegram тренера: @username або посилання t.me/…');
+    }
     void run(async () => {
       await addCoach(clubId, tg);
       setCoachNick('');
       setCoachFor(null);
-    });
+    }, clubId);
   };
 
   return (
@@ -729,7 +736,7 @@ function ClubsSection() {
           }
         />
       )}
-      {error && <p className="error">{error}</p>}
+      {error && errAt == null && <p className="error">{error}</p>}
       {!clubs && !error && <p className="muted">Завантаження…</p>}
       {clubs && (
         <>
@@ -758,18 +765,20 @@ function ClubsSection() {
                   .filter((c) => c.city === city)
                   .map((c) =>
                     editId === c.id ? (
-                      <ClubForm
-                        key={c.id}
-                        club={c}
-                        busy={busy}
-                        onCancel={() => setEditId(null)}
-                        onSave={(name, cty, region) =>
-                          run(async () => {
-                            await updateClub(c.id, name, cty, region);
-                            setEditId(null);
-                          })
-                        }
-                      />
+                      <div key={c.id}>
+                        <ClubForm
+                          club={c}
+                          busy={busy}
+                          onCancel={() => setEditId(null)}
+                          onSave={(name, cty, region) =>
+                            run(async () => {
+                              await updateClub(c.id, name, cty, region);
+                              setEditId(null);
+                            }, c.id)
+                          }
+                        />
+                        {error && errAt === c.id && <p className="error small" role="alert">{error}</p>}
+                      </div>
                     ) : (
                       <div key={c.id} className="club-row">
                         <div>
@@ -783,7 +792,7 @@ function ClubsSection() {
                                     title="Прибрати тренера з клубу"
                                     aria-label={`Прибрати ${x.full_name} з клубу`}
                                     disabled={busy}
-                                    onClick={() => run(() => removeCoach(c.id, x.player_id))}
+                                    onClick={() => run(() => removeCoach(c.id, x.player_id), c.id)}
                                   >
                                     ×
                                   </button>
@@ -801,6 +810,11 @@ function ClubsSection() {
                                 Скасувати
                               </button>
                             </form>
+                          )}
+                          {error && errAt === c.id && (
+                            <p className="error small" role="alert" style={{ marginTop: '.3rem' }}>
+                              {error}
+                            </p>
                           )}
                         </div>
                         <div className="club-row__actions">
@@ -823,7 +837,7 @@ function ClubsSection() {
                               const msg = c.coaches.length
                                 ? `Видалити клуб «${c.name}»? Тренери (${c.coaches.length}) втратять прив'язку до нього.`
                                 : `Видалити клуб «${c.name}»?`;
-                              if (confirm(msg)) void run(() => deleteClub(c.id));
+                              if (confirm(msg)) void run(() => deleteClub(c.id), c.id);
                             }}
                           >
                             Видалити

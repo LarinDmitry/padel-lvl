@@ -453,13 +453,19 @@ td.right { text-align: right; }
 .flag-banner .small { white-space: normal; }
 
 /* ---------- 18.12: мобільна версія (≤ 640 px) ---------- */
-@media (max-width: 640px) {
-  /* шапка: логотип і профіль в один рядок, меню — одним прокручуваним рядком, без sticky */
-  .topbar { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; padding: .6rem .9rem; }
-  .topbar nav { order: 3; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -.9rem; padding: 0 .9rem .1rem; }
+/* шапка до 1100 px (GUEST-UI-02): логотип і профіль в один рядок, меню — одним прокручуваним рядком, без sticky */
+@media (max-width: 1100px) {
+  .topbar { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; padding: .6rem clamp(.9rem, 3vw, 1.5rem); }
+  .topbar nav { order: 3; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * clamp(.9rem, 3vw, 1.5rem)); padding: 0 clamp(.9rem, 3vw, 1.5rem) .1rem; }
   .topbar nav::-webkit-scrollbar { display: none; }
   .topbar nav a { flex: none; padding: .45rem .7rem; font-size: .9rem; }
+  /* затухання з боку, де ще є пункти меню (GUEST-UI-01) */
+  .topbar nav.nav--more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
+  .topbar nav.nav--more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
+  .topbar nav.nav--more-left.nav--more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
   .userbox { margin-left: auto; gap: .4rem; }
+}
+@media (max-width: 640px) {
   .userbox__me span { display: none; }
 
   .page { padding: 1rem .9rem; }
@@ -687,3 +693,9 @@ td.right { text-align: right; }
 /* помилка завантаження даних сторінки (A11Y-PERF-03) */
 .load-error { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem 1.2rem; margin: 1rem 0; }
 .load-error p { margin: 0; }
+
+/* підказка точки на графіку історії рівня (PLAYER-UI-04) */
+.chart__point { cursor: pointer; outline: none; }
+.chart__point:focus-visible .chart__dot { stroke: var(--ink, #10202e); stroke-width: 2; }
+.chart__tip rect { fill: #10202e; opacity: .92; }
+.chart__tip text { fill: #fff; font-size: 11px; font-weight: 600; }

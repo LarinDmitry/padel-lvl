@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Avatar } from './components/Avatar';
 import { trackPageView } from './lib/analytics';
@@ -27,6 +27,26 @@ const SuperAdminPage = page(() => import('./pages/SuperAdminPage'), 'SuperAdminP
 
 export function App() {
   const route = useRoute();
+  // меню-стрічка на вузьких екранах (GUEST-UI-01): прокручуємо до активного пункту й показуємо, що є ще пункти збоку
+  const navRef = useRef<HTMLElement>(null);
+  const [navMore, setNavMore] = useState({ left: false, right: false });
+  const measureNav = () => {
+    const n = navRef.current;
+    if (!n) return;
+    const left = n.scrollLeft > 4;
+    const right = n.scrollLeft + n.clientWidth < n.scrollWidth - 4;
+    setNavMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  };
+  useEffect(() => {
+    const n = navRef.current;
+    const a = n?.querySelector<HTMLElement>('a.active');
+    if (n && a && n.scrollWidth > n.clientWidth) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2;
+    measureNav();
+  }, [route.name]);
+  useEffect(() => {
+    window.addEventListener('resize', measureNav);
+    return () => window.removeEventListener('resize', measureNav);
+  }, []);
   const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout } = useAuth();
 
   useEffect(() => trackPageView(route), [route]);
@@ -48,7 +68,7 @@ export function App() {
           <span className="logo__ball" aria-hidden />
           Padel<b>LVL</b>
         </a>
-        <nav>
+        <nav ref={navRef} onScroll={measureNav} className={`${navMore.left ? 'nav--more-left' : ''} ${navMore.right ? 'nav--more-right' : ''}`.trim() || undefined}>
           {nav(['players', 'player'], href.players(), 'Гравці')}
           {nav(['check'], href.check(), 'Перевірка заявок')}
           {nav(['popular'], href.popular(), 'Популярні')}

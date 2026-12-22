@@ -118,11 +118,13 @@ function playerText(p: BotPlayer): string {
   return lines.join('\n');
 }
 
+// апострофи (' ’ ʼ ‘ `) прибираємо: «В'ячеслав», «В’ячеслав» і «Вячеслав» — те саме ім'я (як на сайті)
 const norm = (s: string) =>
   s
     .toLowerCase()
     .replace(/ё/g, 'е')
-    .replace(/[^\p{L}\p{N}@_\s'-]/gu, ' ')
+    .replace(/['’ʼ‘`]/g, '')
+    .replace(/[^\p{L}\p{N}@_\s-]/gu, ' ')
     .split(/\s+/)
     .filter(Boolean);
 
@@ -217,7 +219,8 @@ function checkReport(category: number, lines: string[], players: BotPlayer[]): {
     const lv = pair.map((m) => m.level).filter((v): v is number => v != null);
     if (pair.length === 2 && lv.length === 2) {
       const avg = (lv[0] + lv[1]) / 2;
-      line += ` · пара ${levelCode(avg)} ${ICON[verdictOf(avg, category)]}`;
+      const pv = verdictOf(avg, category);
+      line += ` · пара ${levelCode(avg)} ${ICON[pv]}${pv === 'above' ? ' вище' : pv === 'below' ? ' нижче' : ''}`;
     }
     if (pair.length > 2) line += ` · ⚠️ у рядку ${pair.length} гравці — перевірте пару`;
     out.push(line);

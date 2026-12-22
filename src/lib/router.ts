@@ -14,12 +14,21 @@ export type Route =
   | { name: 'partners' }
   | { name: 'about' };
 
+/** Обрізане посилання («%E0%A4%A») не має валити сайт (GUEST-F-02): тоді лишаємо як є — сторінка скаже «не знайдено». */
+function decode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
   const [head, arg, arg2] = path.split('/');
-  if (head === 'player' && arg) return { name: 'player', id: decodeURIComponent(arg) };
+  if (head === 'player' && arg) return { name: 'player', id: decode(arg) };
   // повернення зі сторінки оплати: #/pro/order/<id>
-  if (head === 'pro' && arg === 'order' && arg2) return { name: 'pro', order: decodeURIComponent(arg2) };
+  if (head === 'pro' && arg === 'order' && arg2) return { name: 'pro', order: decode(arg2) };
   if (head === 'me' || head === 'levels' || head === 'pro' || head === 'superadmin' || head === 'moderation' || head === 'check' || head === 'popular' || head === 'partners' || head === 'about') return { name: head };
   return { name: 'players' };
 }

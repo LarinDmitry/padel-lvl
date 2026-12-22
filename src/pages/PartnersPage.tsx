@@ -29,7 +29,7 @@ export function PartnersPage() {
       </h1>
       <p className="muted">
         Гравці вашої області, найсхожіші на вас за рівнем і навичками. Схожість: рівень важить більше (різниця понад дві
-        ступені — не підходить), навички — трохи менше. Контакти — у Telegram, домовляйтеся про гру напряму.
+        ступені — не підходить), навички — трохи менше; якщо навичок для порівняння немає, схожість рахується лише за рівнем (до 78%). Контакти — у Telegram, домовляйтеся про гру напряму.
       </p>
       {!session ? (
         <div className="card stack">
@@ -129,7 +129,7 @@ function PartnerList(props: {
         <ul className="partners__rows">
           {list.map((c) => (
             <li key={c.id} className={`partners__item${open === c.id ? ' is-open' : ''}`}>
-              <PartnerRow c={c}>
+              <PartnerRow c={c} levelOnly={!mine || !c.skills}>
                 <button type="button" className="btn btn--sm" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
                   {open === c.id ? 'Згорнути' : 'Розбір пари'}
                 </button>
@@ -143,7 +143,7 @@ function PartnerList(props: {
   );
 }
 
-function PartnerRow({ c, children }: { c: PartnerCandidate; children?: React.ReactNode }) {
+function PartnerRow({ c, levelOnly, children }: { c: PartnerCandidate; levelOnly?: boolean; children?: React.ReactNode }) {
   return (
     <div className="partners__row">
       <Avatar src={c.photo_url} name={c.full_name} size={52} />
@@ -158,9 +158,12 @@ function PartnerRow({ c, children }: { c: PartnerCandidate; children?: React.Rea
         </a>
       </div>
       <LevelBadge value={c.level} showExact={c.basis !== 'self' && !Number.isInteger(c.level)} />
-      <span className="partners__score" title="Схожість за рівнем і навичками">
+      <span
+        className="partners__score"
+        title={levelOnly ? 'Навичок для порівняння немає — схожість лише за рівнем (не більше 78%)' : 'Схожість за рівнем і навичками'}
+      >
         <b>{c.score}%</b>
-        <span className="muted small">схожість</span>
+        <span className="muted small">{levelOnly ? 'лише за рівнем' : 'схожість'}</span>
       </span>
       {children}
     </div>

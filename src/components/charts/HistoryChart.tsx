@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fmtDate, fmtNum } from '../../lib/format';
 import { LEVELS, levelByValue } from '../../lib/levels';
 import { systemScore } from '../../lib/score';
@@ -99,6 +100,8 @@ function smoothPath(pts: Array<[number, number]>): string {
 
 /** Рівень системи по днях: плавна лінія між днями, коли змінювались оцінки. Вісь Y — категорії D…A. */
 export function HistoryChart({ events }: { events: VoteEvent[] }) {
+  // вибрана точка: торкання на телефоні, наведення чи фокус з клавіатури (PLAYER-UI-04)
+  const [sel, setSel] = useState<number | null>(null);
   const days = dailyHistory(replayHistory(events));
   if (days.length === 0) return <p className="hint">Поки немає оцінок для графіка.</p>;
 
@@ -134,6 +137,8 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
   const steps = Math.min(3, span);
   const ticks = steps === 0 ? [first] : Array.from({ length: steps + 1 }, (_, i) => startOfDay(first + Math.round((span * i) / steps) * DAY));
   const fmtDay = (t: number) => fmtDate(new Date(t).toISOString(), false);
+  const pointText = (p: { day: number; score: number; votes: number }) =>
+    `${fmtDay(p.day)}: ${levelByValue(p.score)?.code} ${fmtNum(p.score, 1)} · оцінок ${p.votes}`;
 
   return (
     <figure className="chart">
@@ -154,7 +159,7 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
             y={H - 8}
             textAnchor={ticks.length > 1 && i === 0 ? 'start' : ticks.length > 1 && i === ticks.length - 1 ? 'end' : 'middle'}
           >
-            {fmtDay(t)}
+            {new Date(t).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' })}
           </text>
         ))}
         {segments.map((seg, i) => {
@@ -172,12 +177,39 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
           <line className="chart__line chart__line--tail" x1={x(last.day)} x2={x(end)} y1={y(last.score)} y2={y(last.score)} />
         )}
         {shown.map((p, i) => (
-          <g key={i} className="chart__point">
-            <circle className="chart__hit" cx={x(p.day)} cy={y(p.score)} r={12} />
-            <circle className="chart__dot" cx={x(p.day)} cy={y(p.score)} r={4} />
-            <title>{`${fmtDay(p.day)}: ${levelByValue(p.score)?.code} (${fmtNum(p.score)}), оцінок ${p.votes}`}</title>
+          <g
+            key={i}
+            className={`chart__point${sel === i ? ' chart__point--on' : ''}`}
+            tabIndex={0}
+            role="button"
+            aria-label={pointText(p)}
+            onClick={() => setSel(i)}
+            onMouseEnter={() => setSel(i)}
+            onMouseLeave={() => setSel(null)}
+            onFocus={() => setSel(i)}
+            onBlur={() => setSel(null)}
+          >
+            <circle className="chart__hit" cx={x(p.day)} cy={y(p.score)} r={14} />
+            <circle className="chart__dot" cx={x(p.day)} cy={y(p.score)} r={sel === i ? 6 : 4} />
           </g>
         ))}
+        {sel != null && shown[sel] && (() => {
+          const p = shown[sel];
+          const text = pointText(p);
+          const w = text.length * 6.1 + 16;
+          const px = x(p.day);
+          const py = y(p.score);
+          const bx = Math.min(Math.max(px - w / 2, M.left), W - M.right - w);
+          const by = py - 40 < M.top ? py + 14 : py - 40;
+          return (
+            <g className="chart__tip" pointerEvents="none">
+              <rect x={bx} y={by} width={w} height={26} rx={6} />
+              <text x={bx + w / 2} y={by + 17} textAnchor="middle">
+                {text}
+              </text>
+            </g>
+          );
+        })()}
         {last.score != null ? (
           <text className="chart__label" x={W - M.right} y={Math.max(M.top + 10, y(last.score) - 8)} textAnchor="end">
             {levelByValue(last.score)?.code} {fmtNum(last.score, 1)}
@@ -188,7 +220,7 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
           </text>
         )}
       </svg>
-      <figcaption className="hint">Рівень системи на кінець кожного дня, коли змінювались оцінки. Наведіть на точку, щоб побачити деталі.</figcaption>
+      <figcaption className="hint">Рівень системи на кінець кожного дня, коли змінювались оцінки. Торкніться точки (або наведіть на неї), щоб побачити деталі.</figcaption>
     </figure>
   );
 }

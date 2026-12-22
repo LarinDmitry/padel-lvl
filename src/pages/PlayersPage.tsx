@@ -4,6 +4,7 @@ import { Avatar } from '../components/Avatar';
 import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { LoadError } from '../components/LoadError';
+import { foldName } from '../lib/names';
 import { Pager } from '../components/Pager';
 import { lazy, Suspense } from 'react';
 const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ default: m.PlayerForm })));
@@ -75,9 +76,9 @@ export function PlayersPage() {
   const visible = useMemo(() => {
     if (!players) return [];
     // кожне слово запиту — в імені, ніку або місті, у будь-якому порядку («ларін дмитро» = «Дмитро Ларін»)
-    const tokens = query.toLowerCase().split(/\s+/).map((t) => t.replace(/^@/, '')).filter(Boolean);
+    const tokens = foldName(query).split(/\s+/).map((t) => t.replace(/^@/, '')).filter(Boolean);
     const filtered = players.filter((p) => {
-      const hay = `${p.full_name} ${p.telegram} ${p.city ?? ''}`.toLowerCase();
+      const hay = foldName(`${p.full_name} ${p.telegram} ${p.city ?? ''}`);
       if (tokens.some((t) => !hay.includes(t))) return false;
       if (levelFilter && Math.round(p.system ?? -1) !== Number(levelFilter)) return false;
       if (flaggedOnly && !p.flags.length && !p.mismatch) return false;
@@ -225,7 +226,7 @@ export function PlayersPage() {
             <thead>
               <tr>
                 {th('name', 'Гравець')}
-                {th('system', 'Система', 'Середня оцінка спільноти та адміністраторів')}
+                {th('system', 'Система', 'Середня оцінка спільноти та адміністраторів; число — індекс рівня D = 1 … A = 9')}
                 {th('self', 'Сам', 'Самооцінка гравця')}
                 {th('votes', 'Оцінок')}
                 {th('rankedin', 'Rankedin', 'Skill Rating Padel')}

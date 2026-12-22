@@ -8,6 +8,7 @@ import { listPlayers } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { fmtNum } from '../lib/format';
 import { LEVELS, levelByValue } from '../lib/levels';
+import { foldName } from '../lib/names';
 import { href } from '../lib/router';
 import { isConfident } from '../lib/score';
 import type { PlayerRow } from '../lib/types';
@@ -25,10 +26,8 @@ interface Match {
 }
 
 const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/ё/g, 'е')
-    .replace(/[^\p{L}\p{N}@_\s'-]/gu, ' ')
+  foldName(s)
+    .replace(/[^\p{L}\p{N}@_\s-]/gu, ' ')
     .split(/\s+/)
     .filter(Boolean);
 
@@ -73,6 +72,14 @@ const VERDICT: Record<Verdict, { icon: string; label: string }> = {
   above: { icon: '▲', label: 'Вище категорії' },
   below: { icon: '▼', label: 'Нижче категорії' },
   unknown: { icon: '?', label: 'Немає даних' },
+};
+
+/** Висновок для пари (CHECK-06): той самий, що для гравця, але словами про пару. */
+const PAIR_VERDICT: Record<Verdict, string> = {
+  ok: 'пара відповідає',
+  above: 'пара вище категорії',
+  below: 'пара нижче категорії',
+  unknown: '',
 };
 
 const SAMPLE = `@larin_dmytro / Тетерук
@@ -275,10 +282,11 @@ function CheckTool() {
                           <td rowSpan={pair.length}>
                             {pair.length > 2 && <span className="verdict verdict--above small">у рядку {pair.length} гравці — перевірте пару</span>}
                             {pairAvg != null && pairVerdict && (
-                              <span className="row gap">
-                                <LevelBadge value={pairAvg} size="sm" />
-                                <span className="muted small">середнє {fmtNum(pairAvg, 1)}</span>
-                                <span className={`verdict verdict--${pairVerdict}`}>{VERDICT[pairVerdict].icon}</span>
+                              <span className="row gap" title={`Середній індекс пари ${fmtNum(pairAvg, 1)} (D = 1 … A = 9)`}>
+                                <LevelBadge value={pairAvg} size="sm" showExact />
+                                <span className={`verdict verdict--${pairVerdict} small`}>
+                                  {VERDICT[pairVerdict].icon} {PAIR_VERDICT[pairVerdict]}
+                                </span>
                               </span>
                             )}
                           </td>
@@ -292,7 +300,8 @@ function CheckTool() {
           </div>
           <p className="hint">
             «Вище категорії» — рівень гравця вищий за {cat.code}. «Нижче категорії» — на дві й більше сходинки нижче, такий гравець
-            може бути новачком для цього турніру. Щит у колонці рівня — позначка про розбіжність самооцінки.
+            може бути новачком для цього турніру. «Пара» — середній рівень двох гравців; число — індекс рівня (D = 1 … A = 9), як
+            у списку гравців. Щит у колонці рівня — позначка про розбіжність самооцінки.
           </p>
         </>
       )}

@@ -14,7 +14,9 @@ export function LevelsPage() {
           <article key={l.value} className="card level-card">
             <LevelBadge value={l.value} size="lg" />
             <div>
-              <h3>{l.title}</h3>
+              <h3>
+                {l.title} <span className="muted small">· індекс {l.value}</span>
+              </h3>
               <p>{l.description}</p>
             </div>
           </article>
@@ -39,7 +41,8 @@ export function LevelsPage() {
         </li>
       </ul>
       <p className="muted">
-        Підсумок рахується з індексів рівнів (D = 1 … A = 9) і округлюється до найближчої категорії. Якщо оцінок менше{' '}
+        Підсумок рахується з індексів рівнів (D = 1 … A = 9) і округлюється до найближчої категорії: число біля категорії в
+        списку й у профілі (напр. «C 4,6») — саме цей індекс. Якщо оцінок менше{' '}
         {SCORE_CONFIG.MIN_CONFIDENT_VOTES}, бейдж показується блідим.
       </p>
     </div>

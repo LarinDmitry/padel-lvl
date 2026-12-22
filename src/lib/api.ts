@@ -1,5 +1,6 @@
 // Усі звернення до Supabase. Права перевіряє база (RLS і security definer функції),
 // тому клієнт просто викликає потрібне й показує зрозумілу помилку.
+import { foldName } from './names';
 import { getSupabase } from './supabase';
 import type { Letter } from './levels';
 import { selfMismatch, systemScore } from './score';
@@ -91,6 +92,8 @@ export async function listPlayers(withPro: boolean): Promise<PlayerRow[]> {
 }
 
 export async function getPlayer(id: string): Promise<PlayerRow | null> {
+  // битий id з обрізаного посилання — це «не знайдено», а не помилка бази
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   const [player, stats, flags, sources, badge, pro] = await Promise.all([
     db().from('players').select('*').eq('id', id).maybeSingle(),
     db().from('player_stats').select('*').eq('player_id', id).maybeSingle(),
@@ -440,11 +443,11 @@ export async function findPlayer(query: string): Promise<Player[]> {
     .toLowerCase()
     .split(/\s+/)
     // лише літери, цифри, _ ' - : решта могла б зламати синтаксис фільтра PostgREST у .or()
-    .map((t) => t.replace(/^@/, '').replace(/[^\p{L}\p{N}_'’-]/gu, ''))
+    .map((t) => foldName(t.replace(/^@/, '')).replace(/[^\p{L}\p{N}_-]/gu, ''))
     .filter(Boolean);
   if (tokens.join('').length < 2) return [];
   let req = db().from('players').select('*');
-  for (const t of tokens) req = req.or(`telegram.ilike.%${t}%,full_name.ilike.%${t}%`);
+  for (const t of tokens) req = req.or(`telegram.ilike.%${t}%,name_fold.ilike.%${t}%`);
   const { data, error } = await req.order('full_name').limit(8);
   fail(error);
   return (data ?? []) as Player[];

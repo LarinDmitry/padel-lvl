@@ -158,13 +158,17 @@ export function summarisePair(me: Skills, partner: Skills, name: string): PairSu
   const strong = keys.filter((k) => p(k) >= R.STRONG && Math.abs(gap(k)) < R.GAP).sort((x, y) => p(y) - p(x))[0];
   if (strong) style.push(STRONG_TEXT[strong]);
 
-  // 2. Розстановка: у другий квадрат — той, у кого більший нахил до атаки й швидкості відносно захисту/психології/тактики
+  // 2. Розстановка: у другий квадрат — той, хто сильніший в атаці й швидкості (PARTNERS-02: раніше — за «нахилом»,
+  // і сильніший в атаці міг опинитися в першому квадраті, а поради нижче казали йому завершувати). Якщо в атаці
+  // рівні — за нахилом до атаки відносно захисту/психології/тактики.
   const lean = (s: Skills) => avg(s, SECOND) - avg(s, FIRST);
-  const d = lean(me) - lean(partner);
+  const strength = avg(me, SECOND) - avg(partner, SECOND);
+  const d = Math.abs(strength) >= R.SIDE ? strength : lean(me) - lean(partner);
   let side = SIDE_TEXT.similar;
   let named: SkillKey[] = [];
+  let meSecond: boolean | null = null;
   if (Math.abs(d) >= R.SIDE) {
-    const meSecond = d > 0;
+    meSecond = d > 0;
     const [l, r] = meSecond ? [me, partner] : [partner, me];
     const lEdge = edges(l, r, SECOND);
     const rEdge = edges(r, l, FIRST);
@@ -176,9 +180,12 @@ export function summarisePair(me: Skills, partner: Skills, name: string): PairSu
     side = fill(meSecond ? SIDE_TEXT.meSecond : SIDE_TEXT.partnerSecond, name).replace('{L}', L).replace('{R}', Rt);
   }
 
-  // 3. Доповнюєте одне одного
+  // 3. Доповнюєте одне одного — без порад, що сперечаються з розстановкою: навичку другого квадрата «сильніша»
+  // має той, хто в другому, а першого — той, хто в першому
+  const against = (k: SkillKey) =>
+    meSecond != null && ((SECOND.includes(k) && gap(k) > 0 !== meSecond) || (FIRST.includes(k) && gap(k) > 0 === meSecond));
   const tips = keys
-    .filter((k) => Math.abs(gap(k)) >= R.GAP && !named.includes(k))
+    .filter((k) => Math.abs(gap(k)) >= R.GAP && !named.includes(k) && !against(k))
     .sort((x, y) => Math.abs(gap(y)) - Math.abs(gap(x)))
     .slice(0, 3)
     .map((k) => fill(TIP_TEXT[k][gap(k) > 0 ? 'me' : 'partner'], name));
