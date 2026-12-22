@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
+import { LoadError } from '../components/LoadError';
 import { Pager } from '../components/Pager';
 import { lazy, Suspense } from 'react';
 const PlayerForm = lazy(() => import('../components/PlayerForm').then((m) => ({ default: m.PlayerForm })));
@@ -209,7 +210,7 @@ export function PlayersPage() {
         )}
       </div>
 
-      {error && <p className="error">Не вдалося завантажити гравців: {error}</p>}
+      {error && <LoadError error={error} what="список гравців" />}
       {!players && !error && <p className="muted">Завантаження…</p>}
       {players && players.length === 0 && (
         <div className="empty">

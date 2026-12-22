@@ -139,10 +139,16 @@ function search(query: string, players: BotPlayer[]): BotPlayer[] {
   });
 }
 
+// Список гравців тримаємо в пам'яті функції хвилину (BOT-02): серія команд підряд не тягне всю базу щоразу.
+let playersCache: { at: number; list: BotPlayer[] } | null = null;
+const PLAYERS_TTL_MS = 60_000;
 async function loadPlayers(admin: SupabaseClient): Promise<BotPlayer[]> {
+  if (playersCache && Date.now() - playersCache.at < PLAYERS_TTL_MS) return playersCache.list;
   const { data, error } = await admin.rpc('bot_players');
   if (error) throw error;
-  return ((data ?? []) as BotPlayer[]).sort((a, b) => a.full_name.localeCompare(b.full_name, 'uk'));
+  const list = ((data ?? []) as BotPlayer[]).sort((a, b) => a.full_name.localeCompare(b.full_name, 'uk'));
+  playersCache = { at: Date.now(), list };
+  return list;
 }
 
 // ================= /check =================
@@ -180,7 +186,7 @@ function checkReport(category: number, lines: string[], players: BotPlayer[]): {
         .replace(/(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//gi, '@')
         .split(/\s*[\/+&;]\s*|\s+[—–-]\s+/)
         .filter(Boolean)
-        .slice(0, 2)
+        .slice(0, 6)
         .map((q) => {
           const c = search(q, players);
           const p = c.length === 1 ? c[0] : null;
@@ -213,6 +219,7 @@ function checkReport(category: number, lines: string[], players: BotPlayer[]): {
       const avg = (lv[0] + lv[1]) / 2;
       line += ` · пара ${levelCode(avg)} ${ICON[verdictOf(avg, category)]}`;
     }
+    if (pair.length > 2) line += ` · ⚠️ у рядку ${pair.length} гравці — перевірте пару`;
     out.push(line);
   });
   out.push('');
@@ -261,7 +268,7 @@ const MATCH_THEMES: Record<string, string> = {
 const MATCH_USAGE =
   'Формат: /match [тема] @a1 @a2 @b1 @b2 хвилини [заголовок]\n' +
   'Наприклад: /match lazer @a1 @a2 @b1 @b2 20 Фінал Kyiv Open\n\n' +
-  'Перші два ніки — пара А, наступні два — пара Б. Тема — led-vogon (типова) або lazer. Таймер — від 1 до 60 хвилин. ' +
+  'Перші два ніки — пара А, наступні два — пара Б. Замість ніка можна @прізвище — бот знайде гравця в базі. Тема — led-vogon (типова) або lazer. Таймер — від 1 до 60 хвилин. ' +
   'Заголовок постера — необов’язково (без нього — назва чату й дата).';
 const matchRateUrl = (playerId: string) => `${SITE}?from=match#/player/${playerId}/rate`;
 const kyivTime = (d: Date) => d.toLocaleTimeString('uk-UA', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' });
@@ -315,7 +322,7 @@ function matchPost(ps: MatchPlayer[], event: string | null): string {
     `🔴 ${matchName(ps[2])} / ${matchName(ps[3])}`,
     '',
     `👥 ${ps.map((p) => esc('@' + p.nick)).join(' ')}`,
-    MATCH_RATE_LINE,
+    ...(ps.some((p) => p.id) ? [MATCH_RATE_LINE] : []),
   ].join('\n');
 }
 
@@ -571,6 +578,32 @@ Deno.serve(async (req) => {
           await dm('⚠️ Прогноз не опубліковано.\n\n' + esc(parsed.error));
           return json({ ok: true });
         }
+        // BOT-06: після @ можна писати й прізвище — якщо такого ніка немає, шукаємо гравця за прізвищем
+        // і підставляємо його справжній нік (тоді працює і тег у чаті, і постер).
+        const all = await loadPlayers(admin);
+        const notes: string[] = [];
+        const ambiguous: string[] = [];
+        parsed.nicks = parsed.nicks.map((nick) => {
+          if (all.some((p) => p.telegram.toLowerCase() === nick)) return nick;
+          const c = search(nick, all);
+          if (c.length === 1) {
+            notes.push(`@${esc(nick)} — це ${esc(c[0].full_name)} (@${esc(c[0].telegram)}).`);
+            return c[0].telegram.toLowerCase();
+          }
+          if (c.length > 1) {
+            ambiguous.push(`@${esc(nick)} — кілька гравців: ${c.slice(0, 5).map((p) => `${esc(p.full_name)} (@${esc(p.telegram)})`).join(', ')}`);
+          }
+          return nick;
+        });
+        if (ambiguous.length) {
+          await dm(`⚠️ Прогноз не опубліковано: уточніть гравців ніком.\n\n${ambiguous.join('\n')}`);
+          return json({ ok: true });
+        }
+        const dupNick = parsed.nicks.find((n, k) => parsed.nicks.indexOf(n) !== k);
+        if (dupNick) {
+          await dm(`⚠️ Прогноз не опубліковано: @${esc(dupNick)} стоїть у матчі двічі.`);
+          return json({ ok: true });
+        }
         const { data: found, error: lookErr } = await admin.rpc('match_lookup', { p_nicks: parsed.nicks });
         if (lookErr) throw lookErr;
         const ps = (found ?? []) as MatchPlayer[];
@@ -589,7 +622,7 @@ Deno.serve(async (req) => {
           event,
           nicks: parsed.nicks,
           post_text: post,
-          caption: `⚔️ Прогноз матчу: ${matchPairs(ps)}\n${MATCH_RATE_LINE}`,
+          caption: `⚔️ Прогноз матчу: ${matchPairs(ps)}${ps.some((p) => p.id) ? `\n${MATCH_RATE_LINE}` : ''}`,
           ends_at: ends.toISOString(),
         });
         if (insErr) throw insErr;
@@ -614,10 +647,10 @@ Deno.serve(async (req) => {
         const missing = ps.filter((p) => !p.id);
         await log(msg.chat.id, chatType, 'match_start', 4 - missing.length, msg.from.id);
         const del = await tg('deleteMessage', { chat_id: msg.chat.id, message_id: msg.message_id });
-        const notes = [
+        notes.push(
           ...missing.map((p) => `@${esc(p.nick)} немає в Padel LVL — буде силует.`),
           ...(del?.ok ? [] : ['Не вдалося прибрати команду з чату — зробіть бота адміном із правом видаляти повідомлення.']),
-        ];
+        );
         if (notes.length) await dm(`ℹ️ Прогноз опубліковано${chatTitle ? ` у «${esc(chatTitle)}»` : ''}.\n\n${notes.join('\n')}`);
         return json({ ok: true });
       }

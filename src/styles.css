@@ -171,6 +171,7 @@ table.players { width: 100%; border-collapse: collapse; font-size: .92rem; }
 
 /* ---------- Модалка й форма ---------- */
 .modal-backdrop { position: fixed; inset: 0; background: rgb(10 20 30 / 45%); display: flex; align-items: flex-start; justify-content: center; padding: 4vh 1rem; overflow-y: auto; z-index: 50; }
+.modal:focus { outline: none; }
 .modal { background: var(--card); border-radius: var(--radius); width: 100%; max-width: 480px; box-shadow: 0 20px 60px rgb(0 0 0 / 25%); }
 .modal--wide { max-width: 720px; }
 .modal__head { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
@@ -682,3 +683,7 @@ td.right { text-align: right; }
 .sa-tabs button { font: inherit; font-size: .9rem; border: 1px solid var(--line); background: var(--card, #fff); color: inherit; padding: .4rem .85rem; border-radius: 999px; cursor: pointer; }
 .sa-tabs button:hover { border-color: #a5c91c; }
 .sa-tabs button.active { background: var(--navy); border-color: var(--navy); color: var(--accent); font-weight: 600; }
+
+/* помилка завантаження даних сторінки (A11Y-PERF-03) */
+.load-error { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem 1.2rem; margin: 1rem 0; }
+.load-error p { margin: 0; }

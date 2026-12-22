@@ -2,6 +2,7 @@ import { track } from '../lib/analytics';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagsPanel } from '../components/Flags';
+import { LoadError } from '../components/LoadError';
 import { InviteModal } from '../components/InviteModal';
 import { NotifyModal } from '../components/NotifyModal';
 import { RateRequestModal } from '../components/RateRequestModal';
@@ -123,7 +124,7 @@ export function PlayerPage({ id }: { id: string }) {
     if (cardOwner || canMakeCard) history.replaceState(null, '', location.pathname + location.search + href.player(id));
   }, [player, hashAction, cardOwner, canMakeCard, id]);
 
-  if (error) return <p className="error page">Помилка: {error}</p>;
+  if (error) return <LoadError error={error} what="профіль гравця" back />;
   if (player === undefined) return <p className="muted page">Завантаження…</p>;
   if (player === null)
     return (

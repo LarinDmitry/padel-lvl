@@ -79,6 +79,12 @@ const SAMPLE = `@larin_dmytro / Тетерук
 Приліпкін + Чорний
 Петренко Іван`;
 
+// Підказка формату в порожньому полі (CHECK-04): кома, «і»/«та» й табуляція як роздільники не працюють.
+const PLACEHOLDER = `Один рядок — один гравець або пара, наприклад:
+Іваненко / Петренко
+@nick1 + @nick2
+Коваленко Олег`;
+
 /** Перевірка заявок — функція Pro. */
 export function CheckPage() {
   const { session, isPro, loading } = useAuth();
@@ -124,7 +130,7 @@ function CheckTool() {
       .split('\n')
       .map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim())
       .filter(Boolean)
-      .map((line) => line.replace(/(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//gi, '@').split(/\s*[\/+&;]\s*|\s+[—–-]\s+/).filter(Boolean).slice(0, 2).map((q) => findOne(q, players)));
+      .map((line) => line.replace(/(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//gi, '@').split(/\s*[\/+&;]\s*|\s+[—–-]\s+/).filter(Boolean).slice(0, 6).map((q) => findOne(q, players)));
   }, [text, players]);
 
   // аналітика: одна «перевірка» після паузи в наборі тексту
@@ -150,7 +156,7 @@ function CheckTool() {
       <h1>Перевірка заявок на турнір</h1>
       <p className="hint">
         Оберіть категорію турніру та вставте список заявок: один рядок — один гравець або пара. Гравців у парі розділяйте «/», «+», «&amp;» (можна без пробілів) або
-        «—» з пробілами. Можна писати прізвище та ім'я, @нік у Telegram або посилання t.me. Рівень береться із системи, а якщо оцінок ще мало — із
+        «—» з пробілами; кома, «і» та «та» роздільниками не вважаються. Можна писати прізвище та ім'я, @нік у Telegram або посилання t.me. Рівень береться із системи, а якщо оцінок ще мало — із
         самооцінки (позначено).
       </p>
 
@@ -167,7 +173,7 @@ function CheckTool() {
         </label>
         <label className="stack check-form__list">
           <span className="muted small">Заявки</span>
-          <textarea value={text} rows={6} placeholder={SAMPLE} onChange={(e) => setText(e.target.value)} />
+          <textarea value={text} rows={6} placeholder={PLACEHOLDER} onChange={(e) => setText(e.target.value)} />
         </label>
       </div>
       {!text && (
@@ -267,6 +273,7 @@ function CheckTool() {
                         </td>
                         {j === 0 && (
                           <td rowSpan={pair.length}>
+                            {pair.length > 2 && <span className="verdict verdict--above small">у рядку {pair.length} гравці — перевірте пару</span>}
                             {pairAvg != null && pairVerdict && (
                               <span className="row gap">
                                 <LevelBadge value={pairAvg} size="sm" />
