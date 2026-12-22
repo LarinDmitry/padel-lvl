@@ -75,6 +75,25 @@ function takeTelegramRedirect(): TelegramAuthData | null {
 }
 let pendingTelegram: TelegramAuthData | null = typeof window === 'undefined' ? null : takeTelegramRedirect();
 
+/**
+ * Профіль не завантажився — можливо, сесія недійсна (наприклад, після зміни ключів JWT у Supabase), хоча строк ще не минув.
+ * Питаємо сервер авторизації: якщо токен відхилено — пробуємо оновити сесію, а не вийде — виходимо локально,
+ * і сайт показує гостьовий режим із кнопкою входу. Збій мережі сесію не чіпає. Для кожного токена — один раз.
+ */
+const recovered = new Set<string>();
+async function recoverSession(s: Session): Promise<void> {
+  if (recovered.has(s.access_token)) return;
+  recovered.add(s.access_token);
+  const sb = getSupabase();
+  const { error } = await sb.auth.getUser(s.access_token);
+  const status = (error as { status?: number } | null)?.status;
+  if (!error || (status !== 401 && status !== 403)) return;
+  const { error: refreshError } = await sb.auth.refreshSession();
+  if (refreshError) await sb.auth.signOut({ scope: 'local' });
+  // сторінки вже показали помилку зі старим токеном — перезавантажуємо з чистим станом
+  location.reload();
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
@@ -89,9 +108,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMyPlayer(null);
       return;
     }
-    const [p, mp] = await Promise.all([getProfile(s.user.id).catch(() => null), getMyPlayer(s.user.id).catch(() => null)]);
+    let failed = false;
+    const soft = <T,>(p: Promise<T>) =>
+      p.catch(() => {
+        failed = true;
+        return null;
+      });
+    const [p, mp] = await Promise.all([soft(getProfile(s.user.id)), soft(getMyPlayer(s.user.id))]);
     setProfile(p);
     setMyPlayer(mp);
+    if (failed) setTimeout(() => void recoverSession(s), 0);
   }, []);
 
   useEffect(() => {
