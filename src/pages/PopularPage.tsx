@@ -100,11 +100,21 @@ function PopularTop() {
       <div className="popular__filters">
         {/* група кнопок, як «Стать» і «Період» (POPULAR-05): role="tab" без стрілок і tabpanel лише плутав */}
         <div className="seg" role="group" aria-label="Категорія">
-          {LETTERS.map((l) => (
-            <button key={l} aria-pressed={active === l} className={active === l ? 'is-on' : ''} onClick={() => setLetter(l)}>
-              {l}
-            </button>
-          ))}
+          {LETTERS.map((l) => {
+            // порожня категорія — бліда й з підказкою, щоб не клацати навмання (POPULAR-04)
+            const empty = !!rows && !rows.some((r) => r.letter === l);
+            return (
+              <button
+                key={l}
+                aria-pressed={active === l}
+                className={`${active === l ? 'is-on' : ''}${empty ? ' is-empty' : ''}`}
+                title={empty ? 'За цей період у категорії нікого немає' : undefined}
+                onClick={() => setLetter(l)}
+              >
+                {l}
+              </button>
+            );
+          })}
         </div>
         <div className="seg" role="group" aria-label="Стать">
           {GENDERS.map((g) => (

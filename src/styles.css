@@ -811,3 +811,6 @@ td.right { text-align: right; }
 
 /* відгук із переносами рядків (RATE-F-03) */
 .comment p { white-space: pre-line; }
+
+/* порожня категорія в «Популярних» (POPULAR-04) */
+.seg button.is-empty:not(.is-on) { opacity: .45; }
