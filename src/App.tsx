@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, type ComponentType } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Avatar } from './components/Avatar';
 import { trackPageView } from './lib/analytics';
 import { useAuth } from './lib/auth';
@@ -7,16 +8,22 @@ import { href, useRoute } from './lib/router';
 import { PlayersPage } from './pages/PlayersPage';
 
 // Головна (список) — в основному бандлі, решта сторінок вантажиться на вимогу.
-const PlayerPage = lazy(() => import('./pages/PlayerPage').then((m) => ({ default: m.PlayerPage })));
-const AboutPage = lazy(() => import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })));
-const LevelsPage = lazy(() => import('./pages/LevelsPage').then((m) => ({ default: m.LevelsPage })));
-const MePage = lazy(() => import('./pages/MePage').then((m) => ({ default: m.MePage })));
-const ProPage = lazy(() => import('./pages/ProPage').then((m) => ({ default: m.ProPage })));
-const PopularPage = lazy(() => import('./pages/PopularPage').then((m) => ({ default: m.PopularPage })));
-const PartnersPage = lazy(() => import('./pages/PartnersPage').then((m) => ({ default: m.PartnersPage })));
-const CheckPage = lazy(() => import('./pages/CheckPage').then((m) => ({ default: m.CheckPage })));
-const ModerationPage = lazy(() => import('./pages/ModerationPage').then((m) => ({ default: m.ModerationPage })));
-const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
+// Якщо чанк не завантажився й сторінка вже перезавантажується (main.tsx), імпорт повертає undefined —
+// тоді чекаємо перезавантаження з «Завантаження…», а не падаємо (SENTRY-01).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function page<K extends string, M extends Record<K, ComponentType<any>>>(load: () => Promise<M>, name: K) {
+  return lazy(() => load().then((m) => (m ? { default: m[name] } : new Promise<never>(() => undefined))));
+}
+const PlayerPage = page(() => import('./pages/PlayerPage'), 'PlayerPage');
+const AboutPage = page(() => import('./pages/AboutPage'), 'AboutPage');
+const LevelsPage = page(() => import('./pages/LevelsPage'), 'LevelsPage');
+const MePage = page(() => import('./pages/MePage'), 'MePage');
+const ProPage = page(() => import('./pages/ProPage'), 'ProPage');
+const PopularPage = page(() => import('./pages/PopularPage'), 'PopularPage');
+const PartnersPage = page(() => import('./pages/PartnersPage'), 'PartnersPage');
+const CheckPage = page(() => import('./pages/CheckPage'), 'CheckPage');
+const ModerationPage = page(() => import('./pages/ModerationPage'), 'ModerationPage');
+const SuperAdminPage = page(() => import('./pages/SuperAdminPage'), 'SuperAdminPage');
 
 export function App() {
   const route = useRoute();
@@ -73,6 +80,7 @@ export function App() {
         </div>
       </header>
       <main>
+        <ErrorBoundary resetKey={route.name}>
         <Suspense fallback={<p className="muted page">Завантаження…</p>}>
         {route.name === 'players' && <PlayersPage />}
         {route.name === 'player' && <PlayerPage key={route.id} id={route.id} />}
@@ -86,6 +94,7 @@ export function App() {
         {route.name === 'partners' && <PartnersPage />}
         {route.name === 'about' && <AboutPage />}
         </Suspense>
+        </ErrorBoundary>
       </main>
       <footer className="footer muted small">Padel LVL · відкрита база рівнів гравців у падел</footer>
     </>

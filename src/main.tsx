@@ -13,15 +13,19 @@ if (window.top !== window.self) {
 }
 
 // Після деплою стара вкладка може просити вже видалені чанки сторінок → один раз перезавантажуємося.
+// Без мережі не перезавантажуємо (інакше браузер покаже свою сторінку «немає інтернету» й сайт зникне) —
+// тоді помилку ловить ErrorBoundary з кнопкою «Оновити сторінку».
 const RELOAD_KEY = 'padel-lvl:chunk-reload';
-const reloadOnce = () => {
-  if (sessionStorage.getItem(RELOAD_KEY)) return;
+const reloadOnce = (): boolean => {
+  if (!navigator.onLine || sessionStorage.getItem(RELOAD_KEY)) return false;
   sessionStorage.setItem(RELOAD_KEY, '1');
   location.reload();
+  return true;
 };
 window.addEventListener('vite:preloadError', (e) => {
-  e.preventDefault();
-  reloadOnce();
+  // preventDefault — лише коли справді перезавантажуємося: тоді імпорт повертає undefined (див. page() в App.tsx);
+  // інакше помилка йде далі, до ErrorBoundary (SENTRY-01).
+  if (reloadOnce()) e.preventDefault();
 });
 window.addEventListener('unhandledrejection', (e) => {
   if (/dynamically imported module|Importing a module script failed/i.test(String(e.reason?.message ?? e.reason))) reloadOnce();

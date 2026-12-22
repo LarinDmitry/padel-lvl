@@ -124,7 +124,7 @@ function CheckTool() {
       .split('\n')
       .map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim())
       .filter(Boolean)
-      .map((line) => line.split(/\s+(?:\/|\+|—|–|-|&)\s+|\s*;\s*/).filter(Boolean).slice(0, 2).map((q) => findOne(q, players)));
+      .map((line) => line.replace(/(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//gi, '@').split(/\s*[\/+&;]\s*|\s+[—–-]\s+/).filter(Boolean).slice(0, 2).map((q) => findOne(q, players)));
   }, [text, players]);
 
   // аналітика: одна «перевірка» після паузи в наборі тексту
@@ -149,8 +149,8 @@ function CheckTool() {
     <div className="page">
       <h1>Перевірка заявок на турнір</h1>
       <p className="hint">
-        Оберіть категорію турніру та вставте список заявок: один рядок — один гравець або пара. Гравців у парі розділяйте «/», «+», «—» або
-        «&amp;». Можна писати прізвище та ім'я, @нік у Telegram або посилання t.me. Рівень береться із системи, а якщо оцінок ще мало — із
+        Оберіть категорію турніру та вставте список заявок: один рядок — один гравець або пара. Гравців у парі розділяйте «/», «+», «&amp;» (можна без пробілів) або
+        «—» з пробілами. Можна писати прізвище та ім'я, @нік у Telegram або посилання t.me. Рівень береться із системи, а якщо оцінок ще мало — із
         самооцінки (позначено).
       </p>
 
@@ -196,7 +196,7 @@ function CheckTool() {
             <table className="players check-table">
               <thead>
                 <tr>
-                  <th>#</th>
+                  <th className="check-num">#</th>
                   <th>Гравець</th>
                   <th>Рівень</th>
                   <th>Висновок</th>
@@ -213,7 +213,7 @@ function CheckTool() {
                     return (
                       <tr key={`${i}-${j}`} className={`no-hover${j === pair.length - 1 ? ' pair-end' : ''}`}>
                         {j === 0 && (
-                          <td rowSpan={pair.length} className="muted">
+                          <td rowSpan={pair.length} className="muted check-num">
                             {i + 1}
                           </td>
                         )}

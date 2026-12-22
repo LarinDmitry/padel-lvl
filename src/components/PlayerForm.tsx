@@ -1,5 +1,5 @@
 import { DEFAULT_REGION, REGIONS } from '../lib/regions';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   adminPlayerLinks,
   ownPlayerLinks,
@@ -125,6 +125,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const [consent, setConsent] = useState(!!player);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const created = useRef<Player | null>(null);
 
   const photoPreview = useMemo(() => (photoBlob ? URL.createObjectURL(photoBlob) : player?.photo_url || null), [photoBlob, player?.photo_url]);
   useEffect(
@@ -192,17 +193,25 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
     setError(null);
     if (!isValidFullName(form.full_name)) return setError(FULL_NAME_HINT);
     if (!tg) return setError('Вкажіть Telegram: @username або посилання t.me/…');
-    if (dupe) return setError(`Гравець @${tg} уже є в базі`);
+    if (dupe && dupe.id !== created.current?.id) return setError(`Гравець @${tg} уже є в базі`);
     if (skillsTouched && hasAnySkill(skills) && missingSkills(skills) > 0)
       return setError(`Оцініть усі шість навичок (залишилось ${missingSkills(skills)}) або приберіть оцінки`);
     if (!photoBlob && !player?.photo_url) return setError('Без фото додати гравця не можна');
     if (selfMode && !consent) return setError('Потрібна згода на зберігання фото та голосу');
     const dropballUrl = form.dropball_url.trim() ? normalizeDropballUrl(form.dropball_url) : null;
     if (form.dropball_url.trim() && !dropballUrl) return setError('DropBall: потрібне посилання виду https://dropball.app/player/…');
+    // перевіряємо рейтинги до збереження: інакше гравець уже створений, а посилання не збережуться (PROFILE-NEW-01)
+    const racketid = parseNum(form.racketid_rating);
+    const pado = parseNum(form.pado_elo);
+    if (form.racketid_rating.trim() && (racketid == null || racketid <= 0 || racketid >= 100000))
+      return setError('Racket ID: вкажіть рейтинг числом, наприклад 1767');
+    if (form.pado_elo.trim() && (pado == null || pado <= 0 || pado >= 100000)) return setError('PADO: вкажіть ELO числом, наприклад 1392');
 
     setSaving(true);
     try {
-      const photo_url = photoBlob ? await uploadPhoto(photoBlob) : player!.photo_url;
+      // повторна спроба після часткової помилки: фото вже завантажене разом зі створеним гравцем
+      const reuse = !player && created.current != null;
+      const photo_url = reuse ? created.current!.photo_url : photoBlob ? await uploadPhoto(photoBlob) : player!.photo_url;
       const data = {
         full_name: normalizeName(form.full_name),
         telegram: tg,
@@ -212,10 +221,13 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
         country: form.country || 'UA',
         self_level: selfMode && form.self_level ? Number(form.self_level) : selfMode ? null : (player?.self_level ?? null),
       };
-      const saved = player ? await updatePlayer(player.id, data) : await createPlayer(data);
+      // якщо гравця вже створено попередньою спробою, а далі щось не вдалося — оновлюємо його, а не створюємо вдруге
+      const existing = player ?? created.current;
+      const saved = existing ? await updatePlayer(existing.id, data) : await createPlayer(data);
+      if (!player) created.current = saved;
       if (photoBlob && player?.photo_url && player.photo_url !== photo_url) await deleteOwnPhoto(player.photo_url).catch((e) => console.warn(e)); // не блокуємо збереження
       // фон для картки вирізається заздалегідь (GitHub Actions); помилка тут не заважає збереженню профілю
-      if (photoBlob && cardSrcBlob) await uploadCardSource(saved.id, cardSrcBlob).catch((e) => console.warn(e));
+      if (photoBlob && cardSrcBlob && !reuse) await uploadCardSource(saved.id, cardSrcBlob).catch((e) => console.warn(e));
 
       if (canEditLinks) {
         const links = {
@@ -243,7 +255,8 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
       if (selfMode) await refresh();
       onSaved(saved);
     } catch (err) {
-      setError((err as Error).message);
+      const msg = (err as Error).message;
+      setError(created.current ? `Профіль створено, але не все збереглося: ${msg}. Виправте й натисніть ще раз.` : msg);
     } finally {
       setSaving(false);
     }

@@ -348,6 +348,48 @@ export function PlayerPage({ id }: { id: string }) {
             {player.owner_id ? <span className="tag tag--ok">зареєстрований</span> : <span className="tag">внесений іншим</span>}
           </p>
           {player.badges.is_coach && <CoachClubs playerId={player.id} />}
+          <div className="hero__actions">
+            {canEdit && (
+              <button className="btn" onClick={() => setEditing(true)}>
+                Редагувати
+              </button>
+            )}
+            {isOwner && (
+              <button className="btn" onClick={() => setRateAsk(true)}>
+                Попросити оцінку
+              </button>
+            )}
+            {!player.owner_id && session && (
+              <button className="btn" onClick={() => setInviting(true)}>
+                Запросити
+              </button>
+            )}
+            {canMakeCard ? (
+              <button className="btn" onClick={() => setCardEditing(true)}>
+                {isOwner ? 'Моя картка' : 'Картка гравця'}
+              </button>
+            ) : (
+              isOwner && (
+                <a className="btn" href={href.pro()} data-from="card" title="Картка гравця доступна в Pro">
+                  🔒 Моя картка
+                </a>
+              )
+            )}
+            {isOwner && (
+              <button
+                type="button"
+                className="btn btn--icon"
+                onClick={() => setNotifyOpen(true)}
+                title="Сповіщення в Telegram"
+                aria-label="Сповіщення в Telegram"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                </svg>
+              </button>
+            )}
+          </div>
           <div className="hero__levels">
             <div>
               <span className="label">Система</span>
@@ -378,48 +420,6 @@ export function PlayerPage({ id }: { id: string }) {
             mismatch={player.mismatch}
             onChange={load}
           />
-        </div>
-        <div className="hero__actions">
-          {canEdit && (
-            <button className="btn" onClick={() => setEditing(true)}>
-              Редагувати
-            </button>
-          )}
-          {isOwner && (
-            <button className="btn" onClick={() => setRateAsk(true)}>
-              Попросити оцінку
-            </button>
-          )}
-          {!player.owner_id && session && (
-            <button className="btn" onClick={() => setInviting(true)}>
-              Запросити
-            </button>
-          )}
-          {canMakeCard ? (
-            <button className="btn" onClick={() => setCardEditing(true)}>
-              {isOwner ? 'Моя картка' : 'Картка гравця'}
-            </button>
-          ) : (
-            isOwner && (
-              <a className="btn" href={href.pro()} data-from="card" title="Картка гравця доступна в Pro">
-                🔒 Моя картка
-              </a>
-            )
-          )}
-          {isOwner && (
-            <button
-              type="button"
-              className="btn btn--icon"
-              onClick={() => setNotifyOpen(true)}
-              title="Сповіщення в Telegram"
-              aria-label="Сповіщення в Telegram"
-            >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-              </svg>
-            </button>
-          )}
         </div>
         {canMakeCard && !card && isOwner && (
           <p className="hero__cta hint">

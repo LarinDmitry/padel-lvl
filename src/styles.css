@@ -139,7 +139,9 @@ table.players { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .improve li { margin: .2rem 0; }
 .improve__strong { margin: .5rem 0 0; }
 .cat-compare { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .6rem; }
-.hero__actions { position: absolute; top: 1.25rem; right: 1.25rem; display: flex; gap: .5rem; }
+/* кнопки — рядком під ніком (у потоці, не absolute): не налазять на ім'я за будь-якої ширини й поруч із карткою гравця */
+.hero__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0 .2rem; }
+.hero__actions:empty { display: none; }
 .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1rem; margin-top: 1rem; }
 
@@ -214,7 +216,6 @@ table.sources { width: 100%; border-collapse: collapse; background: var(--card);
 @media (max-width: 640px) {
   .grid2, .grid3 { grid-template-columns: 1fr; }
   .span2 { grid-column: auto; }
-  .hero__actions { position: static; }
   .level-grid { grid-template-columns: repeat(3, 1fr); }
   .form__photo { flex-direction: column; align-items: center; }
   .topbar { flex-direction: column; align-items: flex-start; gap: .5rem; }
@@ -273,6 +274,10 @@ table.sources { width: 100%; border-collapse: collapse; background: var(--card);
 .consent input { width: auto; margin-top: .2rem; }
 .pro-box { margin-top: 1.2rem; }
 .plans td.center, .plans th:not(:first-child) { text-align: center; }
+/* тарифи: назва можливості переноситься, колонки Free/Pro вузькі — таблиця вміщається в екран телефона */
+.plans { width: 100%; }
+.plans td:first-child { white-space: normal; }
+.plans th:not(:first-child), .plans td.center { width: 4rem; padding-left: .4rem; padding-right: .4rem; }
 .players tr.no-hover { cursor: default; }
 .tg-login { display: flex; flex-direction: column; gap: .3rem; }
 input[readonly], input:disabled, select:disabled { background: #f4f6f2; color: var(--muted); cursor: not-allowed; }
@@ -445,8 +450,6 @@ td.right { text-align: right; }
 .compare-search { flex-wrap: wrap; }
 .compare-search input { flex: 1 1 220px; }
 .flag-banner .small { white-space: normal; }
-.hero__info { padding-right: 0; }
-@media (min-width: 641px) { .hero__info { padding-right: 14rem; } }
 
 /* ---------- 18.12: мобільна версія (≤ 640 px) ---------- */
 @media (max-width: 640px) {
@@ -488,8 +491,8 @@ td.right { text-align: right; }
   /* графіки: підписи більші, бо viewBox стискається */
   .chart__axis, .chart__label { font-size: 17px; }
 
-  /* перевірка заявок: таблица прокручивается, # прячем */
-  .check-table th:first-child, .check-table td:first-child { display: none; }
+  /* перевірка заявок: колонку «#» ховаємо (саме за класом: у другому рядку пари перша клітинка — гравець, бо rowSpan) */
+  .check-table .check-num { display: none; }
 
   .tariff__price { font-size: 1.4rem; }
   .hero__actions { flex-wrap: wrap; }
