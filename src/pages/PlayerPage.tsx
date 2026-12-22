@@ -64,7 +64,6 @@ export function PlayerPage({ id }: { id: string }) {
   useEffect(() => {
     if (cameByInvite) track('invite_open');
     if (cameByRerate) track('rerate_open');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
@@ -81,7 +80,6 @@ export function PlayerPage({ id }: { id: string }) {
     if (!cameByRate) return;
     track('rate_request_open', { logged: !!session });
     if (!session) sessionStorage.setItem(RATE_GUEST_KEY, id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   useEffect(() => {
     if (cameByRate && uid && sessionStorage.getItem(RATE_GUEST_KEY) === id) {
@@ -370,8 +368,11 @@ export function PlayerPage({ id }: { id: string }) {
         <Avatar src={player.photo_url} name={player.full_name} size={132} eager />
         <div className="hero__info">
           <h1>
-            {player.full_name}
-            <RoleBadges badges={player.badges} size={26} />
+            {nameHead(player.full_name)}
+            <span className="name-tail">
+              {nameTail(player.full_name)}
+              <RoleBadges badges={player.badges} size={26} />
+            </span>
             <PopularCup playerId={player.id} size={28} />
           </h1>
           <p className="muted">
@@ -379,7 +380,7 @@ export function PlayerPage({ id }: { id: string }) {
               @{player.telegram}
             </a>
             {player.city && ` · ${regionShort(player.city)}`}
-            {player.gender && ` · ${player.gender === 'm' ? 'Ч' : 'Ж'}`}
+            {player.gender && <span className="nowrap"> · {player.gender === 'm' ? 'чол.' : 'жін.'}</span>}
             {player.owner_id ? <span className="tag tag--ok">зареєстрований</span> : <span className="tag">внесений іншим</span>}
           </p>
           {player.badges.is_coach && <CoachClubs playerId={player.id} />}
@@ -558,7 +559,7 @@ export function PlayerPage({ id }: { id: string }) {
               locked={locked}
               has={!!src?.has_rankedin}
               value={fmtNum(pro?.rankedin_skill)}
-              sub={pro?.rankedin_fed_skill != null ? `${pro.rankedin_fed_name ?? 'Федерація'}: ${fmtNum(pro.rankedin_fed_skill)}` : pro && !pro.rankedin_id ? 'профіль не прив’язано' : null}
+              sub={pro?.rankedin_fed_skill != null ? `${pro.rankedin_fed_name ?? 'Федерація'}: ${fmtNum(pro.rankedin_fed_skill)}` : pro && !pro.rankedin_id ? "профіль не прив'язано" : null}
               auto
             />
             <Rating
@@ -710,4 +711,14 @@ function CoachClubs({ playerId }: { playerId: string }) {
       <span className="muted">{clubs.length > 1 ? 'Тренер у клубах:' : 'Тренер у клубі:'}</span> <b>{clubs.join(', ')}</b>
     </p>
   );
+}
+
+/** Ім'я без останнього слова (з пробілом у кінці) і останнє слово — його тримаємо разом зі значками ролей. */
+function nameHead(name: string) {
+  const i = name.trimEnd().lastIndexOf(' ');
+  return i < 0 ? '' : name.slice(0, i + 1);
+}
+function nameTail(name: string) {
+  const s = name.trimEnd();
+  return s.slice(s.lastIndexOf(' ') + 1);
 }

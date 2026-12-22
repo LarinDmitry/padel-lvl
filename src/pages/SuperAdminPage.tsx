@@ -32,6 +32,12 @@ const tabFromHash = (): TabId => {
 export function SuperAdminPage() {
   const { isSuperAdmin } = useAuth();
   const [tab, setTab] = useState<TabId>(tabFromHash);
+  // перехід за посиланням на іншу вкладку (#/superadmin/pro тощо) перемикає її (SUPER-B-03)
+  useEffect(() => {
+    const on = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   if (!isSuperAdmin) return <p className="page muted">Сторінка доступна лише суперадміністратору.</p>;
 
   const choose = (id: TabId) => {
@@ -133,7 +139,8 @@ function AdminsSection() {
   return (
       <section className="superadmin-section">
       <div className="row between">
-        <h2>Адміністратори</h2>
+        {/* назва вкладки вже над розділом — заголовок лише для читачів екрана (LAYOUT-08) */}
+        <h2 className="sr-only">Адміністратори</h2>
         {!adding && (
           <button className="btn btn--primary" onClick={() => setAdding(true)}>
             + Додати адміністратора
@@ -436,7 +443,7 @@ function MatchHelpSection() {
           Наприклад: <code>/match lazer @a1 @a2 @b1 @b2 20 Фінал Kyiv Open</code>. Перші два ніки — пара А (синя), наступні два — пара Б
           (червона). Замість ніка можна написати @прізвище — бот знайде гравця в базі й підставить його нік.
         </li>
-        <li>Тема — <code>led-vogon</code> (типова) або <code>lazer</code>. Таймер — від 1 до 60 хвилин. Заголовок постера — необов’язково, без нього — назва чату й дата.</li>
+        <li>Тема — <code>led-vogon</code> (типова) або <code>lazer</code>. Таймер — від 1 до 60 хвилин. Заголовок постера — необов'язково, без нього — назва чату й дата.</li>
         <li>Помилки в команді й гравців, яких немає в Padel LVL (вони будуть силуетом), бот пише вам в особисті.</li>
         <li>Щоб бот прибирав вашу команду з чату, зробіть його адміном із правом видаляти повідомлення.</li>
         <li>Після таймера пост закривається, а за 1–2 хвилини бот надсилає відео-постер у відповідь. Відео ніде не зберігається.</li>
@@ -692,8 +699,11 @@ function ClubsSection() {
       ? [c.name, c.city, ...c.coaches.map((x) => `${x.full_name} @${x.telegram}`)].some((t) => foldName(t).includes(foldName(q)))
       : showAll || c.coaches.length > 0,
   );
-  // Київ першим, далі міста за абеткою
-  const cities = [...new Set(visible.map((c) => c.city))].sort((a, b) => (a === 'Київ' ? -1 : b === 'Київ' ? 1 : a.localeCompare(b, 'uk')));
+  // групи — за областю, а не за населеним пунктом (COACH-07: було 31 група, переважно з одного клубу); порядок — як у довіднику
+  const NO_REGION = 'Без області';
+  const regionOf = (c: ClubWithCoaches) => c.region || NO_REGION;
+  const rank = (r: string) => (r === NO_REGION ? 999 : REGIONS.indexOf(r) < 0 ? 998 : REGIONS.indexOf(r));
+  const groups = [...new Set(visible.map(regionOf))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'uk'));
   const coachCount = new Set((clubs ?? []).flatMap((c) => c.coaches.map((x) => x.player_id))).size;
 
   const submitCoach = (e: React.FormEvent, clubId: number) => {
@@ -713,7 +723,7 @@ function ClubsSection() {
   return (
     <section className="superadmin-section">
       <div className="row between wrap">
-        <h2>Тренери й клуби</h2>
+        <h2 className="sr-only">Тренери й клуби</h2>
         {!adding && (
           <button className="btn btn--primary" onClick={() => setAdding(true)}>
             + Додати клуб
@@ -757,32 +767,37 @@ function ClubsSection() {
             )}
           </div>
           {visible.length === 0 && <p className="muted">{q ? 'Нічого не знайдено.' : 'Тренерів ще немає. Знайдіть клуб і додайте тренера.'}</p>}
-          {cities.map((city) => (
-            <div key={city}>
-              <h3 className="clubs-city">{city}</h3>
+          {groups.map((group) => (
+            <div key={group}>
+              <h3 className="clubs-city">
+                {group} <span className="muted small">· {visible.filter((c) => regionOf(c) === group).length}</span>
+              </h3>
               <div className="card">
                 {visible
-                  .filter((c) => c.city === city)
-                  .map((c) =>
-                    editId === c.id ? (
-                      <div key={c.id}>
-                        <ClubForm
-                          club={c}
-                          busy={busy}
-                          onCancel={() => setEditId(null)}
-                          onSave={(name, cty, region) =>
-                            run(async () => {
-                              await updateClub(c.id, name, cty, region);
-                              setEditId(null);
-                            }, c.id)
-                          }
-                        />
-                        {error && errAt === c.id && <p className="error small" role="alert">{error}</p>}
-                      </div>
-                    ) : (
+                  .filter((c) => regionOf(c) === group)
+                  .sort((a, b) => a.city.localeCompare(b.city, 'uk') || a.name.localeCompare(b.name, 'uk'))
+                  .map((c) => (
                       <div key={c.id} className="club-row">
-                        <div>
-                          <div className="club-row__name">{c.name}</div>
+                        <div className="club-row__main">
+                          {editId === c.id ? (
+                            // правка на місці (COACH-08): без картки в картці, тренери клубу лишаються видно
+                            <ClubForm
+                              club={c}
+                              busy={busy}
+                              inline
+                              onCancel={() => setEditId(null)}
+                              onSave={(name, cty, region) =>
+                                run(async () => {
+                                  await updateClub(c.id, name, cty, region);
+                                  setEditId(null);
+                                }, c.id)
+                              }
+                            />
+                          ) : (
+                            <div className="club-row__name">
+                              {c.name} <span className="muted small">· {c.city}</span>
+                            </div>
+                          )}
                           {c.coaches.length > 0 && (
                             <div className="club-row__coaches">
                               {c.coaches.map((x) => (
@@ -817,6 +832,7 @@ function ClubsSection() {
                             </p>
                           )}
                         </div>
+                        {editId !== c.id && (
                         <div className="club-row__actions">
                           <button
                             className="btn btn--sm"
@@ -843,9 +859,9 @@ function ClubsSection() {
                             Видалити
                           </button>
                         </div>
+                        )}
                       </div>
-                    ),
-                  )}
+                    ))}
               </div>
             </div>
           ))}
@@ -858,27 +874,36 @@ function ClubsSection() {
 function ClubForm({
   club,
   busy,
+  inline = false,
   onSave,
   onCancel,
 }: {
   club?: ClubWithCoaches;
   busy: boolean;
+  /** Правка в рядку списку — без власної картки. */
+  inline?: boolean;
   onSave: (name: string, city: string, region: string | null) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(club?.name ?? '');
   const [city, setCity] = useState(club?.city ?? '');
   const [region, setRegion] = useState(club?.region ?? 'Київська область');
+  // власна перевірка українською замість браузерної підказки мовою браузера (COACH-10)
+  const [invalid, setInvalid] = useState<string | null>(null);
   return (
     <form
-      className="card club-form"
+      className={inline ? 'club-form club-form--inline' : 'card club-form'}
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        if (name.trim().length < 2) return setInvalid('Вкажіть назву клубу — щонайменше 2 символи.');
+        if (city.trim().length < 2) return setInvalid('Вкажіть місто — щонайменше 2 символи.');
+        setInvalid(null);
         onSave(name.trim(), city.trim(), region || null);
       }}
     >
-      <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Назва клубу" required minLength={2} />
-      <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Місто" required minLength={2} />
+      <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Назва клубу" aria-label="Назва клубу" maxLength={80} />
+      <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Місто" aria-label="Місто" maxLength={60} />
       <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Область">
         {REGIONS.map((r) => (
           <option key={r} value={r}>
@@ -892,6 +917,11 @@ function ClubForm({
       <button type="button" className="btn" onClick={onCancel}>
         Скасувати
       </button>
+      {invalid && (
+        <p className="error small" role="alert" style={{ flexBasis: '100%', margin: 0 }}>
+          {invalid}
+        </p>
+      )}
     </form>
   );
 }

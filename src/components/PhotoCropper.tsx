@@ -17,7 +17,7 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; ox: number; oy: number; k: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -59,12 +59,14 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
 
   const onPointerDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    // полотно на низьких екранах показується меншим за 280 px (LAYOUT-06) — переводимо рух пальця в пікселі полотна
+    const w = (e.currentTarget as HTMLElement).getBoundingClientRect().width || VIEW;
+    drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y, k: VIEW / w };
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!drag.current) return;
     const d = drag.current;
-    setOffset(clamp({ x: d.ox + e.clientX - d.x, y: d.oy + e.clientY - d.y }));
+    setOffset(clamp({ x: d.ox + (e.clientX - d.x) * d.k, y: d.oy + (e.clientY - d.y) * d.k }));
   };
   const onPointerUp = () => (drag.current = null);
 
@@ -94,6 +96,7 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       />
+      <div className="cropper__side">
       <label className="cropper__zoom">
         Масштаб
         <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
@@ -106,6 +109,7 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
         <button type="button" className="btn" onClick={onCancel}>
           Скасувати
         </button>
+      </div>
       </div>
     </div>
   );

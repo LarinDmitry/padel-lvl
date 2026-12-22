@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { SKILLS, type Skills } from '../lib/skills';
 
 const SIZE = 340;
+// поля ліворуч і праворуч під підписи навичок: «Психологія», «Техніка» не вилазять за картку (RATE-F-02)
+const PAD = 58;
 const C = SIZE / 2;
 const R = 118;
 const N = SKILLS.length;
@@ -22,7 +24,7 @@ export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v:
   // координати вказівника → (навичка, рівень)
   const locate = (clientX: number, clientY: number) => {
     const box = svg.current!.getBoundingClientRect();
-    const x = ((clientX - box.left) / box.width) * SIZE - C;
+    const x = ((clientX - box.left) / box.width) * (SIZE + 2 * PAD) - PAD - C;
     const y = ((clientY - box.top) / box.height) * SIZE - C;
     const dist = Math.hypot(x, y);
     if (dist > R * 1.12) return null; // за межами радара (підписи) — не вибираємо
@@ -45,7 +47,7 @@ export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v:
       </p>
       <svg
         ref={svg}
-        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        viewBox={`${-PAD} 0 ${SIZE + 2 * PAD} ${SIZE}`}
         className="radar-input__svg"
         onPointerMove={(e) => e.pointerType === 'mouse' && setHover(locate(e.clientX, e.clientY))}
         onPointerLeave={() => setHover(null)}
@@ -67,7 +69,7 @@ export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v:
           return <line key={s.key} className={`ri-axis${hover?.i === i || focused === i ? ' ri-axis--active' : ''}`} x1={C} y1={C} x2={ex} y2={ey} />;
         })}
         {[2, 4, 6, 8, 10].map((v) => (
-          <text key={v} className="ri-tick" x={C + 4} y={pt(0, v)[1] + 3}>
+          <text key={v} className="ri-tick" x={C + 9} y={pt(0, v)[1] + 3}>
             {v}
           </text>
         ))}

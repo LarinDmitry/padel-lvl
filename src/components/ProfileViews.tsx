@@ -24,11 +24,21 @@ export function ProfileViews({ playerId }: { playerId: string }) {
       <div className="views views--free">
         <span className="views__title">Перегляди профілю</span>
         <span>
-          👁 Ваш профіль переглянули <b>{times(v.week)}</b> за тиждень
+          {v.week > 0 ? (
+            <>
+              👁 Ваш профіль переглянули <b>{times(v.week)}</b> за тиждень
+            </>
+          ) : (
+            <>👁 Цього тижня ваш профіль ще не переглядали</>
+          )}
         </span>
-        <a className="views__lock" href={href.pro()} data-from="profile_views">
-          🔒 Деталі в Pro
-        </a>
+        {/* замок поза посиланням — щоб підкреслення не тягнулося під емодзі (PLAYER-UI-11) */}
+        <span className="views__lock">
+          <span aria-hidden="true">🔒 </span>
+          <a href={href.pro()} data-from="profile_views">
+            Деталі в Pro
+          </a>
+        </span>
       </div>
     );
   }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAnalytics, getBotStats, type AnalyticsSummary, type AnalyticsDay, type BotStats } from '../lib/api';
 import { href } from '../lib/router';
+import { fmtNum } from '../lib/format';
 
 // Панель аналітики суперадміна: відвідувачі, активність, воронка Pro, популярні сторінки й гравці.
 
@@ -12,6 +13,8 @@ const ROUTE_LABELS: Record<string, string> = {
   pro: 'Pro',
   check: 'Перевірка заявок',
   popular: 'Популярні',
+  partners: 'Пошук партнера',
+  rank: 'Місце в рейтингу',
   profile_views: 'Перегляди профілю',
   about: 'Про проєкт',
   moderation: 'Модерація',
@@ -22,6 +25,7 @@ const ROUTE_LABELS: Record<string, string> = {
 };
 const ACTION_LABELS: Record<string, string> = {
   pro_cta: 'Клік на посилання Pro',
+  partner_search: 'Підбір партнера',
   pay_start: 'Почали оплату',
   login: 'Вхід через Telegram',
   invite_open: 'Перейшли за запрошенням',
@@ -88,7 +92,7 @@ export function AnalyticsPanel() {
   return (
     <section className="superadmin-section stats-panel">
       <div className="row between wrap">
-        <h2>Аналітика</h2>
+        <h2 className="sr-only">Аналітика</h2>
         <div className="analytics__filters">
           <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Період">
             <option value={7}>7 днів</option>
@@ -132,7 +136,7 @@ function Report({ data }: { data: AnalyticsSummary }) {
         <Tile label="Акаунтів усього" value={n(t.profiles)} />
         <Tile label="Гравців у базі" value={n(t.players)} />
         <Tile label="Активних Pro" value={n(t.pro_active)} />
-        <Tile label="Розмір бази" value={`${(data.db_bytes / 1024 / 1024).toFixed(1)} MB`} note="з 500 MB" />
+        <Tile label="Розмір бази" value={`${fmtNum(data.db_bytes / 1024 / 1024, 1)} MB`} note="з 500 MB" />
       </div>
 
       <h3>Відвідувачі по днях</h3>
@@ -278,8 +282,9 @@ function CountTable({ rows, a, b }: { rows: Array<{ key: string; label: React.Re
 
 /** Стовпчики по днях: одна серія, підпис максимуму, підказка на кожному дні. */
 function DailyBars({ days, pick, unit, compact = false }: { days: AnalyticsDay[]; pick: (d: AnalyticsDay) => number; unit: string; compact?: boolean }) {
-  const W = 640;
-  const H = compact ? 70 : 150;
+  // малі графіки — вужчий viewBox: на сторінці вони ~300 px, і підпис максимуму лишається читабельним (SUPER-B-04)
+  const W = compact ? 320 : 640;
+  const H = compact ? 80 : 150;
   const top = 14;
   const bottom = compact ? 4 : 20;
   const values = days.map(pick);

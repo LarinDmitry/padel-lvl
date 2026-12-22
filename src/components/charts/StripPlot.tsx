@@ -37,7 +37,7 @@ export function StripPlot({ votes, self, system }: Props) {
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Оцінки інших гравців проти самооцінки">
         <line className="chart__axisline" x1={M.left} x2={W - M.right} y1={AXIS_Y} y2={AXIS_Y} />
         {LEVELS.map((l) => (
-          <text key={l.value} className="chart__axis" x={x(l.value)} y={AXIS_Y + 18} textAnchor="middle">
+          <text key={l.value} className="chart__axis" x={x(l.value)} y={AXIS_Y + 26} textAnchor="middle">
             {l.code}
           </text>
         ))}
@@ -45,7 +45,8 @@ export function StripPlot({ votes, self, system }: Props) {
           <g>
             <line className="chart__system" x1={x(system)} x2={x(system)} y1={8} y2={AXIS_Y} />
             <text className="chart__label" x={x(system) + 4} y={16}>
-              система {levelByValue(system)?.code}
+              {/* точне значення: лінія між C- і C — це 3,5, а не «C» (PLAYER-UI-06) */}
+              система {fmtNum(system, 1)} · {levelByValue(system)?.code}
             </text>
           </g>
         )}

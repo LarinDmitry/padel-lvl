@@ -15,10 +15,13 @@ export function LevelBadge({ value, showExact, size = 'md', muted }: Props) {
     <span
       className={`badge badge--${size}${muted ? ' badge--muted' : ''}`}
       style={{ '--badge': levelColor(value) } as React.CSSProperties}
-      title={`${level.code} — ${level.title}${showExact ? ` (середнє ${value.toFixed(2)})` : ''}`}
+      title={`${level.code} — ${level.title}${showExact ? ` (середнє ${dec(value, 2)})` : ''}`}
     >
       {level.code}
-      {showExact && <small>{value.toFixed(1)}</small>}
+      {showExact && <small>{dec(value, 1)}</small>}
     </span>
   );
 }
+
+/** Десяткова кома, як і всюди на сайті (PRO-CARD-10): «4,1», а не «4.1». */
+const dec = (v: number, digits: number) => v.toLocaleString('uk-UA', { minimumFractionDigits: digits, maximumFractionDigits: digits });

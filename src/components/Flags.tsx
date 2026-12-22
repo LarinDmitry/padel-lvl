@@ -20,9 +20,11 @@ export const SEVERITY_LABEL: Record<PlayerFlag['severity'], string> = {
 };
 
 function whoMarked(f: PlayerFlag): string {
+  // дата нерозривна — «2026 р.» не переноситься окремим рядком (PRO-CARD-12)
+  const date = fmtDate(f.first_at, false).replace(/ /g, '\u00a0');
   return f.admins === 1
-    ? `Позначив адміністратор (1), ${fmtDate(f.first_at, false)}`
-    : `Позначили адміністратори (${f.admins}), від ${fmtDate(f.first_at, false)}`;
+    ? `Позначка від 1 адміністратора · ${date}`
+    : `Позначки від ${f.admins} адміністраторів · з ${date}`;
 }
 
 /** Щиток у кольорі позначки: «!» для однієї, число — якщо адміністраторів кілька. */
@@ -155,7 +157,7 @@ export function FlagsPanel({ playerId, flags, isAdmin, isSuperAdmin = false, isO
             )}
           </div>
           {isAdmin && f.mine && (
-            <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => run(() => removeMyFlag(playerId))}>
+            <button className="btn btn--sm" disabled={busy} onClick={() => run(() => removeMyFlag(playerId))}>
               Зняти мою
             </button>
           )}

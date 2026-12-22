@@ -4,9 +4,11 @@ interface Props {
   size?: number;
   /** Головне фото сторінки (LCP): вантажити одразу й з високим пріоритетом. За замовчуванням — ліниво. */
   eager?: boolean;
+  /** Поруч уже написане ім'я — alt порожній, щоб читач екрана не повторював його (A11Y-PERF-08). */
+  decorative?: boolean;
 }
 
-export function Avatar({ src, name, size = 40, eager = false }: Props) {
+export function Avatar({ src, name, size = 40, eager = false, decorative = false }: Props) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -18,7 +20,7 @@ export function Avatar({ src, name, size = 40, eager = false }: Props) {
       {src ? (
         <img
           src={src}
-          alt={name}
+          alt={decorative ? '' : name}
           width={size}
           height={size}
           loading={eager ? 'eager' : 'lazy'}

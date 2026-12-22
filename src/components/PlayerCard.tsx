@@ -143,7 +143,6 @@ export function CardEditor({ playerId, title, onClose, onSaved }: { playerId: st
   );
   useEffect(() => {
     if (data) preloadCard(data);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.photo_url]);
 
   const save = async () => {
@@ -211,19 +210,20 @@ export function CardEditor({ playerId, title, onClose, onSaved }: { playerId: st
             </p>
           )}
           {photoChanged && <p className="notice">Фото профілю змінилося — збережіть, щоб воно з'явилося на картці.</p>}
+          {/* межі повзунків: фото не залазить під бал і значок і не ховається під смугу з прізвищем (CARD-12) */}
           <fieldset className="card-editor__pos">
             <legend>Фото на картці</legend>
             <label>
               Масштаб
-              <input type="range" min={0.6} max={1.6} step={0.01} value={pos.scale} onChange={(e) => setPos({ ...pos, scale: Number(e.target.value) })} />
+              <input type="range" min={0.75} max={1.4} step={0.01} value={pos.scale} onChange={(e) => setPos({ ...pos, scale: Number(e.target.value) })} />
             </label>
             <label>
               Ліворуч — праворуч
-              <input type="range" min={-1} max={1} step={0.01} value={pos.x} onChange={(e) => setPos({ ...pos, x: Number(e.target.value) })} />
+              <input type="range" min={-0.5} max={0.8} step={0.01} value={pos.x} onChange={(e) => setPos({ ...pos, x: Number(e.target.value) })} />
             </label>
             <label>
               Вгору — вниз
-              <input type="range" min={-1} max={1} step={0.01} value={pos.y} onChange={(e) => setPos({ ...pos, y: Number(e.target.value) })} />
+              <input type="range" min={-0.6} max={0.6} step={0.01} value={pos.y} onChange={(e) => setPos({ ...pos, y: Number(e.target.value) })} />
             </label>
             <button type="button" className="btn btn--sm btn--ghost" onClick={() => setPos(DEFAULT_POS)}>
               Скинути положення

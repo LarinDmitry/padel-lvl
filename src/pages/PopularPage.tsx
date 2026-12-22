@@ -46,7 +46,7 @@ function PopularTeaser() {
               <span className="popular__fake-avatar" />
               <div className="popular__who">
                 <b>{n}</b>
-                <span className="muted small">{[48, 31, 19][i]} переглядів</span>
+                <span className="muted small">{[48, 31, 19][i]} {plural([48, 31, 19][i], ['перегляд', 'перегляди', 'переглядів'])}</span>
               </div>
             </li>
           ))}

@@ -3,7 +3,7 @@ import { TelegramLogin } from '../components/TelegramLogin';
 import { track } from '../lib/analytics';
 import { checkOrder, getProPlans, paymentsEnabled, startPayment, type OrderStatus, type ProPlan } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtDate } from '../lib/format';
+import { fmtDate, plural } from '../lib/format';
 
 // Що дає кожен план (PROPAGE-02). Значення — '✓', '—' або короткий текст. Адмін — адміністратор турнірів:
 // роль видає проєкт; Pro до неї не входить, але частина даних, потрібних для перевірки заявок, адміну відкрита.
@@ -13,8 +13,8 @@ const FEATURES: Array<[string, Cell, Cell, Cell]> = [
   ['Оцінка рівня й навичок інших гравців, відгуки', '✓', '✓', 'оцінка рівня важить удвічі'],
   ['Запрошення гравця й прохання оцінити вас у Telegram', '✓', '✓', '✓'],
   ['Позначка системи: самооцінка сильно не збігається з рівнем', '✓', '✓', '✓'],
-  ['Перегляди вашого профілю', 'число за тиждень', '7 і 30 днів, графік', 'як Free'],
-  ['Пошук партнера', '3 гравці раз на день', '5 за системою + 5 за самооцінкою, розбір пари', 'як Free'],
+  ['Перегляди вашого профілю', 'число за тиждень', '7 і 30 днів, графік', 'як безкоштовно'],
+  ['Пошук партнера', '3 гравці раз на день', '5 за системою + 5 за самооцінкою, розбір пари', 'як безкоштовно'],
   ['Популярні гравці (топ-3 за переглядами в кожній категорії)', '—', '✓', '—'],
   ['Місце гравця в рейтингу категорії та області', 'лише своє', '✓', 'лише своє'],
   ['Моя картка — картинка гравця для соцмереж', '—', '✓', '—'],
@@ -104,9 +104,10 @@ export function ProPage({ order }: { order?: string }) {
           <b>{p.title}</b>
           <span className="tariff__price">{uah(p.amount)}</span>
           <span className="muted small">
-            {p.days} днів{p.code === 'year' && plans.find((m) => m.code === 'month') ? ` · вигідніше на ${uah(plans.find((m) => m.code === 'month')!.amount * 12 - p.amount)}` : ''}
+            {p.days} {plural(p.days, ['день', 'дні', 'днів'])}{p.code === 'year' && plans.find((m) => m.code === 'month') ? ` · вигідніше на ${uah(plans.find((m) => m.code === 'month')!.amount * 12 - p.amount)}` : ''}
           </span>
-          <button className="btn btn--primary" disabled={!enabled || !!busy} onClick={() => buy(p.code)}>
+          {/* поки оплату не ввімкнено — нейтральна сіра плашка, а не бліда кнопка (PROPAGE-07) */}
+          <button className={enabled ? 'btn btn--primary' : 'btn btn--soon'} disabled={!enabled || !!busy} onClick={() => buy(p.code)}>
             {busy === p.code ? 'Переходимо до оплати…' : enabled ? 'Оплатити' : 'Оплата скоро'}
           </button>
         </div>
@@ -118,17 +119,17 @@ export function ProPage({ order }: { order?: string }) {
     <div className="page narrow">
       <h1>Підписка Pro</h1>
       <p>
-        Free дає основне: рівень від системи, самооцінку та оцінювання. Pro відкриває всі зібрані дані про гравців — для
+        Безкоштовно доступне основне: рівень від системи, самооцінку та оцінювання. Pro відкриває всі зібрані дані про гравців — для
         гравця це пошук партнера, популярні гравці, перегляди профілю й картка, для організатора турніру — перевірка заявок,
         рейтинги з інших сервісів і хто як оцінив. Адміністратор турнірів — окрема роль, її видає проєкт.
       </p>
 
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Порівняння можливостей">
       <table className="sources plans">
         <thead>
           <tr>
             <th>Можливість</th>
-            <th>Free</th>
+            <th>Безкоштовно</th>
             <th>Pro</th>
             <th title="Адміністратор турнірів">Адмін</th>
           </tr>
@@ -157,7 +158,7 @@ export function ProPage({ order }: { order?: string }) {
                   <div key={p.code} className={`tariff${p.code === 'year' ? ' tariff--best' : ''}`}>
                     <b>{p.title}</b>
                     <span className="tariff__price">{uah(p.amount)}</span>
-                    <span className="muted small">{p.days} днів</span>
+                    <span className="muted small">{p.days} {plural(p.days, ['день', 'дні', 'днів'])}</span>
                   </div>
                 ))}
               </div>

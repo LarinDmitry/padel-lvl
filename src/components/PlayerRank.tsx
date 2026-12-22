@@ -12,10 +12,11 @@ import { RANK_MIN_GROUP } from '../lib/score';
  * Показується лише рейтинговим гравцям (≥ 3 оцінки рівня).
  */
 export function PlayerRank({ playerId, system, canSee }: { playerId: string; system: number | null; canSee: boolean }) {
-  const [rank, setRank] = useState<Rank | null>(null);
+  // undefined — ще завантажується, null — немає даних
+  const [rank, setRank] = useState<Rank | null | undefined>(undefined);
 
   useEffect(() => {
-    setRank(null);
+    setRank(undefined);
     if (!canSee) return;
     getPlayerRank(playerId)
       .then(setRank)
@@ -26,9 +27,19 @@ export function PlayerRank({ playerId, system, canSee }: { playerId: string; sys
     return (
       <p className="rank rank--locked small">
         <span className="label">Місце в рейтингу</span>
+        <span aria-hidden="true">🔒 </span>
         <a href={href.pro()} data-from="rank">
-          🔒 доступне в Pro
+          доступне в Pro
         </a>
+      </p>
+    );
+  }
+  // поки завантажується — тримаємо місце під блоком, щоб опис рівня нижче не стрибав (PRO-CARD-12)
+  if (rank === undefined) {
+    return (
+      <p className="rank small" aria-busy="true">
+        <span className="label">Місце в рейтингу</span>
+        <span className="rank__item muted">…</span>
       </p>
     );
   }

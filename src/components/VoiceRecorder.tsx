@@ -76,7 +76,7 @@ export function VoiceRecorder({ name, onRecorded }: Props) {
   return (
     <div className="voice">
       <p className="voice__script">
-        «Привіт, мене звати <b>{name || '…'}</b>, я граю в падел … років. {phrase}»
+        «Привіт, мене звати <b>{spokenName(name) || '…'}</b>, я граю в падел … років. {phrase}»
       </p>
       <div className="row gap">
         {state !== 'recording' ? (
@@ -93,4 +93,10 @@ export function VoiceRecorder({ name, onRecorded }: Props) {
       {error && <p className="error small">{error}</p>}
     </div>
   );
+}
+
+/** «Петренко Іван» → «Іван Петренко»: у профілі спершу прізвище, а вголос природніше ім'я першим (PROFILE-NEW-12). */
+function spokenName(name: string | null | undefined): string {
+  const w = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  return w.length >= 2 ? [...w.slice(1), w[0]].join(' ') : w.join(' ');
 }

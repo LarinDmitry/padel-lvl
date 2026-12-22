@@ -27,7 +27,8 @@ const OPTIONS: ChartOptions<'radar'> = {
     r: {
       min: 0,
       max: 10,
-      ticks: { stepSize: 2, backdropColor: 'transparent', color: '#5c6873', font: { size: 10 } },
+      // підписи шкали поверх даних на білій підкладці — точки й заливка не ховають «4» (PARTNERS-12)
+      ticks: { stepSize: 2, z: 1, showLabelBackdrop: true, backdropColor: 'rgb(255 255 255 / 80%)', backdropPadding: 1, color: '#5c6873', font: { size: 10 } },
       grid: { color: '#e3e8ec' },
       angleLines: { color: '#e3e8ec' },
       pointLabels: { color: '#14202b', font: { size: 12, weight: 600 } },

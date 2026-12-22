@@ -10,7 +10,6 @@ import { PlayersPage } from './pages/PlayersPage';
 // Головна (список) — в основному бандлі, решта сторінок вантажиться на вимогу.
 // Якщо чанк не завантажився й сторінка вже перезавантажується (main.tsx), імпорт повертає undefined —
 // тоді чекаємо перезавантаження з «Завантаження…», а не падаємо (SENTRY-01).
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function page<K extends string, M extends Record<K, ComponentType<any>>>(load: () => Promise<M>, name: K) {
   return lazy(() => load().then((m) => (m ? { default: m[name] } : new Promise<never>(() => undefined))));
 }
@@ -47,6 +46,21 @@ export function App() {
     window.addEventListener('resize', measureNav);
     return () => window.removeEventListener('resize', measureNav);
   }, []);
+  // висока шапка (великий шрифт, вузьке вікно) не липне — інакше займає до половини екрана (LAYOUT-05)
+  const headerRef = useRef<HTMLElement>(null);
+  const [tallHeader, setTallHeader] = useState(false);
+  useEffect(() => {
+    const h = headerRef.current;
+    if (!h || typeof ResizeObserver === 'undefined') return;
+    const check = () => setTallHeader(h.offsetHeight > window.innerHeight * 0.2);
+    const ro = new ResizeObserver(check);
+    ro.observe(h);
+    window.addEventListener('resize', check);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', check);
+    };
+  }, []);
   const { session, profile, myPlayer, isPro, isAdmin, isSuperAdmin, logout } = useAuth();
 
   useEffect(() => trackPageView(route), [route]);
@@ -56,15 +70,15 @@ export function App() {
   );
 
   const nav = (names: string[], link: string, label: string) => (
-    <a href={link} className={names.includes(route.name) ? 'active' : ''}>
+    <a href={link} className={names.includes(route.name) ? 'active' : ''} onClick={toTopIfSame}>
       {label}
     </a>
   );
 
   return (
     <>
-      <header className={`topbar${isAdmin ? ' topbar--admin' : ''}`}>
-        <a href={href.players()} className="logo">
+      <header ref={headerRef} className={`topbar${isAdmin ? ' topbar--admin' : ''}${tallHeader ? ' topbar--static' : ''}`}>
+        <a href={href.players()} className="logo" onClick={toTopIfSame}>
           <span className="logo__ball" aria-hidden />
           Padel<b>LVL</b>
         </a>
@@ -82,8 +96,8 @@ export function App() {
         <div className="userbox">
           {session && profile ? (
             <>
-              <a href={href.me()} className="userbox__me" title="Мій профіль">
-                <Avatar src={myPlayer?.photo_url} name={myPlayer?.full_name ?? profile.display_name} size={30} />
+              <a href={href.me()} className="userbox__me" title="Мій профіль" aria-label="Мій профіль">
+                <Avatar src={myPlayer?.photo_url} name={myPlayer?.full_name ?? profile.display_name} size={30} decorative />
                 <span>{myPlayer?.full_name ?? profile.display_name}</span>
               </a>
               {isAdmin && <span className="plan plan--admin">{isSuperAdmin ? 'SUPERADMIN' : 'ADMIN'}</span>}
@@ -119,4 +133,11 @@ export function App() {
       <footer className="footer muted small">Padel LVL · відкрита база рівнів гравців у падел</footer>
     </>
   );
+}
+
+/** Клік по пункту меню / логотипу тієї ж сторінки: адреса не змінюється, тож самі прокручуємо вгору (LAYOUT-07). */
+function toTopIfSame(e: React.MouseEvent<HTMLAnchorElement>) {
+  const target = e.currentTarget.getAttribute('href') ?? '';
+  const here = location.hash || '#/';
+  if (target === here || (target === '#/' && here === '#')) window.scrollTo({ top: 0, behavior: 'smooth' });
 }

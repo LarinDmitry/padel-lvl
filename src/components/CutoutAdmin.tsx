@@ -18,7 +18,6 @@ export function CutoutAdmin(props: { playerId: string; surname: string; onChange
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerId]);
 
   useEffect(() => () => { if (draft) URL.revokeObjectURL(draft.preview); }, [draft]);

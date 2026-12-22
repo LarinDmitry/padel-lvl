@@ -144,7 +144,6 @@ export function PlayersPage() {
     if (query.trim().length < 2) return;
     const t = setTimeout(() => track('search', { found: visible.length }), 2000);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const current = Math.min(page, pages);
@@ -227,8 +226,8 @@ export function PlayersPage() {
               <tr>
                 {th('name', 'Гравець')}
                 {th('system', 'Система', 'Середня оцінка спільноти та адміністраторів; число — індекс рівня D = 1 … A = 9')}
-                {th('self', 'Сам', 'Самооцінка гравця')}
-                {th('votes', 'Оцінок')}
+                {th('self', 'Самооц.', 'Самооцінка гравця')}
+                {th('votes', 'Оцінки', 'Кількість оцінок рівня')}
                 {th('rankedin', 'Rankedin', 'Skill Rating Padel')}
                 {th('upf', 'УПФ', 'Очки в рейтингу Федерації падела України')}
                 {th('racketid', 'Racket ID')}

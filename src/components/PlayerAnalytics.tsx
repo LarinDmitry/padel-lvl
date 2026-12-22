@@ -229,12 +229,16 @@ function SkillsBlock({ player, onAskRate }: { player: PlayerRow; onAskRate?: () 
           <RadarChart series={series} />
         </Suspense>
       )}
+      {/* підпис над полем, а плейсхолдер короткий — на телефоні не обрізається (PLAYER-UI-09) */}
+      <label className="label compare-label" htmlFor="compare-query">
+        Порівняти з гравцем
+      </label>
       <div className="compare-search">
         <input
+          id="compare-query"
           value={query}
           disabled={nothing}
-          aria-label="Порівняти з гравцем"
-          placeholder="Порівняти з гравцем: прізвище, ім'я або @нік"
+          placeholder="Прізвище або @нік"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -542,7 +546,7 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
                 </>
               ) : (
                 <>
-                  Відгуків від інших гравців поки немає. Коли вони з’являться, прочитати їх можна буде в <a href={href.pro()}>Pro</a>.
+                  Відгуків від інших гравців поки немає. Коли вони з'являться, прочитати їх можна буде в <a href={href.pro()}>Pro</a>.
                 </>
               )}
             </span>
@@ -558,11 +562,11 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
       {canRead &&
         list?.map((c) => (
           <div key={c.id} className={`comment${c.hidden ? ' comment--hidden' : ''}`}>
-            <div className="row between">
-              <span>
+            <div className="row between comment__head">
+              <span className="comment__who">
                 {c.author_player_id ? <a href={href.player(c.author_player_id)}>{c.author_name}</a> : <b>{c.author_name}</b>}{' '}
                 <span className="muted small">
-                  @{c.author_telegram} · {fmtDate(c.updated_at, false)}
+                  @{c.author_telegram} · <span className="nowrap">{fmtDate(c.updated_at, false)}</span>
                   {c.hidden && ' · приховано модератором'}
                 </span>
               </span>

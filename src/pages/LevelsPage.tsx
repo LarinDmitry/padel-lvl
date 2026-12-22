@@ -14,9 +14,9 @@ export function LevelsPage() {
           <article key={l.value} className="card level-card">
             <LevelBadge value={l.value} size="lg" />
             <div>
-              <h3>
+              <h2>
                 {l.title} <span className="muted small">· індекс {l.value}</span>
-              </h3>
+              </h2>
               <p>{l.description}</p>
             </div>
           </article>

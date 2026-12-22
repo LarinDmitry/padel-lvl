@@ -71,7 +71,12 @@ function ProSearch() {
     <>
       <PartnerList
         title="За оцінкою системи"
-        note={`Ваш рівень системи ${fmtNum(res.me.sys, 2)} проти рівня системи інших; навички — середні оцінки інших гравців.`}
+        note={
+          // без оцінок рівня пояснення про «ваш рівень» не потрібне — нижче вже є підказка (PARTNERS-08)
+          res.me.sys == null
+            ? undefined
+            : `Ваш рівень системи ${fmtNum(res.me.sys, 2)} проти рівня системи інших; навички — середні оцінки інших гравців.`
+        }
         empty={
           res.me.sys == null ? (
             <>
@@ -110,7 +115,7 @@ function ProSearch() {
 
 function PartnerList(props: {
   title: string;
-  note: string;
+  note?: string;
   empty: React.ReactNode;
   list: PartnerCandidate[];
   mine: Skills | null;
@@ -122,7 +127,7 @@ function PartnerList(props: {
   return (
     <section className="card partners__list">
       <h2>{title}</h2>
-      <p className="hint">{note}</p>
+      {note && <p className="hint">{note}</p>}
       {list.length === 0 ? (
         <p className="muted">{empty}</p>
       ) : (
@@ -275,7 +280,7 @@ function FreeTrial() {
       </section>
       <section className="card partners__pro">
         <h2>
-          У Pro <span className="pro-tag">PRO</span>
+          Повний підбір <span className="pro-tag">PRO</span>
         </h2>
         <p className="hint">
           Підбір без обмежень: 5 найсхожіших за оцінкою системи й 5 за самооцінкою, радар навичок пари й розбір — сильні сторони
