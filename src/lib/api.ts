@@ -714,9 +714,9 @@ export interface PlayerCardRow {
   updated_at: string;
 }
 
-/** Збережена картка (знімок) — видно всім, хто бачить гравця. */
+/** Картка для показу — збережене фото й живі цифри (видно всім, хто бачить гравця). */
 export async function getPlayerCard(playerId: string): Promise<PlayerCardRow | null> {
-  const { data, error } = await db().from('player_cards').select('*').eq('player_id', playerId).maybeSingle();
+  const { data, error } = await db().rpc('player_card_live', { p_player: playerId });
   fail(error);
   return (data as PlayerCardRow) ?? null;
 }

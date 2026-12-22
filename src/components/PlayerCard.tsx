@@ -76,21 +76,14 @@ export function CardLightbox({ data, surname, isOwner, onClose }: { data: CardDa
 }
 
 const DEFAULT_POS = { x: 0, y: 0, scale: 1 };
-const sameSkills = (a: CardPreview['skills'], b: PlayerCardRow['skills']) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
-/** Чи відрізняються поточні цифри/фото від збереженого знімка (тоді картку можна оновити). */
-export function cardOutdated(p: CardPreview): boolean {
+/**
+ * Чи змінилося фото профілю після збереження картки. Цифри, прізвище й країну картка бере наживо —
+ * власник зберігає лише фото та його положення.
+ */
+export function cardPhotoChanged(p: CardPreview): boolean {
   const c = p.card;
-  if (!c || !p.confirmed) return false;
-  const photo = p.cutout_url ?? p.avatar_url;
-  return (
-    c.category !== p.category ||
-    c.overall !== p.overall ||
-    !sameSkills(p.skills, c.skills) ||
-    c.photo_url !== photo ||
-    c.surname !== p.surname ||
-    c.country !== p.country
-  );
+  if (!c || !p.confirmed || p.photo_status === 'pending') return false;
+  return c.photo_url !== (p.cutout_url ?? p.avatar_url);
 }
 
 /** Вікно «Моя картка» (власник із Pro) або «Картка гравця» (суперадмін — для будь-кого). */
@@ -191,12 +184,10 @@ export function CardEditor({ playerId, title, onClose, onSaved }: { playerId: st
       </div>
     );
   } else {
-    const outdated = cardOutdated(p);
-    const waitUntil = p.next_update_at && new Date(p.next_update_at) > new Date() ? p.next_update_at : null;
-    const blocked = !!p.card && outdated && !p.unlimited && !!waitUntil;
+    const photoChanged = cardPhotoChanged(p);
     const pending = p.photo_status === 'pending';
     const posChanged = !!p.card && (p.card.photo_x !== pos.x || p.card.photo_y !== pos.y || p.card.photo_scale !== pos.scale);
-    const nothingToSave = !!p.card && !outdated && !posChanged;
+    const nothingToSave = !!p.card && !photoChanged && !posChanged;
     body = (
       <div className="card-editor">
         <div className="card-editor__preview">
@@ -219,13 +210,7 @@ export function CardEditor({ playerId, title, onClose, onSaved }: { playerId: st
               Навички оцінили {p.skill_raters} з {p.min_skill_raters} людей — поки замість цифр «—». Коли оцінять, цифри з'являться.
             </p>
           )}
-          {p.card && outdated && (
-            <p className="notice">
-              {waitUntil && !p.unlimited
-                ? `Ваш рівень змінився. Оновити картку можна раз на добу — після ${fmtDate(waitUntil)}.`
-                : 'Ваш рівень, навички чи фото змінилися — збережіть, щоб оновити картку.'}
-            </p>
-          )}
+          {photoChanged && <p className="notice">Фото профілю змінилося — збережіть, щоб воно з'явилося на картці.</p>}
           <fieldset className="card-editor__pos">
             <legend>Фото на картці</legend>
             <label>
@@ -245,12 +230,12 @@ export function CardEditor({ playerId, title, onClose, onSaved }: { playerId: st
             </button>
           </fieldset>
           <p className="hint">
-            Цифри рахуються лише з оцінок інших гравців: рівень — {p.level_votes} оцінок, навички — {p.skill_raters}. Рамка — за
-            категорією. Інше фото — змініть фото профілю.
+            Цифри рахуються лише з оцінок інших гравців (рівень — {p.level_votes} оцінок, навички — {p.skill_raters}) і на картці
+            оновлюються самі. Ви обираєте лише, як на ній виглядає фото. Рамка — за категорією. Інше фото — змініть фото профілю.
           </p>
           {error && <p className="error">{error}</p>}
-          <button className="btn btn--primary" onClick={save} disabled={saving || pending || blocked || nothingToSave}>
-            {saving ? 'Зберігаю…' : !p.card ? 'Створити картку' : outdated && !blocked ? 'Оновити картку' : 'Зберегти'}
+          <button className="btn btn--primary" onClick={save} disabled={saving || pending || nothingToSave}>
+            {saving ? 'Зберігаю…' : !p.card ? 'Створити картку' : 'Зберегти'}
           </button>
           {p.card && <p className="hint small">Збережено: {fmtDate(p.card.updated_at)}</p>}
         </div>

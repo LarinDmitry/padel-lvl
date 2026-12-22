@@ -17,7 +17,7 @@ import { ProfileViews } from '../components/ProfileViews';
 import { CutoutAdmin } from '../components/CutoutAdmin';
 import { TelegramLogin } from '../components/TelegramLogin';
 import { castVote, getCardPreview, getCoachClubs, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
-import { CardCanvas, CardEditor, CardLightbox, cardFromRow, cardOutdated } from '../components/PlayerCard';
+import { CardCanvas, CardEditor, CardLightbox, cardFromRow, cardPhotoChanged } from '../components/PlayerCard';
 import { useAuth } from '../lib/auth';
 import { upfRankingUrl } from '../lib/dropball';
 import { fmtDate, fmtNum, pluralVotes } from '../lib/format';
@@ -106,12 +106,12 @@ export function PlayerPage({ id }: { id: string }) {
   const cardData = useMemo(() => (card ? cardFromRow(card) : null), [card]);
   const cardOwner = !!uid && player?.owner_id === uid;
   const canMakeCard = isSuperAdmin || (cardOwner && isPro);
-  // власнику (Pro) і суперадміну: чи змінилися цифри відтоді, як картку збережено
+  // власнику (Pro) і суперадміну: чи змінилося фото профілю відтоді, як картку збережено (цифри картка бере наживо)
   useEffect(() => {
     setCardStale(false);
     if (!card || !canMakeCard) return;
     getCardPreview(card.player_id)
-      .then((p) => setCardStale(cardOutdated(p)))
+      .then((p) => setCardStale(cardPhotoChanged(p)))
       .catch(() => undefined);
   }, [card, canMakeCard]);
 
@@ -431,7 +431,7 @@ export function PlayerPage({ id }: { id: string }) {
         )}
         {cardStale && (
           <p className="hero__cta hint">
-            {isOwner ? 'Ваш рівень змінився' : 'Цифри гравця змінилися'} — можна оновити картку.{' '}
+            Фото профілю змінилося — можна оновити картку.{' '}
             <button type="button" className="linklike" onClick={() => setCardEditing(true)}>
               Оновити
             </button>
