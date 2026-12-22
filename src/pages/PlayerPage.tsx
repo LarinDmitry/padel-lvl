@@ -394,71 +394,76 @@ export function PlayerPage({ id }: { id: string }) {
         )}
         <Avatar src={player.photo_url} name={player.full_name} size={132} eager />
         <div className="hero__info">
-          <h1>
-            {nameHead(player.full_name)}
-            <span className="name-tail">
-              {nameTail(player.full_name)}
-              <RoleBadges badges={player.badges} size={26} />
-            </span>
-            <PopularCup playerId={player.id} size={28} />
-          </h1>
-          <p className="muted">
-            <a href={telegramUrl(player.telegram)} target="_blank" rel="noreferrer">
-              @{player.telegram}
-            </a>
-            {player.city && ` · ${regionShort(player.city)}`}
-            {player.gender && (
-              <span className="nowrap">
-                {' · '}
-                <GenderMark g={player.gender} />
-              </span>
-            )}
-            {/* без роду (TEXTS-03) */}
-            {player.owner_id ? <span className="tag tag--ok">профіль підтверджено</span> : <span className="tag">додано іншим гравцем</span>}
-          </p>
-          {player.badges.is_coach && <CoachClubs playerId={player.id} />}
-          <div className="hero__actions">
-            {canEdit && (
-              <button className="btn" onClick={() => setEditing(true)}>
-                Редагувати
-              </button>
-            )}
-            {isOwner && (
-              <button className="btn" onClick={() => setRateAsk(true)}>
-                Попросити оцінку
-              </button>
-            )}
-            {!player.owner_id && session && (
-              <button className="btn" onClick={() => setInviting(true)}>
-                Запросити
-              </button>
-            )}
-            {canMakeCard ? (
-              <button className="btn" onClick={() => setCardEditing(true)}>
-                {isOwner ? 'Моя картка' : 'Картка гравця'}
-              </button>
-            ) : (
-              isOwner && (
-                <a className="btn" href={href.pro()} data-from="card" title="Картка гравця доступна в Pro">
-                  🔒 Моя картка
+          {/* кнопки — праворуч від імені; не вміщаються — переносяться під нього, а не лягають поверх (PLAYER-UI-01/02) */}
+          <div className="hero__top">
+            <div className="hero__id">
+              <h1>
+                {nameHead(player.full_name)}
+                <span className="name-tail">
+                  {nameTail(player.full_name)}
+                  <RoleBadges badges={player.badges} size={26} />
+                </span>
+                <PopularCup playerId={player.id} size={28} />
+              </h1>
+              <p className="muted">
+                <a href={telegramUrl(player.telegram)} target="_blank" rel="noreferrer">
+                  @{player.telegram}
                 </a>
-              )
-            )}
-            {isOwner && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setNotifyOpen(true)}
-                title="Сповіщення в Telegram"
-              >
-                {/* з підписом — безіменний дзвіночок важко знайти (RATEREQ-07) */}
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                </svg>
-                Сповіщення
-              </button>
-            )}
+                {player.city && ` · ${regionShort(player.city)}`}
+                {player.gender && (
+                  <span className="nowrap">
+                    {' · '}
+                    <GenderMark g={player.gender} />
+                  </span>
+                )}
+                {/* без роду (TEXTS-03) */}
+                {player.owner_id ? <span className="tag tag--ok">профіль підтверджено</span> : <span className="tag">додано іншим гравцем</span>}
+              </p>
+              {player.badges.is_coach && <CoachClubs playerId={player.id} />}
+            </div>
+            <div className="hero__actions">
+                {canEdit && (
+                  <button className="btn" onClick={() => setEditing(true)}>
+                    Редагувати
+                  </button>
+                )}
+                {isOwner && (
+                  <button className="btn" onClick={() => setRateAsk(true)}>
+                    Попросити оцінку
+                  </button>
+                )}
+                {!player.owner_id && session && (
+                  <button className="btn" onClick={() => setInviting(true)}>
+                    Запросити
+                  </button>
+                )}
+                {canMakeCard ? (
+                  <button className="btn" onClick={() => setCardEditing(true)}>
+                    {isOwner ? 'Моя картка' : 'Картка гравця'}
+                  </button>
+                ) : (
+                  isOwner && (
+                    <a className="btn" href={href.pro()} data-from="card" title="Картка гравця доступна в Pro">
+                      🔒 Моя картка
+                    </a>
+                  )
+                )}
+                {isOwner && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setNotifyOpen(true)}
+                    title="Сповіщення в Telegram"
+                  >
+                    {/* з підписом — безіменний дзвіночок важко знайти (RATEREQ-07) */}
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                    </svg>
+                    Сповіщення
+                  </button>
+                )}
+              </div>
           </div>
           <div className="hero__levels">
             <div>
@@ -491,14 +496,6 @@ export function PlayerPage({ id }: { id: string }) {
             onChange={load}
           />
         </div>
-        {canMakeCard && !card && isOwner && (
-          <p className="hero__cta hint">
-            Створіть свою картку гравця — бал, категорія й навички в стилі колекційних карток.{' '}
-            <button type="button" className="linklike" onClick={() => setCardEditing(true)}>
-              Створити
-            </button>
-          </p>
-        )}
         {cardStale && (
           <p className="hero__cta hint">
             Фото профілю змінилося — можна оновити картку.{' '}
