@@ -657,7 +657,8 @@ div.share-preview { height: 62vh; max-width: 90vw; }
 .card-editor__pos input[type='range'] { width: 100%; }
 .card-editor__pos label { display: grid; gap: .2rem; font-size: .9rem; }
 .card-editor__pos .btn { justify-self: start; }
-.notice { background: #fff7e0; border: 1px solid #f1d98a; border-radius: 10px; padding: .6rem .8rem; margin: 0; font-size: .9rem; }
+.notice { background: #fff7e0; border: 1px solid #f1d98a; border-radius: 10px; padding: .6rem .8rem; margin: .8rem 0; font-size: .9rem; }
+.stack > .notice { margin: 0; } /* у .stack відстань уже дає gap */
 @media (max-width: 860px) and (min-width: 641px) {
   .hero-row { grid-template-columns: minmax(0, 1fr) 220px; }
 }
@@ -851,3 +852,10 @@ div.share-preview { height: 62vh; max-width: 90vw; }
 
 /* порожня категорія в «Популярних» (POPULAR-04) */
 .seg button.is-empty:not(.is-on) { opacity: .45; }
+
+/* Відступи блоків і повідомлень: кнопки, «✓ готово», помилки, форми й таблиці не злипаються між собою.
+   Сусідні відступи схлопуються, тож між будь-якими двома блоками — рівно .8rem */
+.superadmin-section > :is(.row, .notice, .ok, .error, .muted, .card, .table-wrap, .table-scroll) { margin-top: .8rem; margin-bottom: .8rem; }
+.superadmin-section > .row > h2 { margin: 0; } /* відстань до таблиці дає сам рядок, заголовок — по центру кнопки */
+.superadmin-section > .row:has(> .sr-only:only-child) { margin: 0; } /* кнопку сховано, поки відкрита форма, — рядок порожній */
+.page > .hint + :is(.card, .hero-row, .invite-banner), .page > .table-wrap + .hint { margin-top: .8rem; }
