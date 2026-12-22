@@ -29,7 +29,7 @@ import { Modal } from './Modal';
 import { PhotoCropper } from './PhotoCropper';
 import { RankedinPicker } from './RankedinPicker';
 import { VoiceRecorder } from './VoiceRecorder';
-import { FULL_NAME_HINT, isValidFullName, normalizeName, surnameFirst } from '../lib/names';
+import { FULL_NAME_MAX, fullNameProblem, normalizeName, surnameFirst } from '../lib/names';
 
 interface Props {
   /** Гравець, якого редагують; без нього — створення. */
@@ -46,6 +46,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const { profile, session, refresh, isAdmin } = useAuth();
   const isOwner = !!player && player.owner_id === session?.user.id;
   const selfMode = self || isOwner;
+  const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
   // Без Pro поточні посилання беремо окремо: адмін — через RPC, власник — зі свого рядка player_pro,
   // автор незатребуваного профілю їх не бачить (null): база однаково дописує лише порожні поля.
   const [adminLinks, setAdminLinks] = useState<Pick<PlayerPro, 'rankedin_id' | 'dropball_url' | 'racketid_rating' | 'pado_elo'> | null | undefined>(
@@ -136,7 +137,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   );
 
   const tg = normalizeTelegram(form.telegram);
-  // Після створення змінюються лише прізвище та ім'я, місто, стать і самооцінка. Фото й Telegram — ні,
+  // Після створення змінюються лише прізвище та ім'я, фото, місто, стать і самооцінка. Telegram — ні,
   // зовнішні рейтинги можна лише дописати (заповнені не змінюються), голос записується один раз.
   // Адміністратор може правити все. Ті самі правила перевіряє база.
   const editing = !!player && !isAdmin;
@@ -191,7 +192,8 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!isValidFullName(form.full_name)) return setError(FULL_NAME_HINT);
+    const nameProblem = fullNameProblem(form.full_name);
+    if (nameProblem) return setError(nameProblem);
     if (!tg) return setError('Вкажіть Telegram: @username або посилання t.me/…');
     if (dupe && dupe.id !== created.current?.id) return setError(`Гравець @${tg} уже є в базі`);
     if (skillsTouched && hasAnySkill(skills) && missingSkills(skills) > 0)
@@ -199,7 +201,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
     if (!photoBlob && !player?.photo_url) return setError('Без фото додати гравця не можна');
     if (selfMode && !consent) return setError('Потрібна згода на зберігання фото та голосу');
     const dropballUrl = form.dropball_url.trim() ? normalizeDropballUrl(form.dropball_url) : null;
-    if (form.dropball_url.trim() && !dropballUrl) return setError('DropBall: потрібне посилання виду https://dropball.app/player/…');
+    if (form.dropball_url.trim() && !dropballUrl) return setError('DropBall: потрібне посилання на кшталт https://dropball.app/player/…');
     // перевіряємо рейтинги до збереження: інакше гравець уже створений, а посилання не збережуться (PROFILE-NEW-01)
     const racketid = parseNum(form.racketid_rating);
     const pado = parseNum(form.pado_elo);
@@ -226,9 +228,11 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
       const saved = existing ? await updatePlayer(existing.id, data) : await createPlayer(data);
       if (!player) created.current = saved;
       if (photoBlob && player?.photo_url && player.photo_url !== photo_url) await deleteOwnPhoto(player.photo_url).catch((e) => console.warn(e)); // не блокуємо збереження
-      // фон для картки вирізається заздалегідь (GitHub Actions); помилка тут не заважає збереженню профілю
-      if (photoBlob && cardSrcBlob && !reuse) await uploadCardSource(saved.id, cardSrcBlob).catch((e) => console.warn(e));
+      // фон для картки вирізається заздалегідь (GitHub Actions) — у фоні, збереження профілю на нього не чекає (PROFILE-NEW-06)
+      if (photoBlob && cardSrcBlob && !reuse) void uploadCardSource(saved.id, cardSrcBlob).catch((e) => console.warn(e));
 
+      // далі незалежні кроки — паралельно, а рейтинги із зовнішніх сервісів підтягуються у фоні
+      const steps: Promise<unknown>[] = [];
       if (canEditLinks) {
         const links = {
           rankedin_id: form.rankedin_id,
@@ -245,13 +249,17 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
           links.pado_elo !== base.pado_elo;
         const hasAny = Object.values(links).some((v) => v != null);
         if (changed && (hasAny || base)) {
-          await saveLinks(saved.id, links);
-          if (links.rankedin_id || links.dropball_url) await syncPlayer(saved.id, true).catch(() => []);
+          steps.push(
+            saveLinks(saved.id, links).then(() => {
+              if (links.rankedin_id || links.dropball_url) void syncPlayer(saved.id, true).catch(() => []);
+            }),
+          );
         }
       }
 
-      if (voiceBlob && saved.owner_id === session?.user.id) await uploadVoice(saved.id, voiceBlob);
-      if (skillsTouched && saved.owner_id === session?.user.id) await setMySkills(skills);
+      if (voiceBlob && saved.owner_id === session?.user.id) steps.push(uploadVoice(saved.id, voiceBlob));
+      if (skillsTouched && saved.owner_id === session?.user.id) steps.push(setMySkills(skills));
+      await Promise.all(steps);
       if (selfMode) await refresh();
       onSaved(saved);
     } catch (err) {
@@ -262,7 +270,8 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
     }
   };
 
-  const title = player ? 'Редагувати гравця' : self ? 'Мій профіль гравця' : 'Додати гравця';
+  // свій профіль — «Мій профіль», а не «Редагувати гравця» (PROFILE-EDIT-10)
+  const title = player ? (isOwner ? 'Мій профіль' : 'Редагувати гравця') : self ? 'Мій профіль гравця' : 'Додати гравця';
 
   return (
     <Modal title={title} onClose={onClose} wide>
@@ -317,8 +326,9 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
                 </button>
               )}
               <p className="hint">
-                Фото обов'язкове: зробіть селфі або завантажте знімок, де добре видно обличчя. Скопійоване фото чи скриншот можна вставити
-                просто сюди — Ctrl+V (на Mac — ⌘V).
+                Фото обов'язкове: зробіть селфі або завантажте знімок, де добре видно обличчя.
+                {/* на телефоні клавіатурного скорочення немає (PROFILE-EDIT-10) */}
+                {!touch && ' Скопійоване фото чи скриншот можна вставити просто сюди — Ctrl+V (на Mac — ⌘V).'}
               </p>
               {pasteError && <p className="error small">{pasteError}</p>}
             </div>
@@ -327,7 +337,7 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
           <div className="grid2">
             <label>
               Прізвище та ім'я *
-              <input value={form.full_name} onChange={(e) => set('full_name', e.target.value)} onBlur={() => set('full_name', normalizeName(form.full_name))} placeholder="напр. Петренко Іван" required />
+              <input value={form.full_name} onChange={(e) => set('full_name', e.target.value)} onBlur={() => set('full_name', normalizeName(form.full_name))} placeholder="напр. Петренко Іван" maxLength={FULL_NAME_MAX} required />
             </label>
             <label>
               Telegram *
@@ -418,13 +428,13 @@ export function PlayerForm({ player, pro, self, onClose, onSaved }: Props) {
             <>
               <fieldset>
                 <legend>Rankedin і рейтинг УПФ</legend>
-                <p className="hint">Прив'яжіть профіль, і рейтинг Rankedin з очками УПФ підтягнуться автоматично.</p>
+                <p className="hint">Прив'яжіть профіль — і рейтинг Rankedin, і очки УПФ підтягнуться автоматично.</p>
                 <RankedinPicker value={form.rankedin_id} locked={lock.rankedin} defaultQuery={form.full_name} onChange={(v) => set('rankedin_id', v)} />
               </fieldset>
 
               <fieldset>
                 <legend>Інші сервіси</legend>
-                <p className="hint">Racket ID і PADO не мають відкритого API, тому значення вводяться вручну. DropBall підтягується за посиланням.{player && !isAdmin && ' Уже вказані значення змінити чи видалити не можна, порожні можна заповнити.'}</p>
+                <p className="hint">Racket ID і PADO не дають забрати рейтинг автоматично, тому його вводять вручну. DropBall підтягується за посиланням.{player && !isAdmin && ' Уже вказані значення змінити чи видалити не можна, порожні можна заповнити.'}</p>
                 <div className="grid3">
                   <label>
                     Racket ID

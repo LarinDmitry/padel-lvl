@@ -98,9 +98,10 @@ function PopularTop() {
       </p>
 
       <div className="popular__filters">
-        <div className="seg" role="tablist" aria-label="Категорія">
+        {/* група кнопок, як «Стать» і «Період» (POPULAR-05): role="tab" без стрілок і tabpanel лише плутав */}
+        <div className="seg" role="group" aria-label="Категорія">
           {LETTERS.map((l) => (
-            <button key={l} role="tab" aria-selected={active === l} className={active === l ? 'is-on' : ''} onClick={() => setLetter(l)}>
+            <button key={l} aria-pressed={active === l} className={active === l ? 'is-on' : ''} onClick={() => setLetter(l)}>
               {l}
             </button>
           ))}
@@ -158,7 +159,7 @@ function PopularTop() {
 
 /** Зміна місця проти попереднього такого самого періоду. */
 function Move({ place, prev }: { place: number; prev: number | null }) {
-  if (prev == null) return <span className="move move--new" title="Минулого періоду не був у топ-3">новий у топі</span>;
+  if (prev == null) return <span className="move move--new" title="Минулого періоду поза топ-3">новий у топі</span>;
   if (prev === place) return <span className="move" title="Те саме місце, що й минулого періоду">=</span>;
   const up = prev > place;
   return (

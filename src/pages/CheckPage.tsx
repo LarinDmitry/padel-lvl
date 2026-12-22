@@ -6,7 +6,7 @@ import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { listPlayers } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { fmtNum } from '../lib/format';
+import { fmtNum, plural } from '../lib/format';
 import { LEVELS, levelByValue } from '../lib/levels';
 import { foldName } from '../lib/names';
 import { href } from '../lib/router';
@@ -82,6 +82,12 @@ const PAIR_VERDICT: Record<Verdict, string> = {
   unknown: '',
 };
 
+/** Ключ для пошуку повторів: гравець, а для ненайдених — текст рядка без регістру й розділових знаків. */
+const dupKey = (m: Match) => (m.player ? m.player.id : `q:${norm(m.query).join(' ')}`);
+
+/** «на 3 рівні» — на скільки сходинок D…A гравець вище чи нижче категорії (CHECK-12). */
+const steps = (n: number) => `${n} ${plural(n, ['рівень', 'рівні', 'рівнів'])}`;
+
 const SAMPLE = `@larin_dmytro / Тетерук
 Приліпкін + Чорний
 Петренко Іван`;
@@ -113,9 +119,68 @@ export function CheckPage() {
             Оформити Pro
           </a>
         )}
+        <CheckDemo />
       </div>
     );
   return <CheckTool />;
+}
+
+/** Приклад результату для тих, у кого ще немає Pro: видно, що саме дає перевірка (CHECK-17). Імена вигадані. */
+const DEMO: { name: string; level: number; verdict: Verdict; note?: string; self?: boolean }[][] = [
+  [
+    { name: 'Іваненко Олег', level: 4, verdict: 'ok' },
+    { name: 'Петренко Андрій', level: 4, verdict: 'ok', self: true },
+  ],
+  [
+    { name: 'Коваль Максим', level: 7, verdict: 'above', note: 'на 3 рівні' },
+    { name: 'Мельник Ігор', level: 3, verdict: 'ok', note: '' },
+  ],
+  [
+    { name: 'Шевчук Денис', level: 1, verdict: 'below', note: 'на 3 рівні' },
+    { name: 'Іваненко Олег', level: 4, verdict: 'ok', note: 'заявлений кілька разів' },
+  ],
+];
+
+function CheckDemo() {
+  return (
+    <figure className="check-demo" aria-label="Приклад результату перевірки">
+      <figcaption className="muted small">Приклад результату для турніру категорії C (імена вигадані):</figcaption>
+      <div className="table-wrap">
+        <table className="players check-table">
+          <thead>
+            <tr>
+              <th>Гравець</th>
+              <th>Висновок</th>
+            </tr>
+          </thead>
+          <tbody>
+            {DEMO.map((pair, i) =>
+              pair.map((m, j) => (
+                <tr key={`${i}-${j}`} className={`no-hover${j === pair.length - 1 ? ' pair-end' : ''}`}>
+                  <td className="check-player">
+                    <span className="row gap">
+                      <LevelBadge value={m.level} size="sm" />
+                      <span>
+                        {m.name}
+                        {m.self && <span className="muted small"> · самооцінка</span>}
+                        {m.note && m.verdict === 'ok' && <span className="verdict verdict--above small block">{m.note}</span>}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="check-verdict">
+                    <span className={`verdict verdict--${m.verdict}`}>
+                      {VERDICT[m.verdict].icon} {VERDICT[m.verdict].label}
+                      {m.verdict !== 'ok' && m.note && ` ${m.note}`}
+                    </span>
+                  </td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  );
 }
 
 function CheckTool() {
@@ -135,7 +200,8 @@ function CheckTool() {
     if (!players) return [];
     return text
       .split('\n')
-      .map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim())
+      // номер заявки «1.», «2)» або просто «3 » на початку рядка відкидаємо (CHECK-10)
+      .map((l) => l.replace(/^\s*\d+(?:[.)]\s*|\s+)/, '').trim())
       .filter(Boolean)
       .map((line) => line.replace(/(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//gi, '@').split(/\s*[\/+&;]\s*|\s+[—–-]\s+/).filter(Boolean).slice(0, 6).map((q) => findOne(q, players)));
   }, [text, players]);
@@ -150,10 +216,20 @@ function CheckTool() {
   const summary = useMemo(() => {
     const all = rows.flat();
     const count = (v: Verdict) => all.filter((m) => m.player && verdictOf(m.level, category) === v).length;
+    // повтори — і серед знайдених (за гравцем), і серед ненайдених (за текстом рядка, CHECK-11)
     const seen = new Map<string, number>();
-    for (const m of all) if (m.player) seen.set(m.player.id, (seen.get(m.player.id) ?? 0) + 1);
-    const dups = new Set([...seen].filter(([, n]) => n > 1).map(([id]) => id));
-    return { total: all.length, above: count('above'), below: count('below'), ok: count('ok'), missing: all.filter((m) => !m.player).length, dups };
+    for (const m of all) seen.set(dupKey(m), (seen.get(dupKey(m)) ?? 0) + 1);
+    const dups = new Set([...seen].filter(([, n]) => n > 1).map(([k]) => k));
+    const ambiguous = all.filter((m) => !m.player && m.candidates.length > 1).length;
+    return {
+      total: all.length,
+      above: count('above'),
+      below: count('below'),
+      ok: count('ok'),
+      ambiguous,
+      missing: all.filter((m) => !m.player).length - ambiguous,
+      dups,
+    };
   }, [rows, category]);
 
   const cat = levelByValue(category)!;
@@ -197,7 +273,8 @@ function CheckTool() {
           <p className="check-summary">
             Гравців: <b>{summary.total}</b> · <span className="verdict verdict--ok">✓ {summary.ok}</span> ·{' '}
             <span className="verdict verdict--above">▲ вище {cat.code}: {summary.above}</span> ·{' '}
-            <span className="verdict verdict--below">▼ нижче: {summary.below}</span> · не знайдено: {summary.missing}
+            <span className="verdict verdict--below">▼ нижче: {summary.below}</span>
+            {summary.ambiguous > 0 && <> · кілька збігів: {summary.ambiguous}</>} · не знайдено: {summary.missing}
             {summary.dups.size > 0 && (
               <>
                 {' '}
@@ -230,7 +307,7 @@ function CheckTool() {
                             {i + 1}
                           </td>
                         )}
-                        <td>
+                        <td className="check-player">
                           {m.player ? (
                             <div className="player-cell">
                               <Avatar src={m.player.photo_url} name={m.player.full_name} size={32} />
@@ -238,7 +315,7 @@ function CheckTool() {
                                 <a href={href.player(m.player.id)}>{m.player.full_name}</a>
                                 <div className="muted small">
                                   @{m.player.telegram}
-                                  {summary.dups.has(m.player.id) && <span className="verdict verdict--above"> · заявлений кілька разів</span>}
+                                  {summary.dups.has(dupKey(m)) && <span className="verdict verdict--above"> · заявлений кілька разів</span>}
                                 </div>
                               </div>
                             </div>
@@ -248,17 +325,19 @@ function CheckTool() {
                               <span className="muted small">
                                 {m.candidates.length > 1 ? (
                                   <>
-                                    · кілька збігів:{' '}
+                                    · кілька збігів — уточніть ім'я або @нік:{' '}
                                     {m.candidates.slice(0, 4).map((c, k) => (
                                       <a key={c.id} href={href.player(c.id)}>
                                         {k > 0 && ', '}
                                         {c.full_name}
                                       </a>
                                     ))}
+                                    {m.candidates.length > 4 && ` і ще ${m.candidates.length - 4}`}
                                   </>
                                 ) : (
                                   '· немає в базі'
                                 )}
+                                {summary.dups.has(dupKey(m)) && <span className="verdict verdict--above"> · заявлений кілька разів</span>}
                               </span>
                             </span>
                           )}
@@ -272,10 +351,11 @@ function CheckTool() {
                             </span>
                           )}
                         </td>
-                        <td>
+                        <td className="check-verdict">
                           <span className={`verdict verdict--${v}`}>
-                            {VERDICT[v].icon} {m.player ? VERDICT[v].label : 'Не знайдено'}
-                            {v === 'above' && m.level != null && ` на ${Math.round(m.level) - category}`}
+                            {VERDICT[v].icon} {m.player ? VERDICT[v].label : m.candidates.length > 1 ? 'Кілька збігів' : 'Не знайдено'}
+                            {m.level != null && v === 'above' && ` на ${steps(Math.round(m.level) - category)}`}
+                            {m.level != null && v === 'below' && ` на ${steps(category - Math.round(m.level))}`}
                           </span>
                         </td>
                         {j === 0 && (
@@ -299,7 +379,7 @@ function CheckTool() {
             </table>
           </div>
           <p className="hint">
-            «Вище категорії» — рівень гравця вищий за {cat.code}. «Нижче категорії» — на дві й більше сходинки нижче, такий гравець
+            «Вище категорії» — рівень гравця вищий за {cat.code}. «Нижче категорії» — на два й більше рівні нижче, такий гравець
             може бути новачком для цього турніру. «Пара» — середній рівень двох гравців; число — індекс рівня (D = 1 … A = 9), як
             у списку гравців. Щит у колонці рівня — позначка про розбіжність самооцінки.
           </p>

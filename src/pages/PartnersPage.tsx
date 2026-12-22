@@ -24,11 +24,16 @@ export function PartnersPage() {
 
   return (
     <div className="page narrow partners">
-      <h1>
-        Пошук партнера {!(isPro || isSuperAdmin) && <span className="pro-tag">PRO</span>}
-      </h1>
+      <h1>Пошук партнера</h1>
+      {/* гість і Free бачать, що спробувати можна безкоштовно, а повний підбір — у Pro (PARTNERS-10) */}
+      {!(isPro || isSuperAdmin) && (
+        <p className="hint">
+          Безкоштовно — пробний підбір 3 гравців раз на день. Повний підбір із розбором пари — у <a href={href.pro()}>Pro</a>{' '}
+          <span className="pro-tag pro-tag--inline">PRO</span>
+        </p>
+      )}
       <p className="muted">
-        Гравці вашої області, найсхожіші на вас за рівнем і навичками. Схожість: рівень важить більше (різниця понад дві
+        Гравці вашої області, найсхожіші на вас за рівнем і навичками. Схожість: рівень важить більше (різниця понад два
         ступені — не підходить), навички — трохи менше; якщо навичок для порівняння немає, схожість рахується лише за рівнем (до 78%). Контакти — у Telegram, домовляйтеся про гру напряму.
       </p>
       {!session ? (
@@ -90,7 +95,12 @@ function ProSearch() {
         list={res.system}
         mine={skillsFromArray(res.me.sk_others)}
         mineLabel="Ви (оцінки інших)"
-        noSkills="Розбір пари з'явиться, коли навички обох оцінять інші гравці."
+        noMine={
+          <>
+            Розбір пари з'явиться, коли ваші навички оцінять інші гравці — <a href={href.player(res.me.id)}>попросіть партнерів оцінити вас</a>.
+          </>
+        }
+        noTheirs={(name) => `У гравця ${name} ще немає оцінок навичок від інших — розбір пари недоступний.`}
       />
       <PartnerList
         title="За самооцінкою"
@@ -107,7 +117,12 @@ function ProSearch() {
         list={res.self}
         mine={skillsFromArray(res.me.sk_self)}
         mineLabel="Ви (самооцінка)"
-        noSkills="Розбір пари з'явиться, коли обоє вкажуть самооцінку всіх шести навичок."
+        noMine={
+          <>
+            Розбір пари з'явиться, коли ви вкажете самооцінку всіх шести навичок — <a href={href.me()}>у своєму профілі</a>.
+          </>
+        }
+        noTheirs={(name) => `Гравець ${name} ще не вказав самооцінку всіх шести навичок — розбір пари недоступний.`}
       />
     </>
   );
@@ -120,29 +135,46 @@ function PartnerList(props: {
   list: PartnerCandidate[];
   mine: Skills | null;
   mineLabel: string;
-  noSkills: string;
+  /** у вас немає навичок — пояснення один раз над списком, кнопок розбору немає (PARTNERS-09) */
+  noMine: React.ReactNode;
+  /** у партнера немає навичок — замість кнопки розбору */
+  noTheirs: (name: string) => string;
 }) {
-  const { title, note, empty, list, mine, mineLabel, noSkills } = props;
+  const { title, note, empty, list, mine, mineLabel, noMine, noTheirs } = props;
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="card partners__list">
       <h2>{title}</h2>
       {note && <p className="hint">{note}</p>}
       {list.length === 0 ? (
-        <p className="muted">{empty}</p>
+        <>
+          <p className="muted">{empty}</p>
+          {/* порожня область — є що зробити, а не лише «поки нікого» (PARTNERS-13) */}
+          <p className="hint small">
+            Знаєте гравців зі своєї області? <a href={href.players()}>Додайте їх у базу</a> й попросіть оцінити одне одного — підбір
+            оновлюється щоразу, коли ви відкриваєте сторінку.
+          </p>
+        </>
       ) : (
+        <>
+        {!mine && <p className="hint small">{noMine}</p>}
         <ul className="partners__rows">
           {list.map((c) => (
             <li key={c.id} className={`partners__item${open === c.id ? ' is-open' : ''}`}>
               <PartnerRow c={c} levelOnly={!mine || !c.skills}>
-                <button type="button" className="btn btn--sm" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
-                  {open === c.id ? 'Згорнути' : 'Розбір пари'}
-                </button>
+                {mine && c.skills ? (
+                  <button type="button" className="btn btn--sm" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+                    {open === c.id ? 'Згорнути' : 'Розбір пари'}
+                  </button>
+                ) : (
+                  mine && <span className="muted small partners__nopair">{noTheirs(c.full_name)}</span>
+                )}
               </PartnerRow>
-              {open === c.id && <PairPanel mine={mine} mineLabel={mineLabel} partner={c} noSkills={noSkills} />}
+              {open === c.id && <PairPanel mine={mine} mineLabel={mineLabel} partner={c} noSkills={noTheirs(c.full_name)} />}
             </li>
           ))}
         </ul>
+        </>
       )}
     </section>
   );
@@ -187,12 +219,15 @@ function PairPanel({ mine, mineLabel, partner, noSkills }: { mine: Skills | null
         <RadarChart
           series={[
             { name: mineLabel, slot: 1, values: mine },
-            { name: partner.full_name, slot: 3, values: theirs },
+            // лише прізвище: повне ім'я в шапці вузької таблиці рвалося посеред слова
+            { name: partner.full_name.split(' ')[0], slot: 3, values: theirs },
             { name: 'Пара (середнє)', slot: 4, dashed: true, values: a.pair },
           ]}
         />
       </Suspense>
       <dl className="partners__analysis">
+        <dt>Сильні сторони пари</dt>
+        <dd>{a.strengths}</dd>
         <dt>Стиль пари</dt>
         <dd>{a.style.join(' ')}</dd>
         <dt>Розстановка</dt>
@@ -263,7 +298,11 @@ function FreeTrial() {
             </button>
           </>
         ) : res.length === 0 ? (
-          <p className="muted">Поки нікого: у вашій області немає гравців з рівнем у межах двох ступенів від вашого.</p>
+          <>
+            <p className="muted">Поки нікого: у вашій області немає гравців з рівнем у межах двох ступенів від вашого.</p>
+            {/* спроба на сьогодні вже витрачена — кажемо, коли наступна (PARTNERS-07) */}
+            <p className="hint">Новий підбір буде доступний завтра.</p>
+          </>
         ) : (
           <>
             {repeat && <p className="hint">Це ваш сьогоднішній підбір — новий буде доступний завтра.</p>}

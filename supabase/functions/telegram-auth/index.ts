@@ -71,8 +71,12 @@ Deno.serve(async (req) => {
       userId = created?.user?.id;
       if (!userId) {
         // Користувач уже є в auth, але профілю немає (наприклад, перервався минулий вхід).
-        const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-        userId = list.users.find((u) => u.email === email)?.id;
+        // Шукаємо по всіх сторінках, а не лише серед перших 1000 користувачів (DEADCODE-09).
+        for (let page = 1; !userId && page <= 100; page++) {
+          const { data: list } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+          userId = list.users.find((u) => u.email === email)?.id;
+          if (list.users.length < 1000) break;
+        }
       }
       if (!userId) throw new Error('Не вдалося створити користувача');
     }

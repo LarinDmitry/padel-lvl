@@ -29,7 +29,8 @@ export function rankedinProfileUrl(rankedinId: string): string {
 
 /** Дістає R000123456 з посилання на профіль або з «голого» ID. */
 export function parseRankedinId(input: string): string | null {
-  const m = input.trim().match(/R\d{6,12}/i);
+  // рівно 6–12 цифр: довший ID не обрізаємо до чужого (PROFILE-NEW-09)
+  const m = input.trim().match(/R\d{6,12}(?!\d)/i);
   return m ? m[0].toUpperCase() : null;
 }
 

@@ -15,6 +15,8 @@ interface Props {
 
 export function PhotoCropper({ source, onDone, onCancel }: Props) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  // файл не відкрився як зображення (PDF, HEIC тощо) — пояснення замість порожнього кола назавжди (PROFILE-NEW-05)
+  const [broken, setBroken] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number; k: number } | null>(null);
@@ -23,6 +25,9 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
   useEffect(() => {
     const url = URL.createObjectURL(source);
     const image = new Image();
+    setBroken(false);
+    setImg(null);
+    image.onerror = () => setBroken(true);
     image.onload = () => {
       setImg(image);
       setZoom(1);
@@ -101,7 +106,13 @@ export function PhotoCropper({ source, onDone, onCancel }: Props) {
         Масштаб
         <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
       </label>
-      <p className="hint">Перетягніть фото, щоб обличчя було по центру.</p>
+      {broken ? (
+        <p className="error small">Не вдалося відкрити файл як зображення. Оберіть фото у форматі JPG або PNG.</p>
+      ) : !img ? (
+        <p className="hint" aria-live="polite">Відкриваємо фото…</p>
+      ) : (
+        <p className="hint">Перетягніть фото, щоб обличчя було по центру.</p>
+      )}
       <div className="row gap">
         <button type="button" className="btn btn--primary" onClick={save} disabled={!img}>
           Готово

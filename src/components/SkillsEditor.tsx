@@ -43,7 +43,7 @@ export function SkillsEditor({ value, onChange }: { value: Skills; onChange: (v:
   return (
     <div className="radar-input">
       <p className="hint small">
-        Натискайте на радар: промінь — навичка, що далі від центру — то вищий рівень (1–10). Змінити — натисніть ще раз в іншому місці.
+        Натискайте на радар: промінь — навичка; чим далі від центру, тим вищий рівень (1–10). Змінити — натисніть ще раз в іншому місці.
       </p>
       <svg
         ref={svg}

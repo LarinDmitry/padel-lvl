@@ -25,7 +25,9 @@ function redirectToTelegram() {
  */
 export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large' | 'medium' | 'small'; eager?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [redirect] = useState(isTouchDevice);
+  // Кнопка в банері чи картці (не eager) — одразу перехід на сторінку входу Telegram і на комп'ютері:
+  // раніше вона лише довантажувала віджет, і треба було натиснути ще одну, іншу на вигляд кнопку (GUEST-UI-13).
+  const [redirect] = useState(() => !eager || isTouchDevice());
   const [load, setLoad] = useState(eager && !redirect);
   const { authError } = useAuth();
 
@@ -71,7 +73,6 @@ export function TelegramLogin({ size = 'large', eager = false }: { size?: 'large
           Увійти через Telegram
         </button>
       )}
-      {load && !eager && <p className="hint small">Натисніть кнопку Telegram нижче.</p>}
       <div ref={ref} />
       {authError && <p className="error small">{authError}</p>}
     </div>

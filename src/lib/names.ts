@@ -10,11 +10,29 @@ const FULL_NAME_RE = new RegExp(`^${WORD} ${WORD}$`, 'u');
  */
 export const foldName = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/['’ʼ‘`]/g, '');
 
-/** Прибирає пробіли на початку й у кінці та зайві пробіли між словами. */
-export const normalizeName = (s: string) => s.trim().replace(/\s+/g, ' ');
+/** Найдовше ім'я, яке приймає база (міграція 001). */
+export const FULL_NAME_MAX = 120;
+
+/**
+ * Прибирає пробіли на початку й у кінці та зайві пробіли між словами; «й», вставлене як «и» + знак (NFD, з macOS чи PDF),
+ * зводить до звичайного (NFC) — інакше перевірка імені його не приймала (PROFILE-NEW-11).
+ */
+export const normalizeName = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ');
 
 /** Чи має ім'я вигляд «Прізвище Ім'я». */
 export const isValidFullName = (s: string) => FULL_NAME_RE.test(normalizeName(s));
+
+/** Пояснення, що не так з ім'ям, або null. Кирилиця й латиниця в одному слові — підміна літер, «Т Н» — не ім'я (PROFILE-NEW-08/11). */
+export function fullNameProblem(s: string): string | null {
+  const n = normalizeName(s);
+  if (n.length > FULL_NAME_MAX) return `Ім'я задовге — до ${FULL_NAME_MAX} символів`;
+  if (!isValidFullName(n)) return FULL_NAME_HINT;
+  const words = n.split(' ');
+  if (words.some((w) => /\p{Script=Cyrillic}/u.test(w) && /\p{Script=Latin}/u.test(w)))
+    return 'У слові змішані українські й латинські літери — перевірте, чи не вставлена латинська буква замість схожої української';
+  if (words.some((w) => w.replace(/['’ʼ-]/g, '').length < 2)) return "Вкажіть прізвище та ім'я повністю, а не ініціали";
+  return null;
+}
 
 export const FULL_NAME_HINT = "Вкажіть прізвище та ім'я через пробіл, напр. «Петренко Іван»";
 

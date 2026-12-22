@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 interface Props {
   src: string | null | undefined;
   name: string;
@@ -15,9 +17,12 @@ export function Avatar({ src, name, size = 40, eager = false, decorative = false
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('');
+  // фото не завантажилося (видалене зі сховища, битий адрес) — ініціали замість значка битої картинки (GUEST-UI-06)
+  const [broken, setBroken] = useState<string | null>(null);
+  const showImg = !!src && broken !== src;
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38 }}>
-      {src ? (
+      {showImg ? (
         <img
           src={src}
           alt={decorative ? '' : name}
@@ -25,6 +30,7 @@ export function Avatar({ src, name, size = 40, eager = false, decorative = false
           height={size}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
+          onError={() => setBroken(src)}
           {...(eager ? { fetchpriority: 'high' } : {})}
         />
       ) : (

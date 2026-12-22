@@ -60,7 +60,7 @@ export function PlayerAnalytics(props: Props) {
             <HistoryBlock playerId={player.id} />
           </section>
           <section className="card">
-            <h2>Оцінка системи проти оточуючих</h2>
+            <h2>Самооцінка й оцінки інших</h2>
             {voters ? (
               <StripPlot votes={voters.map((v) => v.level)} self={player.self_level} system={player.system} />
             ) : (
@@ -74,8 +74,18 @@ export function PlayerAnalytics(props: Props) {
             Аналітика <span className="pro-tag">PRO</span>
           </h2>
           <p className="hint">
-            У <a href={href.pro()}>Pro</a>: як змінювався рівень гравця, наскільки його самооцінка збігається з оцінками інших,
-            радар навичок із порівнянням з іншими гравцями та відгуки.
+            {/* на своїй сторінці — про «вас», а не в третій особі (PLAYER-UI-07) */}
+            {isOwner ? (
+              <>
+                У <a href={href.pro()}>Pro</a>: як змінювався ваш рівень, наскільки ваша самооцінка збігається з оцінками інших,
+                радар ваших навичок із порівнянням з іншими гравцями та відгуки про вас.
+              </>
+            ) : (
+              <>
+                У <a href={href.pro()}>Pro</a>: як змінювався рівень гравця, наскільки самооцінка збігається з оцінками інших,
+                радар навичок із порівнянням з іншими гравцями та відгуки.
+              </>
+            )}
           </p>
         </section>
       )}
@@ -92,7 +102,7 @@ export function PlayerAnalytics(props: Props) {
         )}
         {isOwner && (
           <p className="hint">
-            Свої навички вкажіть у редагуванні профілю.
+            Свою самооцінку навичок можна вказати або змінити в редагуванні профілю.
             {!isPro && (
               <>
                 {' '}
@@ -102,10 +112,22 @@ export function PlayerAnalytics(props: Props) {
           </p>
         )}
         {!uid && !isPro && <p className="hint">Увійдіть, щоб оцінити навички гравця.</p>}
+        {/* вошли без профілю — пояснюємо, як оцінити (RATE-API-06) */}
+        {uid && !hasOwnProfile && !isOwner && (
+          <p className="hint">
+            Щоб оцінити навички й залишити відгук, <a href={href.me()}>створіть свій профіль гравця</a>.
+          </p>
+        )}
+        {/* оцінив без Pro — що ще є в Pro (PLAYER-UI-10) */}
+        {canRate && !isPro && (
+          <p className="hint small">
+            Як цього гравця оцінюють інші, радар навичок і порівняння з іншими гравцями — у <a href={href.pro()}>Pro</a>.
+          </p>
+        )}
       </section>
 
       <section className="card">
-        <Comments playerId={player.id} uid={uid} canWrite={canRate} canRead={isPro || isAdmin} canHide={isSuperAdmin} />
+        <Comments playerId={player.id} uid={uid} canWrite={canRate} canRead={isPro || isAdmin} canHide={isSuperAdmin} ownerView={isOwner} />
       </section>
     </div>
   );
@@ -175,8 +197,9 @@ function SkillsBlock({ player, onAskRate }: { player: PlayerRow; onAskRate?: () 
     { name: 'Самооцінка', slot: 2, values: summary.self },
   ];
   if (compare) {
-    const other = hasAnySkill(compare.skills.others) ? compare.skills.others : compare.skills.self;
-    series.push({ name: compare.player.full_name, slot: 3, values: other });
+    const byOthers = hasAnySkill(compare.skills.others);
+    // оцінок інших немає — порівнюємо із самооцінкою й так і підписуємо (PRO-CARD-11)
+    series.push({ name: `${compare.player.full_name}${byOthers ? '' : ' (самооцінка)'}`, slot: 3, values: byOthers ? compare.skills.others : compare.skills.self });
   }
   const nothing = !hasAnySkill(summary.others) && !hasAnySkill(summary.self);
 
@@ -193,19 +216,22 @@ function SkillsBlock({ player, onAskRate }: { player: PlayerRow; onAskRate?: () 
 
   return (
     <>
-      {letter && cats && (
+      {/* порівнювати нема з чим — без радара перемикач нічого не змінює (PRO-CARD-05) */}
+      {letter && cats && !nothing && (enough(letter) || enough(nextLetter)) && (
         <div className="cat-compare">
           <span className="muted small">Порівняти із середнім:</span>
           <div className="seg" role="group" aria-label="Порівняти із середнім категорії">
-            <button type="button" className={catMode === 'own' ? 'is-on' : ''} onClick={() => setCatMode('own')}>
-              {letter}
-            </button>
-            {nextLetter !== letter && (
-              <button type="button" className={catMode === 'next' ? 'is-on' : ''} onClick={() => setCatMode('next')}>
+            {enough(letter) && (
+              <button type="button" className={catMode === 'own' ? 'is-on' : ''} aria-pressed={catMode === 'own'} onClick={() => setCatMode('own')}>
+                {letter}
+              </button>
+            )}
+            {nextLetter !== letter && enough(nextLetter) && (
+              <button type="button" className={catMode === 'next' ? 'is-on' : ''} aria-pressed={catMode === 'next'} onClick={() => setCatMode('next')}>
                 {nextLetter}
               </button>
             )}
-            <button type="button" className={catMode === 'none' ? 'is-on' : ''} onClick={() => setCatMode('none')}>
+            <button type="button" className={catMode === 'none' ? 'is-on' : ''} aria-pressed={catMode === 'none'} onClick={() => setCatMode('none')}>
               ні
             </button>
           </div>
@@ -270,7 +296,7 @@ function SkillsBlock({ player, onAskRate }: { player: PlayerRow; onAskRate?: () 
         </ul>
       )}
       {compare && !hasAnySkill(compare.skills.others) && !hasAnySkill(compare.skills.self) && (
-        <p className="hint">У {compare.player.full_name} навички ще не оцінені.</p>
+        <p className="hint">{compare.player.full_name}: навички ще не оцінені.</p>
       )}
       {letter && nextLetter && cats && (
         <Improve
@@ -287,8 +313,9 @@ function SkillsBlock({ player, onAskRate }: { player: PlayerRow; onAskRate?: () 
   );
 }
 
+// без технічних порогів у тексті (TEXTS-07); n — скільки гравців уже є
 const fewPlayers = (l: Letter, n: number) =>
-  `Замало даних для середнього ${l}: потрібно щонайменше ${RANK_MIN_GROUP} рейтингових гравці ${l} з оцінками навичок (≥ 2 оцінки), зараз ${n}.`;
+  `Поки замало гравців категорії ${l} з оцінками навичок, щоб порівняти${n ? ` (зараз ${n} з ${RANK_MIN_GROUP} потрібних)` : ''}. Порада з'явиться пізніше.`;
 
 /** «Що підтягнути до B»: 2–3 найбільші відставання від середнього наступної букви + сильна сторона. */
 function Improve(props: {
@@ -300,7 +327,7 @@ function Improve(props: {
   enough: (l: Letter | null) => CategorySkills | null;
   onAskRate?: () => void;
 }) {
-  const { mine, votes, target, same, cats, enough, onAskRate } = props;
+  const { mine, votes, target, same, enough, onAskRate } = props;
   const title = same ? `Що підтягнути до середнього ${target}` : `Що підтягнути до ${target}`;
   const goal = enough(target);
 
@@ -319,14 +346,8 @@ function Improve(props: {
       </div>
     );
   }
-  if (!goal) {
-    return (
-      <div className="improve">
-        <h3>{title}</h3>
-        <p className="hint">{fewPlayers(target, cats.get(target)?.players ?? 0)}</p>
-      </div>
-    );
-  }
+  // для цільової категорії ще немає даних (напр. гравців A з навичками) — блок не показуємо, а не «замало даних» (PRO-CARD-04)
+  if (!goal) return null;
 
   const gaps = SKILLS.flatMap(({ key, label }) => {
     const m = mine[key];
@@ -443,7 +464,21 @@ function RateSkills({ playerId, uid, onVoted }: { playerId: string; uid: string;
   );
 }
 
-function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: string; uid?: string; canWrite: boolean; canRead: boolean; canHide: boolean }) {
+function Comments({
+  playerId,
+  uid,
+  canWrite,
+  canRead,
+  canHide,
+  ownerView,
+}: {
+  playerId: string;
+  uid?: string;
+  canWrite: boolean;
+  canRead: boolean;
+  canHide: boolean;
+  ownerView: boolean;
+}) {
   const [list, setList] = useState<PlayerComment[] | null>(null);
   const [total, setTotal] = useState<number | null>(null);
   const [mine, setMine] = useState<string | null>(null);
@@ -479,7 +514,8 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
     }
   };
 
-  const count = canRead ? list?.length ?? null : total;
+  // без Pro лічильник — лише чужі відгуки: свій автор бачить і так, а цифра біля замка — «скільки приховано» (RATE-F-09)
+  const count = canRead ? list?.length ?? null : total == null ? null : Math.max(0, total - (mine != null ? 1 : 0));
   // для Free: скільки відгуків залишили інші (свій він і так бачить)
   const others = total == null ? 0 : Math.max(0, total - (mine != null ? 1 : 0));
 
@@ -499,7 +535,10 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
               onChange={(e) => setDraft(e.target.value)}
             />
             <div className="row between">
-              <span className="muted small">{draft.length}/500 · нецензурні слова буде приховано</span>
+              <span className="muted small">
+                {draft.length}/500
+                {draft.trim().length > 0 && draft.trim().length < 3 ? ' · щонайменше 3 символи' : ''} · нецензурні слова буде приховано
+              </span>
               <div className="row gap">
                 {mine != null && (
                   <button className="btn btn--sm" onClick={() => setEditing(false)}>
@@ -517,7 +556,7 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
             <div className="comment">
               <span className="muted small">Ваш відгук</span>
               <p>
-                <BlurText text={mine} />
+                <BlurText text={mine} bad={[]} />
               </p>
               <div className="row gap">
                 <button className="btn btn--sm" onClick={() => setEditing(true)}>
@@ -541,8 +580,9 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
             <span className="small">
               {others > 0 ? (
                 <>
-                  Інші гравці залишили про нього <b>{others}</b> {plural(others, ['відгук', 'відгуки', 'відгуків'])}. Прочитати їх
-                  можна в <a href={href.pro()}>Pro</a>.
+                  {/* «про вас» на своїй сторінці, нейтрально — на чужій (без роду, PRO-CARD-07 / RATE-API-07) */}
+                  Інші гравці залишили{ownerView ? ' про вас' : ''} <b>{others}</b> {plural(others, ['відгук', 'відгуки', 'відгуків'])}.
+                  Прочитати {others === 1 ? 'його' : 'їх'} можна в <a href={href.pro()}>Pro</a>.
                 </>
               ) : (
                 <>
@@ -594,7 +634,7 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
               </span>
             </div>
             <p>
-              <BlurText text={c.body} />
+              <BlurText text={c.body} bad={c.bad ?? []} />
             </p>
           </div>
         ))}
@@ -604,8 +644,8 @@ function Comments({ playerId, uid, canWrite, canRead, canHide }: { playerId: str
 
 // Розмиті «заглушки» замість тексту відгуків: справжній текст Free-користувачу не передається.
 const FAKE_COMMENTS = [
-  'Сильний біля сітки, добре читає гру суперника й рідко помиляється на прийомі.',
-  'Стабільний у захисті, але в атаці інколи поспішає з ударом.',
+  'Сильна гра біля сітки, добре читає гру суперника й рідко помиляється на прийомі.',
+  'Надійно захищається, але в атаці інколи поспішає з ударом.',
   'Приємний партнер, грає тактично й підказує під час розіграшу.',
 ];
 

@@ -99,7 +99,8 @@ export async function listPlayers(withPro: boolean): Promise<PlayerRow[]> {
   }));
 }
 
-export async function getPlayer(id: string): Promise<PlayerRow | null> {
+/** withPro = false (гість) — без запиту player_pro: гостю він усе одно відповідає 401 (PROPAGE-09). */
+export async function getPlayer(id: string, withPro = true): Promise<PlayerRow | null> {
   // битий id з обрізаного посилання — це «не знайдено», а не помилка бази
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
   const [player, stats, flags, sources, badge, pro] = await Promise.all([
@@ -108,7 +109,7 @@ export async function getPlayer(id: string): Promise<PlayerRow | null> {
     db().from('player_flags_public').select('*').eq('player_id', id),
     db().from('player_sources').select('*').eq('player_id', id).maybeSingle(),
     db().from('player_badges').select('*').eq('player_id', id).maybeSingle(),
-    db().from('player_pro').select('*').eq('player_id', id).maybeSingle(),
+    withPro ? db().from('player_pro').select('*').eq('player_id', id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   fail(player.error);
   if (!player.data) return null;
@@ -282,9 +283,11 @@ export async function listPro(): Promise<ProEntry[]> {
 }
 
 /** Безкоштовний Pro (промо) за Telegram-ніком; продовжує поточну підписку. */
-export async function grantPro(telegram: string, days: number, note: string): Promise<void> {
-  const { error } = await db().rpc('superadmin_grant_pro', { p_telegram: telegram, p_days: days, p_note: note });
+/** Повертає, до коли тепер діє Pro (з урахуванням уже наявного строку). */
+export async function grantPro(telegram: string, days: number, note: string): Promise<string> {
+  const { data, error } = await db().rpc('superadmin_grant_pro', { p_telegram: telegram, p_days: days, p_note: note });
   fail(error);
+  return data as string;
 }
 
 export async function revokePro(subscriptionId: number): Promise<void> {
@@ -495,6 +498,8 @@ export interface PlayerComment {
   updated_at: string;
   hidden: boolean;
   mine: boolean;
+  /** слова відгуку, які розмиваються (рахує база — сам список слів відкритий лише адміністраторам, GUEST-F-09) */
+  bad?: string[];
 }
 
 export async function listComments(playerId: string): Promise<PlayerComment[]> {

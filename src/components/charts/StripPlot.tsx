@@ -1,4 +1,4 @@
-import { fmtNum } from '../../lib/format';
+import { fmtNum, plural } from '../../lib/format';
 import { LEVELS, levelByValue } from '../../lib/levels';
 
 interface Props {
@@ -82,7 +82,7 @@ export function StripPlot({ votes, self, system }: Props) {
               {' '}
               · в середньому інші ставлять{' '}
               <b>
-                {Math.abs(avgGap) < 0.25 ? 'так само' : `на ${fmtNum(Math.abs(avgGap), 1)} ${avgGap > 0 ? 'вище' : 'нижче'}`}
+                {Math.abs(avgGap) < 0.25 ? 'так само' : `на ${steps(Math.abs(avgGap))} ${avgGap > 0 ? 'вище' : 'нижче'}`}
               </b>
             </>
           )}
@@ -90,4 +90,10 @@ export function StripPlot({ votes, self, system }: Props) {
       )}
     </figure>
   );
+}
+
+/** «1 ступінь», «2 ступені», «1,3 ступеня» — на скільки ступенів шкали (TEXTS-07). */
+function steps(x: number): string {
+  const v = fmtNum(x, 1);
+  return `${v} ${v.includes(',') ? 'ступеня' : plural(Number(v), ['ступінь', 'ступені', 'ступенів'])}`;
 }

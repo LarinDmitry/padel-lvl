@@ -4,6 +4,7 @@ import { Avatar } from '../components/Avatar';
 import { FlagCell } from '../components/Flags';
 import { LevelBadge } from '../components/LevelBadge';
 import { LoadError } from '../components/LoadError';
+import { ListSkeleton } from '../components/Skeleton';
 import { foldName } from '../lib/names';
 import { Pager } from '../components/Pager';
 import { lazy, Suspense } from 'react';
@@ -35,6 +36,10 @@ function readListState(): Partial<ListState> {
   }
 }
 
+// Останній завантажений список — щоб після картки гравця таблиця з'явилася одразу й прокрутка
+// повернулася на місце; свіжі дані довантажуються тихо поверх (A11Y-PERF-09).
+let listCache: { key: string; rows: PlayerRow[] } | null = null;
+
 type SortKey = 'name' | 'system' | 'self' | 'votes' | 'rankedin' | 'upf' | 'racketid' | 'pado' | 'dropball';
 
 const SORTERS: Record<SortKey, (p: PlayerRow) => number | string | null> = {
@@ -51,8 +56,10 @@ const SORTERS: Record<SortKey, (p: PlayerRow) => number | string | null> = {
 const PRO_SORTS: SortKey[] = ['rankedin', 'upf', 'racketid', 'pado', 'dropball'];
 
 export function PlayersPage() {
-  const { session, isPro, myPlayer, loading: authLoading } = useAuth();
-  const [players, setPlayers] = useState<PlayerRow[] | null>(null);
+  const { session, isPro, isAdmin, myPlayer, loading: authLoading } = useAuth();
+  const canSeeFlags = isPro || isAdmin;
+  const cacheKey = `${session?.user.id ?? ''}:${isPro}`;
+  const [players, setPlayers] = useState<PlayerRow[] | null>(() => (listCache && listCache.key === cacheKey ? listCache.rows : null));
   const [error, setError] = useState<string | null>(null);
   const [saved] = useState(readListState);
   const [query, setQuery] = useState(saved.query ?? '');
@@ -68,9 +75,16 @@ export function PlayersPage() {
 
   useEffect(() => {
     if (authLoading) return;
+    let alive = true;
     listPlayers(!!session)
-      .then(setPlayers)
-      .catch((e) => setError((e as Error).message));
+      .then((rows) => {
+        listCache = { key: cacheKey, rows };
+        if (alive) setPlayers(rows);
+      })
+      .catch((e) => alive && setError((e as Error).message));
+    return () => {
+      alive = false;
+    };
   }, [session, isPro, authLoading]);
 
   const visible = useMemo(() => {
@@ -81,7 +95,7 @@ export function PlayersPage() {
       const hay = foldName(`${p.full_name} ${p.telegram} ${p.city ?? ''}`);
       if (tokens.some((t) => !hay.includes(t))) return false;
       if (levelFilter && Math.round(p.system ?? -1) !== Number(levelFilter)) return false;
-      if (flaggedOnly && !p.flags.length && !p.mismatch) return false;
+      if (flaggedOnly && canSeeFlags && !p.flags.length && !p.mismatch) return false;
       return true;
     });
     const get = SORTERS[sort.key];
@@ -95,7 +109,7 @@ export function PlayersPage() {
       // За рівності — за прізвищем та ім'ям, щоб порядок був стабільним.
       return cmp * sort.dir || a.full_name.localeCompare(b.full_name, 'uk');
     });
-  }, [players, query, levelFilter, flaggedOnly, sort]);
+  }, [players, query, levelFilter, flaggedOnly, canSeeFlags, sort]);
 
   // Фільтр або сортування змінилися — повертаємося на першу сторінку (але не під час відновлення стану).
   const firstRun = useRef(true);
@@ -149,17 +163,26 @@ export function PlayersPage() {
   const current = Math.min(page, pages);
   const pageRows = visible.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
+  // Заголовок — кнопка (Enter/Space, aria-sort для читача екрана, A11Y-PERF-05);
+  // Pro-колонка без Pro — посилання на сторінку Pro, а не мовчазний клік (GUEST-F-08).
   const th = (key: SortKey, label: string, title?: string) => {
     const locked = PRO_SORTS.includes(key) && !isPro;
+    const on = sort.key === key;
+    if (locked)
+      return (
+        <th className="pro-col" title={`${title ? title + '. ' : ''}Сортування за рейтингами — у Pro`}>
+          <a className="th-sort th-sort--pro" href={href.pro()}>
+            {label}
+            <span className="pro-tag">PRO</span>
+          </a>
+        </th>
+      );
     return (
-      <th
-        className={`${locked ? '' : 'sortable'}${sort.key === key ? ' sorted' : ''}`}
-        title={title}
-        onClick={() => !locked && setSort((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : key === 'name' ? 1 : -1 }))}
-      >
-        {label}
-        {locked && <span className="pro-tag">PRO</span>}
-        {sort.key === key && <span className="arrow">{sort.dir === 1 ? '▲' : '▼'}</span>}
+      <th className={`sortable${on ? ' sorted' : ''}`} title={title} aria-sort={on ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
+        <button type="button" className="th-sort" onClick={() => setSort((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : key === 'name' ? 1 : -1 }))}>
+          {label}
+          {on && <span className="arrow" aria-hidden>{sort.dir === 1 ? '▲' : '▼'}</span>}
+        </button>
       </th>
     );
   };
@@ -190,7 +213,7 @@ export function PlayersPage() {
       )}
 
       <div className="toolbar">
-        <input className="search" type="search" placeholder="Пошук: прізвище, ім'я, @нік, місто" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="search" type="search" placeholder="Пошук: прізвище, ім'я, @нік або область" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} aria-label="Фільтр за рівнем системи">
           <option value="">Усі рівні</option>
           {LEVELS.map((l) => (
@@ -199,11 +222,15 @@ export function PlayersPage() {
             </option>
           ))}
         </select>
-        <label className="toggle">
-          <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />
-          Лише з позначками
-        </label>
-        {session && (
+        {/* позначки адміністраторів бачать лише Pro й адміністратори — іншим фільтр завжди порожній (ADMIN-09) */}
+        {canSeeFlags && (
+          <label className="toggle">
+            <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />
+            Лише з позначками
+          </label>
+        )}
+        {/* додавати інших — після свого профілю (банер вище кличе спершу створити його) (PROFILE-EDIT-13) */}
+        {session && (myPlayer || isAdmin) && (
           <button className="btn btn--primary" onClick={() => setAdding(true)}>
             + Додати гравця
           </button>
@@ -211,7 +238,7 @@ export function PlayersPage() {
       </div>
 
       {error && <LoadError error={error} what="список гравців" />}
-      {!players && !error && <p className="muted">Завантаження…</p>}
+      {!players && !error && <ListSkeleton />}
       {players && players.length === 0 && (
         <div className="empty">
           <h2>Поки нікого немає</h2>
@@ -221,7 +248,8 @@ export function PlayersPage() {
 
       {players && players.length > 0 && (
         <div className="table-wrap">
-          <table className="players">
+          {/* без Pro на телефоні колонки рейтингів — лише замки: ховаємо їх, щоб таблиця вміщалася без прокрутки (GUEST-UI-03) */}
+          <table className={`players${isPro ? '' : ' players--locked'}`}>
             <thead>
               <tr>
                 {th('name', 'Гравець')}
@@ -229,11 +257,13 @@ export function PlayersPage() {
                 {th('self', 'Самооц.', 'Самооцінка гравця')}
                 {th('votes', 'Оцінки', 'Кількість оцінок рівня')}
                 {th('rankedin', 'Rankedin', 'Skill Rating Padel')}
-                {th('upf', 'УПФ', 'Очки в рейтингу Федерації падела України')}
+                {th('upf', 'УПФ', 'Очки в рейтингу Федерації паделу України')}
                 {th('racketid', 'Racket ID')}
                 {th('pado', 'PADO')}
                 {th('dropball', 'DropBall')}
-                <th className="flag-col" aria-label="Позначки адміністраторів" />
+                <th className="flag-col">
+                  <span className="sr-only">Позначки адміністраторів</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -263,7 +293,7 @@ export function PlayersPage() {
                   <td className="num muted" title={pluralVotes(p.stats.votes_count)}>
                     {p.stats.votes_count || '—'}
                   </td>
-                  <td className="num">
+                  <td className="num pro-col">
                     {proCell(p, p.sources?.has_rankedin, () => (
                       <>
                         {fmtNum(p.pro!.rankedin_skill)}
@@ -271,7 +301,7 @@ export function PlayersPage() {
                       </>
                     ))}
                   </td>
-                  <td className="num">
+                  <td className="num pro-col">
                     {proCell(p, p.sources?.has_upf, () =>
                       p.pro!.upf_points != null ? (
                         <>
@@ -285,9 +315,9 @@ export function PlayersPage() {
                       ),
                     )}
                   </td>
-                  <td className="num">{proCell(p, p.sources?.has_racketid, () => fmtNum(p.pro!.racketid_rating))}</td>
-                  <td className="num">{proCell(p, p.sources?.has_pado, () => fmtNum(p.pro!.pado_elo, 0))}</td>
-                  <td className="num">{proCell(p, p.sources?.has_dropball, () => fmtNum(p.pro!.dropball_rating))}</td>
+                  <td className="num pro-col">{proCell(p, p.sources?.has_racketid, () => fmtNum(p.pro!.racketid_rating))}</td>
+                  <td className="num pro-col">{proCell(p, p.sources?.has_pado, () => fmtNum(p.pro!.pado_elo, 0))}</td>
+                  <td className="num pro-col">{proCell(p, p.sources?.has_dropball, () => fmtNum(p.pro!.dropball_rating))}</td>
                   <td className="flag-col">
                     <FlagCell flags={p.flags} mismatch={p.mismatch} />
                   </td>

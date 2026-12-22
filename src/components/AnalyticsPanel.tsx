@@ -17,6 +17,7 @@ const ROUTE_LABELS: Record<string, string> = {
   rank: 'Місце в рейтингу',
   profile_views: 'Перегляди профілю',
   about: 'Про проєкт',
+  notfound: 'Сторінку не знайдено',
   moderation: 'Модерація',
   superadmin: 'Суперадмін',
   menu: 'Меню',
@@ -41,8 +42,7 @@ const ACTION_LABELS: Record<string, string> = {
   rate_request_login: 'Увійшли з прохання',
   rate_request_profile_created: 'Створили профіль з прохання',
   rate_request_vote: 'Оцінили за проханням',
-  notify_prefs: 'Змінили сповіщення',
-  popular_open: 'Переглянули «Популярні»',
+  popular_open: 'Перемикали фільтри «Популярних»',
   rerate_open: 'Відкрили переоцінку з бота',
 };
 const BOT_CMD_LABELS: Record<string, string> = {
@@ -73,8 +73,17 @@ const dayLabel = (d: string) => {
 };
 
 export function AnalyticsPanel() {
-  const [days, setDays] = useState(30);
-  const [internal, setInternal] = useState(false);
+  // період і «враховувати суперадмінів» пам'ятаються між відкриттями (SUPER-B-07)
+  const [days, setDaysRaw] = useState(() => Number(localStorage.getItem('padel-lvl:an-days')) || 30);
+  const [internal, setInternalRaw] = useState(() => localStorage.getItem('padel-lvl:an-internal') === '1');
+  const setDays = (d: number) => {
+    localStorage.setItem('padel-lvl:an-days', String(d));
+    setDaysRaw(d);
+  };
+  const setInternal = (v: boolean) => {
+    localStorage.setItem('padel-lvl:an-internal', v ? '1' : '0');
+    setInternalRaw(v);
+  };
   const [data, setData] = useState<AnalyticsSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,7 +109,7 @@ export function AnalyticsPanel() {
             <option value={60}>60 днів</option>
           </select>
           <label className="small">
-            <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> враховувати мене
+            <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> враховувати суперадмінів
           </label>
         </div>
       </div>
@@ -140,7 +149,7 @@ function Report({ data }: { data: AnalyticsSummary }) {
       </div>
 
       <h3>Відвідувачі по днях</h3>
-      <DailyBars days={data.days} pick={(d) => d.visitors} unit="відвідувачів" />
+      <DailyBars days={data.days} pick={(d) => d.visitors} unit="відвідувачів" totalNote="сума по днях: той самий браузер у різні дні рахується щодня" />
 
       <h3>Активність по днях</h3>
       <div className="analytics__multiples">
@@ -281,7 +290,20 @@ function CountTable({ rows, a, b }: { rows: Array<{ key: string; label: React.Re
 }
 
 /** Стовпчики по днях: одна серія, підпис максимуму, підказка на кожному дні. */
-function DailyBars({ days, pick, unit, compact = false }: { days: AnalyticsDay[]; pick: (d: AnalyticsDay) => number; unit: string; compact?: boolean }) {
+function DailyBars({
+  days,
+  pick,
+  unit,
+  compact = false,
+  totalNote,
+}: {
+  days: AnalyticsDay[];
+  pick: (d: AnalyticsDay) => number;
+  unit: string;
+  compact?: boolean;
+  /** пояснення до «Усього» — для відвідувачів це сума по днях, а не плитка «Відвідувачів» (SUPER-B-08) */
+  totalNote?: string;
+}) {
   // малі графіки — вужчий viewBox: на сторінці вони ~300 px, і підпис максимуму лишається читабельним (SUPER-B-04)
   const W = compact ? 320 : 640;
   const H = compact ? 80 : 150;
@@ -332,7 +354,11 @@ function DailyBars({ days, pick, unit, compact = false }: { days: AnalyticsDay[]
           </text>
         ))}
       </svg>
-      {!compact && <figcaption className="small muted">Усього {n(total)} за період. Наведіть на стовпчик, щоб побачити день.</figcaption>}
+      {!compact && (
+        <figcaption className="small muted">
+          Усього {n(total)} за період{totalNote ? ` (${totalNote})` : ''}. Наведіть на стовпчик, щоб побачити день.
+        </figcaption>
+      )}
       {compact && <figcaption className="small muted">Усього {n(total)}</figcaption>}
     </figure>
   );

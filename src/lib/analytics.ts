@@ -38,7 +38,6 @@ export type EventName =
   | 'rate_request_login' // увійшли з посилання-прохання
   | 'rate_request_profile_created' // створили профіль, прийшовши за проханням
   | 'rate_request_vote' // оцінили за проханням ({what: level|skills})
-  | 'notify_prefs' // змінили налаштування сповіщень
   | 'popular_open' // відкрили «Популярні» / перемкнули вкладку ({category, period, gender})
   | 'partner_search' // підібрали партнерів ({pro, found})
   | 'rerate_open'; // відкрили профіль з нагадування бота про переоцінку (#11)

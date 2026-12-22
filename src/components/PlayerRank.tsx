@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getPlayerRank, type PlayerRank as Rank } from '../lib/api';
-import { fmtNum } from '../lib/format';
+import { fmtNum, plural } from '../lib/format';
 import { LEVELS, levelByValue } from '../lib/levels';
 import { regionShort } from '../lib/regions';
 import { href } from '../lib/router';
@@ -66,13 +66,13 @@ export function PlayerRank({ playerId, system, canSee }: { playerId: string; sys
         ),
       );
     }
-    // «сильніший за X%» — частка інших гравців букви з нижчим рівнем; для першого й останнього місця не показуємо
-    if (place > 1 && weaker > 0) parts.push(<span key="pct">сильніший за {Math.round((weaker / (total - 1)) * 100)}% гравців {letter}</span>);
+    // «вище за X%» — частка інших гравців букви з нижчим рівнем; без роду (TEXTS-03), і в лідера теж (PRO-CARD-03)
+    if (weaker > 0) parts.push(<span key="pct">вище за {Math.round((weaker / (total - 1)) * 100)}% гравців {letter}</span>);
     if (week_change) {
       parts.push(
         <span key="week" className={week_change > 0 ? 'rank__up' : 'rank__down'}>
           {week_change > 0 ? '↑' : '↓'}
-          {Math.abs(week_change)} за тиждень
+          {' '}на {Math.abs(week_change)} {plural(Math.abs(week_change), ['місце', 'місця', 'місць'])} за тиждень
         </span>,
       );
     }
@@ -84,10 +84,10 @@ export function PlayerRank({ playerId, system, canSee }: { playerId: string; sys
     );
   }
 
-  // до наступної ступені шкали (C → C+): межа округлення рівня системи
+  // до наступного ступеня шкали (C → C+): межа округлення рівня системи
   const cur = levelByValue(sys);
   const next = cur && LEVELS.find((l) => l.value === cur.value + 1);
-  if (cur && next) parts.push(<span key="next">до {next.code} лишилося {fmtNum(cur.value + 0.5 - sys, 2)}</span>);
+  if (cur && next) parts.push(<span key="next">до {next.code} — ще {fmtNum(cur.value + 0.5 - sys, 2)} ступеня шкали</span>);
 
   return (
     <p className="rank small">

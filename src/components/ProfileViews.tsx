@@ -61,7 +61,8 @@ export function ProfileViews({ playerId }: { playerId: string }) {
           <b>{v.month}</b> за 30 днів
         </span>
       </div>
-      <ViewsChart daily={v.daily} />
+      {/* переглядів ще не було — текст замість порожнього графіка з «макс. 1» (POPULAR-03) */}
+      {v.month > 0 ? <ViewsChart daily={v.daily} /> : <p className="hint small">Поки що профіль ніхто не переглядав — поділіться посиланням на нього.</p>}
     </div>
   );
 }

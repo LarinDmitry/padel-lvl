@@ -23,7 +23,8 @@ async function cardJpeg(row: PlayerCardRow): Promise<Blob | null> {
 /** «Попросити оцінку» (ідея 6): через бота (з карткою, якщо вона є), або посиланням.*/
 export function RateRequestModal({ player, onClose }: { player: Pick<Player, 'id'>; onClose: () => void }) {
   const url = rateUrl(player.id);
-  const text = 'Привіт! Оціни, будь ласка, мій рівень у паделі — це займе хвилину:';
+  // без двокрапки в кінці: Telegram у share/url ставить посилання перед текстом (RATEREQ-05)
+  const text = 'Привіт! Оціни, будь ласка, мій рівень у паделі — це займе хвилину 🎾';
   const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
   const [copied, setCopied] = useState(false);
@@ -98,7 +99,7 @@ export function RateRequestModal({ player, onClose }: { player: Pick<Player, 'id
               <a href={`${botLink}?start=invite`} target="_blank" rel="noreferrer">
                 @{TELEGRAM_BOT}
               </a>
-              , натисніть «Start» і спробуйте ще раз.
+              , натисніть «Почати» (Start) і спробуйте ще раз.
             </p>
           )}
           {bot.s === 'error' && <p className="error small">{bot.msg}</p>}

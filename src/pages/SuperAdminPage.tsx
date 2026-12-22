@@ -101,6 +101,7 @@ function AdminsSection() {
   const [nick, setNick] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
   const load = () =>
     listAdmins()
@@ -114,6 +115,7 @@ function AdminsSection() {
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
+    setDone(null);
     try {
       await action();
       await load();
@@ -133,6 +135,7 @@ function AdminsSection() {
       await addAdmin(tg);
       setNick('');
       setAdding(false);
+      setDone(`Додано адміністратора @${tg}`);
     });
   };
 
@@ -171,6 +174,7 @@ function AdminsSection() {
         </form>
       )}
       {error && <p className="error">{error}</p>}
+      {done && !error && <p className="notice small">✓ {done}</p>}
       {!admins && !error && <p className="muted">Завантаження…</p>}
 
       {admins && (
@@ -207,7 +211,7 @@ function AdminsSection() {
                         className="btn btn--sm btn--ghost"
                         disabled={busy}
                         title="Забрати права адміністратора"
-                        onClick={() => run(() => removeAdmin(a.telegram))}
+                        onClick={() => confirm(`Забрати права адміністратора в @${a.telegram}?`) && run(() => removeAdmin(a.telegram))}
                       >
                         Видалити
                       </button>
@@ -470,6 +474,7 @@ function ProSection() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
   const load = () =>
     listPro()
@@ -482,6 +487,7 @@ function ProSection() {
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
+    setDone(null);
     try {
       await action();
       await load();
@@ -498,10 +504,12 @@ function ProSection() {
     const tg = normalizeTelegram(nick);
     if (!tg) return setError('Вкажіть Telegram: @username або посилання t.me/…');
     void run(async () => {
-      await grantPro(tg, days, note);
+      const until = await grantPro(tg, days, note);
       setNick('');
       setNote('');
       setAdding(false);
+      // підтвердження з підсумковим строком — рядок у таблиці не треба шукати очима (SUPER-A-05)
+      setDone(`Pro для @${tg} — до ${fmtDate(until, false)}`);
     });
   };
 
@@ -539,6 +547,7 @@ function ProSection() {
         </form>
       )}
       {error && <p className="error">{error}</p>}
+      {done && !error && <p className="notice small">✓ {done}</p>}
       {!subs && !error && <p className="muted">Завантаження…</p>}
       {subs && subs.length === 0 && <p className="muted">Активних підписок немає.</p>}
       {subs && subs.length > 0 && (
@@ -548,7 +557,7 @@ function ProSection() {
               <tr>
                 <th>Користувач</th>
                 <th>Джерело</th>
-                <th>Видано</th>
+                <th>Діє з</th>
                 <th>Діє до</th>
                 <th />
               </tr>
@@ -567,8 +576,13 @@ function ProSection() {
                   <td className="small">{fmtDate(s.starts_at, false)}</td>
                   <td className="small">{fmtDate(s.ends_at, false)}</td>
                   <td className="right">
-                    <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => run(() => revokePro(s.id))}>
-                      Скасувати
+                    {/* не «Скасувати», як закриття форми (SUPER-A-03), і з підтвердженням */}
+                    <button
+                      className="btn btn--sm btn--ghost"
+                      disabled={busy}
+                      onClick={() => confirm(`Відкликати Pro в @${s.telegram} (до ${fmtDate(s.ends_at, false)})?`) && run(() => revokePro(s.id))}
+                    >
+                      Відкликати
                     </button>
                   </td>
                 </tr>

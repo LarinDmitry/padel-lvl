@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '../lib/analytics';
 import { getCardPreview, savePlayerCard, type CardPreview, type PlayerCardRow } from '../lib/api';
 import { CARD_H, CARD_W, drawCard, preloadCard, type CardData } from '../lib/card';
-import { fmtDate } from '../lib/format';
+import { fmtDate, pluralVotes } from '../lib/format';
 import { href } from '../lib/router';
 import { Modal } from './Modal';
 
@@ -230,7 +230,7 @@ export function CardEditor({ playerId, title, onClose, onSaved }: { playerId: st
             </button>
           </fieldset>
           <p className="hint">
-            Цифри рахуються лише з оцінок інших гравців (рівень — {p.level_votes} оцінок, навички — {p.skill_raters}) і на картці
+            Цифри рахуються лише з оцінок інших гравців (рівень — {pluralVotes(p.level_votes)}, навички — {pluralVotes(p.skill_raters)}) і на картці
             оновлюються самі. Ви обираєте лише, як на ній виглядає фото. Рамка — за категорією. Інше фото — змініть фото профілю.
           </p>
           {error && <p className="error">{error}</p>}

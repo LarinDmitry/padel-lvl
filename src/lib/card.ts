@@ -92,7 +92,7 @@ export const CARD_SKILLS: { key: SkillKey; label: string }[] = [
   { key: 'attack', label: 'АТК' },
   { key: 'defense', label: 'ЗАХ' },
   { key: 'technique', label: 'ТЕХ' },
-  { key: 'tactics', label: 'ТАК' },
+  { key: 'tactics', label: 'ТКТ' }, // не «ТАК» — читається як «так» (TEXTS-05)
   { key: 'speed', label: 'ШВД' },
   { key: 'mental', label: 'ПСХ' },
 ];

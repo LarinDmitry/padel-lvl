@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fmtDate, fmtNum } from '../../lib/format';
+import { fmtDate, fmtNum, pluralVotes } from '../../lib/format';
 import { LEVELS, levelByValue } from '../../lib/levels';
 import { systemScore } from '../../lib/score';
 import { emptyStats } from '../../lib/types';
@@ -138,7 +138,7 @@ export function HistoryChart({ events }: { events: VoteEvent[] }) {
   const ticks = steps === 0 ? [first] : Array.from({ length: steps + 1 }, (_, i) => startOfDay(first + Math.round((span * i) / steps) * DAY));
   const fmtDay = (t: number) => fmtDate(new Date(t).toISOString(), false);
   const pointText = (p: { day: number; score: number; votes: number }) =>
-    `${fmtDay(p.day)}: ${levelByValue(p.score)?.code} ${fmtNum(p.score, 1)} · оцінок ${p.votes}`;
+    `${fmtDay(p.day)}: ${levelByValue(p.score)?.code} ${fmtNum(p.score, 1)} · ${pluralVotes(p.votes)}`;
 
   return (
     <figure className="chart">

@@ -148,7 +148,7 @@ export function FlagsPanel({ playerId, flags, isAdmin, isSuperAdmin = false, isO
                       )}
                       {w.admin_telegram && <span className="muted"> @{w.admin_telegram}</span>}
                       <span className="muted"> · {fmtDate(w.created_at, false)}</span>
-                      <button className="linklike" disabled={busy} onClick={() => run(() => superadminRemoveFlag(w.id))}>
+                      <button className="linklike" disabled={busy} onClick={() => confirm(`Зняти позначку адміністратора @${w.admin_telegram}? Повернути її зможе лише він сам.`) && run(() => superadminRemoveFlag(w.id))}>
                         зняти
                       </button>
                     </li>
@@ -172,7 +172,8 @@ export function FlagsPanel({ playerId, flags, isAdmin, isSuperAdmin = false, isO
           </div>
         </div>
       )}
-      {!seesAdminFlags && (
+      {/* власнику без Pro цей рядок нічого не дає (PLAYER-UI-07) */}
+      {!seesAdminFlags && !isOwner && (
         <p className="hint small">
           Позначки адміністраторів бачать користувачі <a href={href.pro()}>Pro</a>.
         </p>
@@ -192,8 +193,8 @@ export function FlagsPanel({ playerId, flags, isAdmin, isSuperAdmin = false, isO
             </select>
           </label>
           <p className="hint">
-            Позначки адміністраторів складаються: 1–2 — жовта («буває»), від {RED_FROM_ADMINS} — червона («систематично»). Гравець
-            бачить кількість і дату, але не імена.
+            Позначки адміністраторів складаються: 1–2 — жовта («буває»), від {RED_FROM_ADMINS} — червона («систематично»). Користувачі Pro
+            й адміністратори бачать кількість і дату, але не імена; сам гравець без Pro позначок не бачить.
           </p>
           {error && <p className="error small">{error}</p>}
           <div className="row gap">

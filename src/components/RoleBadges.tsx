@@ -18,7 +18,8 @@ function HexBadge({ letter, label, className, size }: { letter: string; label: s
 export function RoleBadges({ badges, size = 18 }: { badges: PlayerBadges; size?: number }) {
   if (!badges.is_admin && !badges.is_pro && !badges.is_coach) return null;
   return (
-    <span className="role-badges">
+    // тап по значку в рядку таблиці показує підказку (фокус), а не відкриває профіль (COACH-04)
+    <span className="role-badges" onClick={(e) => e.stopPropagation()}>
       {badges.is_coach && <HexBadge letter="T" label="Тренер" className="admin-badge coach-badge" size={size} />}
       {badges.is_admin && <HexBadge letter="A" label="Адміністратор" className="admin-badge" size={size} />}
       {badges.is_pro && (

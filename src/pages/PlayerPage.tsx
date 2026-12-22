@@ -1,4 +1,5 @@
 import { track } from '../lib/analytics';
+import { PlayerSkeleton } from '../components/Skeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { FlagsPanel } from '../components/Flags';
@@ -17,14 +18,14 @@ import { PlayerRank } from '../components/PlayerRank';
 import { ProfileViews } from '../components/ProfileViews';
 import { CutoutAdmin } from '../components/CutoutAdmin';
 import { TelegramLogin } from '../components/TelegramLogin';
-import { castVote, getCardPreview, getCoachClubs, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
+import { castVote, getCardPreview, getCoachClubs, getMySkillVote, getMyVote, getPlayer, getPlayerCard, getVoters, syncPlayer, voiceUrl, type PlayerCardRow } from '../lib/api';
 import { CardCanvas, CardEditor, CardLightbox, cardFromRow, cardPhotoChanged } from '../components/PlayerCard';
 import { useAuth } from '../lib/auth';
 import { upfRankingUrl } from '../lib/dropball';
-import { fmtDate, fmtNum, pluralVotes } from '../lib/format';
+import { fmtDate, fmtNum, plural, pluralVotes } from '../lib/format';
 import { LEVELS, levelByValue, levelColor } from '../lib/levels';
 import { rankedinProfileUrl, upfCategoryLabel } from '../lib/rankedin';
-import { href, RATE_RETURN_KEY } from '../lib/router';
+import { href, RATE_RETURN_KEY, SITE_TITLE } from '../lib/router';
 import { regionShort } from '../lib/regions';
 import { isConfident, SCORE_CONFIG } from '../lib/score';
 import { telegramUrl } from '../lib/telegram';
@@ -60,6 +61,8 @@ export function PlayerPage({ id }: { id: string }) {
   const [rateAsk, setRateAsk] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [ratedNow, setRatedNow] = useState(false);
+  // чи вже є моя оцінка навичок — для банера «Оцініть навички» (RATEREQ-03/04)
+  const [skillsDone, setSkillsDone] = useState(false);
 
   useEffect(() => {
     if (cameByInvite) track('invite_open');
@@ -90,10 +93,11 @@ export function PlayerPage({ id }: { id: string }) {
 
   const load = useCallback(async () => {
     try {
-      const [p, c] = await Promise.all([getPlayer(id), getPlayerCard(id).catch(() => null)]);
+      const [p, c] = await Promise.all([getPlayer(id, !!uid), getPlayerCard(id).catch(() => null)]);
       setPlayer(p);
       setCard(c);
       if (uid) setVote(await getMyVote(id, uid));
+      if (uid && cameByRate) setSkillsDone(!!(await getMySkillVote(id, uid).catch(() => null)));
       if (isPro) setVoters(await getVoters(id).catch(() => null));
     } catch (e) {
       setError((e as Error).message);
@@ -103,6 +107,13 @@ export function PlayerPage({ id }: { id: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (player) document.title = `${player.full_name} · Padel LVL`;
+    return () => {
+      document.title = SITE_TITLE;
+    };
+  }, [player?.full_name]);
 
   const cardData = useMemo(() => (card ? cardFromRow(card) : null), [card]);
   const cardOwner = !!uid && player?.owner_id === uid;
@@ -125,7 +136,7 @@ export function PlayerPage({ id }: { id: string }) {
   }, [player, hashAction, cardOwner, canMakeCard, id]);
 
   if (error) return <LoadError error={error} what="профіль гравця" back />;
-  if (player === undefined) return <p className="muted page">Завантаження…</p>;
+  if (player === undefined) return <PlayerSkeleton />;
   if (player === null)
     return (
       <div className="page empty">
@@ -137,23 +148,26 @@ export function PlayerPage({ id }: { id: string }) {
   const isOwner = !!uid && player.owner_id === uid;
   const canEdit = !!uid && (isOwner || isAdmin || (!player.owner_id && player.created_by === uid));
   const pro = player.pro;
-  // замки — за статусом глядача: у Pro-глядача player.pro буває null просто тому, що даних ще немає
-  const locked = !isPro;
+  // замки — за статусом глядача: у Pro-глядача player.pro буває null просто тому, що даних ще немає.
+  // Власник бачить свої рейтинги й без Pro — він сам їх вписав (PROFILE-EDIT-08 / PROFILE-NEW-07)
+  const locked = !isPro && !isOwner;
   const src = player.sources;
 
   const doVote = async (level: number | null) => {
     setVoting(true);
     setError(null);
     setVoteError(null);
+    const before = vote;
+    setVote(level); // одразу підсвічуємо обране — на повільній мережі інакше здається, що клік не спрацював (RATE-API-05)
     try {
       await castVote(player.id, level);
-      setVote(level);
       if (cameByRate && level != null) {
         track('rate_request_vote', { what: 'level' });
         setRatedNow(true);
       }
       await load();
     } catch (e) {
+      setVote(before);
       setVoteError((e as Error).message);
     } finally {
       setVoting(false);
@@ -214,6 +228,7 @@ export function PlayerPage({ id }: { id: string }) {
             <button
               key={l.value}
               className={`level-btn${vote === l.value ? ' active' : ''}`}
+              aria-pressed={vote === l.value}
               style={{ '--badge': levelColor(l.value) } as React.CSSProperties}
               disabled={voting}
               onClick={() => doVote(l.value)}
@@ -294,7 +309,8 @@ export function PlayerPage({ id }: { id: string }) {
         </p>
       )}
 
-      {cameByRerate && session && !isOwner && (
+      {/* лише тому, хто цього гравця вже оцінював (RATEREQ-01): переслане посилання іншим — звичайна сторінка */}
+      {cameByRerate && session && !isOwner && myPlayer && vote != null && (
         <div className="invite-banner rate-banner">
           <div className="rate-banner__who">
             <Avatar src={player.photo_url} name={player.full_name} size={48} />
@@ -312,22 +328,33 @@ export function PlayerPage({ id }: { id: string }) {
         </div>
       )}
 
+      {/* власник відкрив своє ж посилання — показуємо, що побачать інші (RATEREQ-10) */}
+      {cameByRate && isOwner && (
+        <p className="notice small">
+          Це ваше посилання «Попросити оцінку». Інші гравці побачать тут банер «{player.full_name} просить оцінити рівень» і кнопку
+          «Оцінити».
+        </p>
+      )}
       {cameByRate && !isOwner && (
         <div className="invite-banner rate-banner">
           <div className="rate-banner__who">
             <Avatar src={player.photo_url} name={player.full_name} size={48} />
             <div>
-              <b>{ratedNow ? 'Дякуємо за оцінку!' : `${player.full_name} просить оцінити рівень`}</b>
+              <b>{ratedNow && skillsDone ? 'Дякуємо за оцінку!' : `${player.full_name} просить оцінити рівень`}</b>
               <p className="small">
                 {!session
                   ? 'Оцінювати можуть лише зареєстровані гравці. Увійдіть через Telegram — і повернетеся сюди ж.'
                   : !myPlayer
                     ? 'Щоб оцінювати, створіть свій профіль гравця — це 2 хвилини. Після цього повернемося сюди.'
-                    : ratedNow
-                      ? 'Тепер попросіть оцінити й вас — що більше оцінок, то точніший рівень.'
-                      : vote != null
-                        ? 'Ви вже оцінили рівень. Можна оцінити й навички — це ще хвилина.'
-                        : 'Оберіть рівень нижче, а потім оцініть навички — це займе хвилину.'}
+                    : ratedNow && !skillsDone
+                      ? 'Рівень збережено. Тепер оцініть навички — це ще хвилина.'
+                      : ratedNow
+                        ? 'Тепер попросіть оцінити й вас — що більше оцінок, то точніший рівень.'
+                        : vote != null && skillsDone
+                          ? 'Ви вже оцінили рівень і навички. Змінити оцінку можна нижче.'
+                          : vote != null
+                            ? 'Ви вже оцінили рівень. Можна оцінити й навички — це ще хвилина.'
+                            : 'Оберіть рівень нижче, а потім оцініть навички — це займе хвилину.'}
               </p>
             </div>
           </div>
@@ -337,13 +364,13 @@ export function PlayerPage({ id }: { id: string }) {
             <button
               className="btn btn--primary"
               onClick={() => {
-                sessionStorage.setItem(RATE_RETURN_KEY, player.id);
+                sessionStorage.setItem(RATE_RETURN_KEY, `${player.id}|${Date.now()}`);
                 location.hash = href.me();
               }}
             >
               Створити профіль
             </button>
-          ) : ratedNow ? (
+          ) : (ratedNow || vote != null) && skillsDone ? (
             <button className="btn btn--primary" onClick={() => setRateAsk(true)}>
               Попросити оцінку
             </button>
@@ -352,7 +379,7 @@ export function PlayerPage({ id }: { id: string }) {
               className="btn btn--primary"
               onClick={() => document.getElementById(vote != null ? 'rate-skills' : 'vote')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             >
-              Оцінити
+              {vote != null ? 'Оцінити навички' : 'Оцінити'}
             </button>
           )}
         </div>
@@ -380,8 +407,14 @@ export function PlayerPage({ id }: { id: string }) {
               @{player.telegram}
             </a>
             {player.city && ` · ${regionShort(player.city)}`}
-            {player.gender && <span className="nowrap"> · {player.gender === 'm' ? 'чол.' : 'жін.'}</span>}
-            {player.owner_id ? <span className="tag tag--ok">зареєстрований</span> : <span className="tag">внесений іншим</span>}
+            {player.gender && (
+              <span className="nowrap">
+                {' · '}
+                <GenderMark g={player.gender} />
+              </span>
+            )}
+            {/* без роду (TEXTS-03) */}
+            {player.owner_id ? <span className="tag tag--ok">профіль підтверджено</span> : <span className="tag">додано іншим гравцем</span>}
           </p>
           {player.badges.is_coach && <CoachClubs playerId={player.id} />}
           <div className="hero__actions">
@@ -414,15 +447,16 @@ export function PlayerPage({ id }: { id: string }) {
             {isOwner && (
               <button
                 type="button"
-                className="btn btn--icon"
+                className="btn"
                 onClick={() => setNotifyOpen(true)}
                 title="Сповіщення в Telegram"
-                aria-label="Сповіщення в Telegram"
               >
+                {/* з підписом — безіменний дзвіночок важко знайти (RATEREQ-07) */}
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                   <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
                 </svg>
+                Сповіщення
               </button>
             )}
           </div>
@@ -483,7 +517,8 @@ export function PlayerPage({ id }: { id: string }) {
 
       <div className="cols">
         <section className="card" id="vote">
-          <h2>Ваша оцінка</h2>
+          {/* на своїй сторінці — не «Ваша оцінка» (за себе не голосують, RATE-F-06) */}
+          <h2>{isOwner ? 'Оцінки інших гравців' : 'Ваша оцінка'}</h2>
           {voteBlock}
           {voteError && (
             <p className="error small" role="alert">
@@ -492,6 +527,10 @@ export function PlayerPage({ id }: { id: string }) {
           )}
 
           <h3>Розподіл оцінок</h3>
+          {/* порожній профіль — текст замість порожнього графіка, що виглядає недовантаженим (GUEST-UI-09) */}
+          {!stats.distribution.some((n) => n > 0) ? (
+            <p className="muted">Оцінок рівня ще немає.</p>
+          ) : (
           <div className="bars">
             {LEVELS.map((l, i) => (
               <div key={l.value} className="bars__col" title={`${l.code}: ${stats.distribution[i] ?? 0}`}>
@@ -501,6 +540,7 @@ export function PlayerPage({ id }: { id: string }) {
               </div>
             ))}
           </div>
+          )}
 
           <h3>
             Оцінки {!isPro && <span className="pro-tag">PRO</span>}
@@ -567,7 +607,7 @@ export function PlayerPage({ id }: { id: string }) {
               link={pro?.rankedin_id ? upfRankingUrl(pro.rankedin_name, player.gender) : null}
               locked={locked}
               has={!!src?.has_upf}
-              value={pro?.upf_points != null ? `${fmtNum(pro.upf_points, 0)} очок` : '—'}
+              value={pro?.upf_points != null ? `${fmtNum(pro.upf_points, 0)} ${plural(Math.round(pro.upf_points), ['очко', 'очки', 'очок'])}` : '—'}
               sub={
                 pro?.upf_points != null
                   ? `місце ${pro.upf_place} · ${upfCategoryLabel(pro.upf_category)}`
@@ -621,6 +661,7 @@ export function PlayerPage({ id }: { id: string }) {
         isSuperAdmin={isSuperAdmin}
         onAskRate={isOwner ? () => setRateAsk(true) : undefined}
         onSkillsVoted={() => {
+          setSkillsDone(true);
           if (!cameByRate) return;
           track('rate_request_vote', { what: 'skills' });
           setRatedNow(true);
@@ -721,4 +762,27 @@ function nameHead(name: string) {
 function nameTail(name: string) {
   const s = name.trimEnd();
   return s.slice(s.lastIndexOf(' ') + 1);
+}
+
+/** Стать: значок ♂/♀ (SVG — однаково на всіх системах, без емодзі) і слово (GUEST-UI-10). */
+function GenderMark({ g }: { g: string }) {
+  const m = g === 'm';
+  return (
+    <span className="gender">
+      <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        {m ? (
+          <>
+            <circle cx="6.5" cy="9.5" r="4.2" />
+            <path d="M9.6 6.4 14 2M10 2h4v4" />
+          </>
+        ) : (
+          <>
+            <circle cx="8" cy="6" r="4.2" />
+            <path d="M8 10.2V15M5.5 12.8h5" />
+          </>
+        )}
+      </svg>
+      {m ? 'чоловік' : 'жінка'}
+    </span>
+  );
 }

@@ -193,7 +193,7 @@ export function ProPage({ order }: { order?: string }) {
                 ✅ У вас активний <b>Pro</b>
                 {profile?.is_superadmin
                   ? ' назавжди (суперадміністратор).'
-                  : `${profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : '.'} Можна продовжити — новий строк додасться після поточного.`}
+                  : `${profile?.pro_until ? ` до ${fmtDate(profile.pro_until, false)}` : '.'}${enabled ? ' Можна продовжити — новий строк додасться після поточного.' : ' Продовжити можна буде, щойно підключимо оплату.'}`}
               </p>
             )}
             {plansBlock}

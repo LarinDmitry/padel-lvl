@@ -13,8 +13,10 @@ import { href, RATE_RETURN_KEY } from '../lib/router';
 let afterProfileTarget: string | null = null;
 function goAfterProfile(ownId: string, replace: boolean) {
   if (!afterProfileTarget) {
-    const back = sessionStorage.getItem(RATE_RETURN_KEY);
+    // «id|час»: повертаємо до оцінки, лише якщо профіль створюють одразу (до 30 хв), а не колись потім (RATEREQ-09)
+    const [backId, at] = (sessionStorage.getItem(RATE_RETURN_KEY) ?? '').split('|');
     sessionStorage.removeItem(RATE_RETURN_KEY);
+    const back = backId && Date.now() - Number(at || 0) < 30 * 60_000 ? backId : null;
     if (back && back !== ownId) track('rate_request_profile_created');
     afterProfileTarget = back && back !== ownId ? href.rate(back) : href.player(ownId);
     setTimeout(() => (afterProfileTarget = null), 5000);

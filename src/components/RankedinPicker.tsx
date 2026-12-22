@@ -18,6 +18,10 @@ export function RankedinPicker({ value, locked, defaultQuery, onChange }: Props)
   const search = async () => {
     const q = (query || defaultQuery).trim();
     const direct = parseRankedinId(q);
+    if (!direct && /R\d{13,}/i.test(q)) {
+      setError('Rankedin ID — літера R і від 6 до 12 цифр. Перевірте, чи не зайва цифра.');
+      return;
+    }
     if (direct) {
       onChange(direct);
       setResults(null);

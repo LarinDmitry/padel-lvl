@@ -33,13 +33,18 @@ async function webhookSecret(token: string) {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const TEXT = {
-  on: '✅ Сповіщення увімкнено. Напишу, коли вас оцінять, коли зміниться категорія й коли вистачить оцінок для картки гравця. Не частіше разу на годину й не вночі.\n\n/stop — вимкнути. Окремі події налаштовуються у вашому профілі на сайті.',
+  on: '✅ Сповіщення увімкнено. Напишу, коли вас оцінять, коли зміниться категорія й коли вистачить оцінок для картки гравця, а раз на тиждень нагадаю переоцінити гравців, яких ви оцінювали давно. Не частіше разу на годину й не вночі.\n\n/stop — вимкнути. Окремі події налаштовуються у вашому профілі на сайті.',
   off: '🔕 Сповіщення вимкнено.\n\n/start — увімкнути знову.',
   none: `👋 Це бот Padel LVL — бази рівнів гравців у падел.\n\nУвійдіть на сайті через Telegram і створіть свій профіль — тоді я повідомлятиму, коли вас оцінять:\n${SITE}`,
+  // BOT-04: що можна просто написати прізвище, вбудований режим у будь-якому чаті й посилання на сайт
   help:
+    '👋 Я бот Padel LVL — відкритої бази рівнів гравців у падел.\n\n' +
+    'Просто напишіть прізвище або @нік — покажу рівень гравця.\n' +
+    'У будь-якому чаті: @padel_lvl_bot Прізвище — і виберіть гравця зі списку.\n\n' +
     '/lvl Прізвище — рівень гравця (або @нік)\n' +
     '/check C і далі список пар — перевірка заявок на турнір (Pro)\n' +
-    '/start — увімкнути сповіщення\n/stop — вимкнути сповіщення',
+    '/start — увімкнути сповіщення\n/stop — вимкнути сповіщення\n/help — ця довідка\n\n' +
+    `Сайт: ${SITE}`,
   group:
     '👋 Привіт! Я бот Padel LVL — відкритої бази рівнів гравців у падел.\n\n' +
     '/lvl Прізвище — рівень гравця (або @нік)\n' +
@@ -108,9 +113,9 @@ function playerText(p: BotPlayer): string {
   if (p.level != null && p.n_votes >= MIN_CONFIDENT) {
     lines.push(`Рівень: <b>${levelCode(Number(p.level))}</b> — ${votesText(p.n_votes)}`);
   } else if (p.self_level != null) {
-    lines.push(`Самооцінка: <b>${levelCode(p.self_level)}</b> <i>(самооцінка; оцінок від інших: ${p.n_votes})</i>`);
+    lines.push(`Самооцінка: <b>${levelCode(p.self_level)}</b> <i>(${p.n_votes ? `від інших поки лише ${votesText(p.n_votes)}` : 'оцінок від інших ще немає'})</i>`);
   } else if (p.level != null) {
-    lines.push(`Рівень: <b>${levelCode(Number(p.level))}</b> <i>(мало оцінок: ${p.n_votes})</i>`);
+    lines.push(`Рівень: <b>${levelCode(Number(p.level))}</b> <i>(лише ${votesText(p.n_votes)} — рівень попередній)</i>`);
   } else {
     lines.push('Оцінок ще немає');
   }
@@ -226,7 +231,7 @@ function checkReport(category: number, lines: string[], players: BotPlayer[]): {
     out.push(line);
   });
   out.push('');
-  out.push(`<i>▲ — вище за ${code}; ▼ — на 2+ сходинки нижче; «сам.» — самооцінка (оцінок від інших ще мало).</i>`);
+  out.push(`<i>▲ — вище за ${code}; ▼ — на 2+ ступені нижче; «сам.» — самооцінка (оцінок від інших ще мало).</i>`);
   let text = out.join('\n');
   if (text.length > 4000) text = text.slice(0, 3990) + '\n…';
   return { text, found };
@@ -272,7 +277,7 @@ const MATCH_USAGE =
   'Формат: /match [тема] @a1 @a2 @b1 @b2 хвилини [заголовок]\n' +
   'Наприклад: /match lazer @a1 @a2 @b1 @b2 20 Фінал Kyiv Open\n\n' +
   'Перші два ніки — пара А, наступні два — пара Б. Замість ніка можна @прізвище — бот знайде гравця в базі. Тема — led-vogon (типова) або lazer. Таймер — від 1 до 60 хвилин. ' +
-  'Заголовок постера — необов’язково (без нього — назва чату й дата).';
+  "Заголовок постера — необов'язково (без нього — назва чату й дата).";
 const matchRateUrl = (playerId: string) => `${SITE}?from=match#/player/${playerId}/rate`;
 const kyivTime = (d: Date) => d.toLocaleTimeString('uk-UA', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' });
 const kyivDate = (d: Date) => d.toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv', day: '2-digit', month: '2-digit' });
@@ -680,7 +685,12 @@ Deno.serve(async (req) => {
         const found = search(query, await loadPlayers(admin));
         await log(msg.chat.id, chatType, 'lvl', found.length, msg.from.id);
         if (!found.length) {
-          await reply(`Такого гравця ще немає. Додайте його: ${SITE}?from=tg#/`);
+          // звичайний текст в особистих («привіт») — підказка, а не «такого гравця немає» (BOT-03)
+          await reply(
+            head
+              ? `Такого гравця ще немає. Додати його можна на сайті (кнопка «+ Додати гравця»): ${SITE}?from=tg#/`
+              : `Не знайшов гравця «${esc(query.slice(0, 60))}». Напишіть прізвище або @нік гравця, наприклад: Гущак.\n\n/help — що я вмію.`,
+          );
         } else if (found.length === 1) {
           await reply(playerText(found[0]), { reply_markup: profileKeyboard(found[0].id) });
         } else {
@@ -838,6 +848,7 @@ Deno.serve(async (req) => {
         { command: 'check', description: 'Перевірка заявок: /check C + список пар (Pro)' },
         { command: 'start', description: 'Увімкнути сповіщення' },
         { command: 'stop', description: 'Вимкнути сповіщення' },
+        { command: 'help', description: 'Що вміє бот' },
       ],
     });
     await tg('setMyCommands', {

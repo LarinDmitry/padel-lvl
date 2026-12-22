@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Avatar } from './components/Avatar';
+import { PlayerSkeleton } from './components/Skeleton';
 import { trackPageView } from './lib/analytics';
 import { useAuth } from './lib/auth';
 import { setSentryRole } from './lib/sentry';
-import { href, useRoute } from './lib/router';
+import { href, ROUTE_TITLE, useRoute } from './lib/router';
 import { PlayersPage } from './pages/PlayersPage';
 
 // Головна (список) — в основному бандлі, решта сторінок вантажиться на вимогу.
@@ -26,6 +27,9 @@ const SuperAdminPage = page(() => import('./pages/SuperAdminPage'), 'SuperAdminP
 
 export function App() {
   const route = useRoute();
+  useEffect(() => {
+    if (route.name !== 'player') document.title = ROUTE_TITLE[route.name];
+  }, [route.name]);
   // меню-стрічка на вузьких екранах (GUEST-UI-01): прокручуємо до активного пункту й показуємо, що є ще пункти збоку
   const navRef = useRef<HTMLElement>(null);
   const [navMore, setNavMore] = useState({ left: false, right: false });
@@ -115,7 +119,7 @@ export function App() {
       </header>
       <main>
         <ErrorBoundary resetKey={route.name}>
-        <Suspense fallback={<p className="muted page">Завантаження…</p>}>
+        <Suspense fallback={route.name === 'player' ? <PlayerSkeleton /> : <p className="muted page">Завантаження…</p>}>
         {route.name === 'players' && <PlayersPage />}
         {route.name === 'player' && <PlayerPage key={route.id} id={route.id} />}
         {route.name === 'me' && <MePage />}
@@ -127,6 +131,15 @@ export function App() {
         {route.name === 'popular' && <PopularPage />}
         {route.name === 'partners' && <PartnersPage />}
         {route.name === 'about' && <AboutPage />}
+        {route.name === 'notfound' && (
+          <div className="page empty">
+            <h1>Сторінку не знайдено</h1>
+            <p className="muted">Можливо, посилання застаріло або в ньому помилка.</p>
+            <a className="btn btn--primary" href={href.players()}>
+              До списку гравців
+            </a>
+          </div>
+        )}
         </Suspense>
         </ErrorBoundary>
       </main>
